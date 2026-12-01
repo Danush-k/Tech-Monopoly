@@ -1,0 +1,182 @@
+import type {
+  LedgerReason,
+  PowerCard,
+  Side,
+  TeamId,
+  ThreadId,
+  TileIndex,
+  TradeSide,
+  UserId,
+} from '../types.js';
+
+/** Everything a client may ask the engine to do. */
+export type Command =
+  // Lobby and stage control
+  | { type: 'ADD_TEAM'; teamId: TeamId; name: string; members?: string[] }
+  | { type: 'REMOVE_TEAM'; teamId: TeamId }
+  | { type: 'READMIT_TEAM'; teamId: TeamId }
+  | { type: 'SET_CONNECTED'; teamId: TeamId; connected: boolean }
+  | { type: 'START_PLAY' }
+  | { type: 'END_PLAY' }
+  | { type: 'SET_STAGE'; stage: 'BRIEFING' | 'PLANNING' | 'CHANGE' | 'DEMO' | 'RESULTS' }
+  | { type: 'PAUSE' }
+  | { type: 'RESUME' }
+  // Turn flow
+  | { type: 'ROLL'; teamId: TeamId }
+  | { type: 'USE_REROLL'; teamId: TeamId }
+  | { type: 'KEEP_ROLL'; teamId: TeamId }
+  | { type: 'USE_HINT'; teamId: TeamId }
+  | { type: 'ANSWER'; teamId: TeamId; option: number }
+  | { type: 'BUY'; teamId: TeamId }
+  | { type: 'PASS_BUY'; teamId: TeamId }
+  | { type: 'BID'; teamId: TeamId; amount: number }
+  | { type: 'RENT_CHOICE'; teamId: TeamId; choice: 'pay' | 'duel' | 'shield' }
+  | { type: 'MYSTERY_CHOICE'; teamId: TeamId; accept: boolean }
+  | { type: 'DISCARD_CARD'; teamId: TeamId; card: PowerCard }
+  | { type: 'HACKATHON_ANSWER'; teamId: TeamId; option: number }
+  | { type: 'END_TURN'; teamId: TeamId }
+  // Property management
+  | { type: 'BUY_LICENCE'; teamId: TeamId; index: TileIndex }
+  | { type: 'MORTGAGE'; teamId: TeamId; index: TileIndex }
+  | { type: 'REDEEM'; teamId: TeamId; index: TileIndex }
+  | { type: 'ARM_DOUBLE_RENT'; teamId: TeamId }
+  | { type: 'DECLARE_BANKRUPTCY'; teamId: TeamId }
+  // Trading
+  | { type: 'SEND_TRADE'; teamId: TeamId; toTeamId: TeamId; from: TradeSide; to: TradeSide; note?: string }
+  | { type: 'CANCEL_TRADE'; teamId: TeamId; threadId: ThreadId }
+  | { type: 'ACCEPT_TRADE'; teamId: TeamId; threadId: ThreadId }
+  | { type: 'REJECT_TRADE'; teamId: TeamId; threadId: ThreadId }
+  | { type: 'COUNTER_TRADE'; teamId: TeamId; threadId: ThreadId; from: TradeSide; to: TradeSide; note?: string }
+  | { type: 'BROADCAST_OFFER'; teamId: TeamId; items: TradeSide; askingCash: number; note?: string }
+  | { type: 'BROADCAST_RESPOND'; teamId: TeamId; threadId: ThreadId; cash: number; accepted: boolean }
+  | { type: 'BROADCAST_PICK'; teamId: TeamId; threadId: ThreadId; responderId: TeamId }
+  // Host corrections
+  | { type: 'HOST_ADJUST_CASH'; teamId: TeamId; delta: number; detail: string }
+  // Time
+  | { type: 'TICK' };
+
+export type CommandType = Command['type'];
+
+/** The wrapper the transport layer adds around every command. */
+export interface Envelope {
+  commandId: string;
+  token: string;
+  roomId: string;
+  command: Command;
+}
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
+export type GameEvent =
+  | { type: 'TEAM_ADDED'; teamId: TeamId; name: string }
+  | { type: 'TEAM_REMOVED'; teamId: TeamId }
+  | { type: 'TEAM_READMITTED'; teamId: TeamId }
+  | { type: 'PLAY_STARTED'; order: TeamId[] }
+  | { type: 'PLAY_ENDED' }
+  | { type: 'STAGE_CHANGED'; stage: string }
+  | { type: 'PAUSED' }
+  | { type: 'RESUMED' }
+  | { type: 'ROUND_STARTED'; round: number }
+  | { type: 'TURN_STARTED'; teamId: TeamId; round: number }
+  | { type: 'TURN_ENDED'; teamId: TeamId }
+  | { type: 'DICE_ROLLED'; teamId: TeamId; dice: [number, number]; rerolled: boolean }
+  | { type: 'MOVED'; teamId: TeamId; from: TileIndex; to: TileIndex; passedStart: boolean }
+  | { type: 'CASH_CHANGED'; teamId: TeamId; delta: number; reason: LedgerReason; detail: string }
+  | { type: 'QUESTION_ASKED'; teamId: TeamId; kind: string; index: TileIndex }
+  | { type: 'ANSWERED'; teamId: TeamId; correct: boolean }
+  | { type: 'HINT_USED'; teamId: TeamId; removed: number }
+  | { type: 'BOUGHT'; teamId: TeamId; index: TileIndex; price: number }
+  | { type: 'AUCTION_STARTED'; index: TileIndex; openingBid: number; excluded: TeamId }
+  | { type: 'BID_PLACED'; teamId: TeamId; amount: number }
+  | { type: 'AUCTION_WON'; teamId: TeamId; index: TileIndex; amount: number }
+  | { type: 'AUCTION_PASSED'; index: TileIndex }
+  | { type: 'RENT_DUE'; teamId: TeamId; creditorId: TeamId; index: TileIndex; amount: number }
+  | { type: 'RENT_PAID'; teamId: TeamId; creditorId: TeamId; amount: number; licenceGranted: boolean }
+  | { type: 'SHIELD_USED'; teamId: TeamId }
+  | { type: 'DUEL_RESULT'; teamId: TeamId; won: boolean }
+  | { type: 'LICENCE_BOUGHT'; teamId: TeamId; index: TileIndex; price: number }
+  | { type: 'LICENCE_GRANTED'; teamId: TeamId; index: TileIndex }
+  | { type: 'MORTGAGED'; teamId: TeamId; index: TileIndex; received: number }
+  | { type: 'REDEEMED'; teamId: TeamId; index: TileIndex; cost: number }
+  | { type: 'CARD_DRAWN'; teamId: TeamId; card: PowerCard }
+  | { type: 'CARD_USED'; teamId: TeamId; card: PowerCard }
+  | { type: 'CARD_DISCARDED'; teamId: TeamId; card: PowerCard }
+  | { type: 'DOUBLE_RENT_ARMED'; teamId: TeamId }
+  | { type: 'CHANCE_DRAWN'; teamId: TeamId; cardId: string }
+  | { type: 'MYSTERY_RESULT'; teamId: TeamId; mystery: string; detail: string }
+  | { type: 'TWIST_RECEIVED'; teamId: TeamId; twist: string }
+  | { type: 'MISSION_ASSIGNED'; teamId: TeamId }
+  | { type: 'GLITCH_JUMP'; teamId: TeamId; to: TileIndex }
+  | { type: 'HACKATHON_STARTED'; questionId: string }
+  | { type: 'HACKATHON_WON'; teamId: TeamId; amount: number }
+  | { type: 'HACKATHON_ENDED'; winnerId: TeamId | null }
+  | { type: 'DEBT_OPENED'; teamId: TeamId; amount: number; creditorId: TeamId | null }
+  | { type: 'DEBT_SETTLED'; teamId: TeamId; paid: number; shortfall: number }
+  | { type: 'BANKRUPT'; teamId: TeamId }
+  | { type: 'TRADE_SENT'; threadId: ThreadId; fromTeamId: TeamId; toTeamId: TeamId | 'ALL' }
+  | { type: 'TRADE_COUNTERED'; threadId: ThreadId; teamId: TeamId }
+  | { type: 'TRADE_ACCEPTED'; threadId: ThreadId }
+  | { type: 'TRADE_REJECTED'; threadId: ThreadId }
+  | { type: 'TRADE_CANCELLED'; threadId: ThreadId; reason: string }
+  | { type: 'TRADE_EXPIRED'; threadId: ThreadId }
+  | { type: 'BROADCAST_RESPONDED'; threadId: ThreadId; teamId: TeamId; cash: number }
+  | { type: 'MARKET_SHIFTED'; high: Side; low: Side }
+  | { type: 'NET_WORTH_FROZEN'; values: Record<TeamId, number> }
+  | { type: 'MISSION_CHECKED'; teamId: TeamId; achieved: boolean }
+  | { type: 'HOST_CORRECTION'; teamId: TeamId; delta: number; detail: string; by?: UserId };
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+export type EngineErrorCode =
+  | 'WRONG_STAGE'
+  | 'WRONG_PHASE'
+  | 'NOT_YOUR_TURN'
+  | 'UNKNOWN_TEAM'
+  | 'TEAM_REMOVED'
+  | 'NOT_A_COMPONENT'
+  | 'NOT_OWNED'
+  | 'NOT_YOURS'
+  | 'ALREADY_OWNED'
+  | 'ALREADY_MORTGAGED'
+  | 'NOT_MORTGAGED'
+  | 'LOCKED'
+  | 'INSUFFICIENT_FUNDS'
+  | 'NO_SUCH_CARD'
+  | 'CARD_LIMIT'
+  | 'ALREADY_ARMED'
+  | 'BID_TOO_LOW'
+  | 'CANNOT_BID'
+  | 'NO_AUCTION'
+  | 'HAS_BUILD_RIGHT'
+  | 'ROOM_FULL'
+  | 'NOT_ENOUGH_TEAMS'
+  | 'DUPLICATE_TEAM'
+  | 'PAUSED'
+  | 'IN_DEBT'
+  | 'NO_DEBT'
+  | 'TRADE_NOT_FOUND'
+  | 'TRADE_INVALID'
+  | 'TRADE_SLOT_TAKEN'
+  | 'ALREADY_COUNTERED'
+  | 'ALREADY_RESPONDED'
+  | 'ALREADY_ATTEMPTED'
+  | 'HOLDS_HIGHEST_BID'
+  | 'INVALID_INPUT';
+
+export class EngineError extends Error {
+  constructor(
+    readonly code: EngineErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'EngineError';
+  }
+}
+
+export type ApplyResult =
+  | { ok: true; state: import('../types.js').RoomState; events: GameEvent[] }
+  | { ok: false; error: EngineError };

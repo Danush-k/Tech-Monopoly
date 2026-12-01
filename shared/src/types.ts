@@ -185,18 +185,33 @@ export interface Turn {
   /** True once a Re-roll card has been spent this turn. */
   rerolled: boolean;
   resolve: ResolveState | null;
+  /** A third card waiting to be kept or discarded. */
+  pendingCard: PowerCard | null;
 }
 
 export interface ResolveState {
   kind: ResolveKind;
   index: TileIndex;
   questionId?: QuestionId;
-  /** Option indices removed by a Hint card. */
+  /** Server-side shuffle of the option order; clients see options in this order. */
+  optionOrder?: number[];
+  /** Positions in optionOrder removed by a Hint card. */
   hiddenOptions?: number[];
+  /** True once a Hint has been spent on this question. */
+  hintUsed?: boolean;
   /** Rent owed, once computed. */
   rentAmount?: number;
-  /** Set when the mystery tile offers an optional purchase. */
+  /** Team the rent is owed to; fixed when the rent arises. */
+  creditorId?: TeamId;
+  /** True after the visitor loses a duel. */
+  duelFailed?: boolean;
+  /** Cost of an optional mystery purchase. */
   cost?: number;
+  /** Which mystery tile is being resolved. */
+  mystery?: MysteryKind;
+  /** Penalty owed after a failed bug or security question. */
+  penaltyAmount?: number;
+  penaltyReason?: LedgerReason;
 }
 
 export interface Auction {
@@ -442,6 +457,12 @@ export interface RoomState {
   paused: boolean;
   netWorthFrozen: Record<TeamId, number> | null;
   hackathon: HackathonState | null;
+  /** The room's question bank. Answers are stripped before anything is sent to a client. */
+  questions: Question[];
+  /** Question ids already used in this room; the pool resets once exhausted. */
+  usedQuestionIds: QuestionId[];
+  /** Number of random draws taken, so a restored room resumes the same sequence. */
+  rngCalls: number;
   changeRequest: string | null;
   seed: string;
 }

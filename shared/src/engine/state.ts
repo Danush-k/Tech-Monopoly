@@ -12,6 +12,7 @@ import type {
   LedgerReason,
   MarketMultipliers,
   PropertyState,
+  Question,
   RoomId,
   RoomSettings,
   RoomState,
@@ -65,6 +66,7 @@ export function createRoom(options: {
   name: string;
   seed: string;
   settings?: Partial<RoomSettings>;
+  questions?: Question[];
 }): RoomState {
   const settings = { ...DEFAULT_SETTINGS, ...options.settings };
   const properties: Record<TileIndex, PropertyState> = {};
@@ -98,6 +100,9 @@ export function createRoom(options: {
     netWorthFrozen: null,
     hackathon: null,
     changeRequest: null,
+    questions: options.questions ?? [],
+    usedQuestionIds: [],
+    rngCalls: 0,
     seed: options.seed,
   };
 }
