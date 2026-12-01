@@ -2,6 +2,10 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { useEffect, useState } from 'react';
 import { PHASE_SECONDS, TURN_BUDGET_SECONDS } from '@tm/shared';
 import { Board } from './components/Board.js';
+import { BuildScreen } from './components/BuildScreen.js';
+import { HostScreen } from './components/HostScreen.js';
+import { JudgeScreen } from './components/JudgeScreen.js';
+import { Results } from './components/Results.js';
 import { Dice } from './components/Dice.js';
 import { EventLog } from './components/EventLog.js';
 import { Join } from './components/Join.js';
@@ -15,6 +19,7 @@ export function App() {
     const { session, view, log, connected, error, signIn, signOut, serverNow } = useGame();
     useTicker(250);
     const now = serverNow();
+    const [tab, setTab] = useState('game');
     const [selectedTile, setSelectedTile] = useState(null);
     const [showComposer, setShowComposer] = useState(false);
     const [showInbox, setShowInbox] = useState(false);
@@ -38,9 +43,23 @@ export function App() {
     const me = view.me;
     const turn = view.turn;
     const myTurn = turn?.teamId === me?.id;
+    const role = session.role;
+    const tabs = [
+        { id: 'game', label: 'Game' },
+        ...(role === 'team' ? [{ id: 'build', label: 'Build' }] : []),
+        ...(role === 'judge' ? [{ id: 'judge', label: 'Judge' }] : []),
+        ...(role === 'host' || role === 'organiser' ? [{ id: 'host', label: 'Host' }] : []),
+        { id: 'results', label: 'Results' },
+    ];
+    if (tab !== 'game') {
+        return (_jsxs("div", { style: { padding: 12, height: '100%', overflowY: 'auto' }, children: [_jsx(Tabs, { tabs: tabs, current: tab, onChange: setTab, onSignOut: signOut }), tab === 'build' && _jsx(BuildScreen, { view: view }), tab === 'judge' && _jsx(JudgeScreen, { view: view, judgeId: session.token.slice(0, 8) }), tab === 'host' && _jsx(HostScreen, { view: view, role: role }), tab === 'results' && _jsx(Results, { view: view })] }));
+    }
     const canRoll = myTurn && turn?.phase === 'ROLL' && !view.room.paused;
     const canEndTurn = myTurn && turn?.phase === 'TURN_END';
-    return (_jsxs("div", { className: "app", children: [_jsx(LeftPanel, { view: view, onOpenTrades: () => setShowInbox(true) }), _jsxs(Board, { view: view, onSelectTile: setSelectedTile, children: [view.room.paused && (_jsx("div", { className: "turn-banner", style: { borderColor: 'var(--danger)' }, children: "Paused by the host \u2014 every timer is frozen" })), turn ? (_jsxs(_Fragment, { children: [_jsxs("div", { className: `turn-banner${myTurn ? ' mine' : ''}`, children: [nameOf(view, turn.teamId), "\u2019s turn \u00B7 ", phaseLabel(turn.phase), " \u00B7 round", ' ', turn.round, " of 9"] }), _jsx(Dice, { dice: turn.dice }), canRoll && (_jsx("button", { type: "button", className: "primary", onClick: () => void send({ type: 'ROLL', teamId: me.id }), children: "Roll dice" })), canEndTurn && (_jsx("button", { type: "button", onClick: () => void send({ type: 'END_TURN', teamId: me.id }), children: "End turn" })), _jsx("div", { style: { width: 260 }, children: _jsx(Countdown, { deadline: turn.deadline, now: now, total: budgetFor(turn.phase) }) })] })) : (_jsx("div", { className: "turn-banner", children: view.room.stage === 'LOBBY' ? 'Waiting for the host to start' : `Stage: ${view.room.stage}` })), me && _jsx(DebtBanner, { view: view, now: now }), _jsx(EventLog, { log: log, view: view })] }), _jsx(RightPanel, { view: view, onCreateTrade: () => setShowComposer(true), onViewTrade: () => setShowInbox(true) }), _jsx(ActiveModal, { view: view, now: now }), selectedTile !== null && (_jsx(TileCard, { view: view, index: selectedTile, onClose: () => setSelectedTile(null) })), showComposer && _jsx(TradeComposer, { view: view, onClose: () => setShowComposer(false) }), showInbox && _jsx(TradeInbox, { view: view, onClose: () => setShowInbox(false) })] }));
+    return (_jsxs("div", { className: "app", children: [_jsx(LeftPanel, { view: view, onOpenTrades: () => setShowInbox(true) }), _jsxs(Board, { view: view, onSelectTile: setSelectedTile, children: [_jsx(Tabs, { tabs: tabs, current: tab, onChange: setTab, onSignOut: signOut }), view.room.paused && (_jsx("div", { className: "turn-banner", style: { borderColor: 'var(--danger)' }, children: "Paused by the host \u2014 every timer is frozen" })), turn ? (_jsxs(_Fragment, { children: [_jsxs("div", { className: `turn-banner${myTurn ? ' mine' : ''}`, children: [nameOf(view, turn.teamId), "\u2019s turn \u00B7 ", phaseLabel(turn.phase), " \u00B7 round", ' ', turn.round, " of 9"] }), _jsx(Dice, { dice: turn.dice }), canRoll && (_jsx("button", { type: "button", className: "primary", onClick: () => void send({ type: 'ROLL', teamId: me.id }), children: "Roll dice" })), canEndTurn && (_jsx("button", { type: "button", onClick: () => void send({ type: 'END_TURN', teamId: me.id }), children: "End turn" })), _jsx("div", { style: { width: 260 }, children: _jsx(Countdown, { deadline: turn.deadline, now: now, total: budgetFor(turn.phase) }) })] })) : (_jsx("div", { className: "turn-banner", children: view.room.stage === 'LOBBY' ? 'Waiting for the host to start' : `Stage: ${view.room.stage}` })), me && _jsx(DebtBanner, { view: view, now: now }), _jsx(EventLog, { log: log, view: view })] }), _jsx(RightPanel, { view: view, onCreateTrade: () => setShowComposer(true), onViewTrade: () => setShowInbox(true) }), _jsx(ActiveModal, { view: view, now: now }), selectedTile !== null && (_jsx(TileCard, { view: view, index: selectedTile, onClose: () => setSelectedTile(null) })), showComposer && _jsx(TradeComposer, { view: view, onClose: () => setShowComposer(false) }), showInbox && _jsx(TradeInbox, { view: view, onClose: () => setShowInbox(false) })] }));
+}
+function Tabs({ tabs, current, onChange, onSignOut, }) {
+    return (_jsxs("div", { className: "tabs", children: [tabs.map((entry) => (_jsx("button", { type: "button", className: `tab${current === entry.id ? ' active' : ''}`, onClick: () => onChange(entry.id), children: entry.label }, entry.id))), _jsx("button", { type: "button", className: "tab", onClick: onSignOut, children: "Sign out" })] }));
 }
 function phaseLabel(phase) {
     switch (phase) {

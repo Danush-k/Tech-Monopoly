@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { PHASE_SECONDS, TURN_BUDGET_SECONDS } from '@tm/shared';
 import { Board } from './components/Board.js';
+import { BuildScreen } from './components/BuildScreen.js';
+import { HostScreen } from './components/HostScreen.js';
+import { JudgeScreen } from './components/JudgeScreen.js';
+import { Results } from './components/Results.js';
 import { Dice } from './components/Dice.js';
 import { EventLog } from './components/EventLog.js';
 import { Join } from './components/Join.js';
@@ -16,6 +20,7 @@ export function App(): JSX.Element {
   useTicker(250);
   const now = serverNow();
 
+  const [tab, setTab] = useState<'game' | 'build' | 'judge' | 'host' | 'results'>('game');
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [showInbox, setShowInbox] = useState(false);
@@ -48,6 +53,28 @@ export function App(): JSX.Element {
   const me = view.me;
   const turn = view.turn;
   const myTurn = turn?.teamId === me?.id;
+  const role = session.role;
+
+  const tabs: { id: typeof tab; label: string }[] = [
+    { id: 'game', label: 'Game' },
+    ...(role === 'team' ? [{ id: 'build' as const, label: 'Build' }] : []),
+    ...(role === 'judge' ? [{ id: 'judge' as const, label: 'Judge' }] : []),
+    ...(role === 'host' || role === 'organiser' ? [{ id: 'host' as const, label: 'Host' }] : []),
+    { id: 'results', label: 'Results' },
+  ];
+
+  if (tab !== 'game') {
+    return (
+      <div style={{ padding: 12, height: '100%', overflowY: 'auto' }}>
+        <Tabs tabs={tabs} current={tab} onChange={setTab} onSignOut={signOut} />
+        {tab === 'build' && <BuildScreen view={view} />}
+        {tab === 'judge' && <JudgeScreen view={view} judgeId={session.token.slice(0, 8)} />}
+        {tab === 'host' && <HostScreen view={view} role={role} />}
+        {tab === 'results' && <Results view={view} />}
+      </div>
+    );
+  }
+
   const canRoll = myTurn && turn?.phase === 'ROLL' && !view.room.paused;
   const canEndTurn = myTurn && turn?.phase === 'TURN_END';
 
@@ -56,6 +83,7 @@ export function App(): JSX.Element {
       <LeftPanel view={view} onOpenTrades={() => setShowInbox(true)} />
 
       <Board view={view} onSelectTile={setSelectedTile}>
+        <Tabs tabs={tabs} current={tab} onChange={setTab} onSignOut={signOut} />
         {view.room.paused && (
           <div className="turn-banner" style={{ borderColor: 'var(--danger)' }}>
             Paused by the host &mdash; every timer is frozen
@@ -105,6 +133,36 @@ export function App(): JSX.Element {
       )}
       {showComposer && <TradeComposer view={view} onClose={() => setShowComposer(false)} />}
       {showInbox && <TradeInbox view={view} onClose={() => setShowInbox(false)} />}
+    </div>
+  );
+}
+
+function Tabs({
+  tabs,
+  current,
+  onChange,
+  onSignOut,
+}: {
+  tabs: { id: 'game' | 'build' | 'judge' | 'host' | 'results'; label: string }[];
+  current: string;
+  onChange: (next: 'game' | 'build' | 'judge' | 'host' | 'results') => void;
+  onSignOut: () => void;
+}): JSX.Element {
+  return (
+    <div className="tabs">
+      {tabs.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          className={`tab${current === entry.id ? ' active' : ''}`}
+          onClick={() => onChange(entry.id)}
+        >
+          {entry.label}
+        </button>
+      ))}
+      <button type="button" className="tab" onClick={onSignOut}>
+        Sign out
+      </button>
     </div>
   );
 }

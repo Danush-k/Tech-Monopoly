@@ -1,0 +1,10 @@
+import { jsxs as _jsxs, jsx as _jsx } from "react/jsx-runtime";
+import { DEMO_FINALISTS } from '@tm/shared';
+import { nameOf } from './Panels.js';
+/** Standings, shown to two decimals and compared unrounded on the server. */
+export function Results({ view }) {
+    const standings = view.standings;
+    const finalists = standings.slice(0, DEMO_FINALISTS);
+    return (_jsxs("div", { className: "panel", children: [_jsxs("h2", { children: ["Standings \u2014 ", view.room.name] }), _jsxs("p", { className: "muted", children: ["Provisional = 0.7 x build + 0.3 x wealth. The top ", DEMO_FINALISTS, " across both rooms demo; demo marks are added to their provisional score."] }), _jsxs("table", { style: { width: '100%', borderCollapse: 'collapse' }, children: [_jsx("thead", { children: _jsxs("tr", { style: { textAlign: 'left', color: 'var(--muted)', fontSize: 12 }, children: [_jsx("th", { children: "#" }), _jsx("th", { children: "Team" }), _jsx("th", { children: "Provisional" }), _jsx("th", { children: "Final" }), _jsx("th", { children: "Passed" }), _jsx("th", { children: "Net worth" })] }) }), _jsx("tbody", { children: standings.map((row, i) => (_jsxs("tr", { style: { borderTop: '1px solid var(--line)' }, children: [_jsx("td", { children: i + 1 }), _jsxs("td", { children: [nameOf(view, row.teamId), finalists.includes(row) && _jsx("span", { className: "tag", style: { marginLeft: 6 }, children: "finalist" }), row.tied && _jsx("span", { className: "tag", style: { marginLeft: 6 }, children: "tied" })] }), _jsx("td", { children: row.provisional.toFixed(2) }), _jsx("td", { children: row.final.toFixed(2) }), _jsx("td", { children: row.passedFeatures }), _jsx("td", { children: row.netWorth })] }, row.teamId))) })] }), standings.some((row) => row.tied) && (_jsx("p", { className: "muted", children: "A tie survived every tie-break. The organiser runs a sudden-death question." }))] }));
+}
+//# sourceMappingURL=Results.js.map
