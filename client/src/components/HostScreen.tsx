@@ -1,0 +1,166 @@
+import { useState } from 'react';
+import { DEFAULT_CHANGE_REQUEST, MIN_TEAMS_TO_START, STAGE_MINUTES } from '@tm/shared';
+import { send } from '../socket.js';
+import type { ClientView } from '../useGame.js';
+import { nameOf } from './Panels.js';
+
+const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
+
+export function HostScreen({ view, role }: { view: ClientView; role: string }): JSX.Element {
+  const [teamId, setTeamId] = useState('');
+  const [teamName, setTeamName] = useState('');
+  const [delta, setDelta] = useState(0);
+  const [target, setTarget] = useState('');
+  const [detail, setDetail] = useState('');
+  const [changeText, setChangeText] = useState(view.room.changeRequest ?? DEFAULT_CHANGE_REQUEST);
+  const isOrganiser = role === 'organiser';
+  const playing = view.teams.filter((t) => t.status !== 'removed').length;
+
+  return (
+    <div>
+      <div className="panel">
+        <h2>Room {view.room.id} &mdash; {view.room.stage}</h2>
+        <p className="muted">
+          {playing} teams in the room. A room needs at least {MIN_TEAMS_TO_START} to start.
+          Timers show the target; you advance each stage yourself.
+        </p>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="primary"
+            disabled={view.room.stage === 'PLAY' || playing < MIN_TEAMS_TO_START}
+            onClick={() => void send({ type: 'START_PLAY' })}
+          >
+            Start play
+          </button>
+          {view.room.paused ? (
+            <button type="button" onClick={() => void send({ type: 'RESUME' })}>Resume</button>
+          ) : (
+            <button type="button" onClick={() => void send({ type: 'PAUSE' })}>Pause everything</button>
+          )}
+          <button
+            type="button"
+            className="danger"
+            disabled={view.room.stage !== 'PLAY'}
+            onClick={() => {
+              if (window.confirm('End PLAY now? Debts settle, trades cancel and net worth freezes.')) {
+                void send({ type: 'END_PLAY' });
+              }
+            }}
+          >
+            End play
+          </button>
+        </div>
+      </div>
+
+      {isOrganiser && (
+        <div className="panel">
+          <h2>Stages</h2>
+          <div className="tabs">
+            {STAGES.map((stage) => (
+              <button
+                key={stage}
+                type="button"
+                className={`tab${view.room.stage === stage ? ' active' : ''}`}
+                onClick={() => void send({ type: 'SET_STAGE', stage })}
+              >
+                {stage} ({STAGE_MINUTES[stage]} min)
+              </button>
+            ))}
+          </div>
+
+          <h2 style={{ marginTop: 12 }}>Change request</h2>
+          <input value={changeText} onChange={(event) => setChangeText(event.target.value)} />
+          <button
+            type="button"
+            className="primary full"
+            style={{ marginTop: 6 }}
+            onClick={() => void send({ type: 'SET_CHANGE_REQUEST', text: changeText })}
+          >
+            Publish to every team
+          </button>
+        </div>
+      )}
+
+      <div className="panel">
+        <h2>Teams</h2>
+        <div className="row">
+          <input placeholder="Team id" value={teamId} onChange={(event) => setTeamId(event.target.value)} />
+          <input placeholder="Team name" value={teamName} onChange={(event) => setTeamName(event.target.value)} />
+          <button
+            type="button"
+            disabled={teamId.trim() === '' || view.room.stage !== 'LOBBY'}
+            onClick={() => void send({ type: 'ADD_TEAM', teamId: teamId.trim(), name: teamName.trim() || teamId.trim() })}
+          >
+            Add
+          </button>
+        </div>
+        {view.teams.map((team) => (
+          <div key={team.id} className="row" style={{ marginTop: 6 }}>
+            <span>
+              {team.name} &middot; {team.cash} cr
+              {team.status !== 'active' && <span className="tag" style={{ marginLeft: 6 }}>{team.status}</span>}
+            </span>
+            {team.status === 'removed' ? (
+              <button type="button" onClick={() => void send({ type: 'READMIT_TEAM', teamId: team.id })}>
+                Re-admit
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  if (window.confirm(`Remove ${team.name}? Its components return to the bank and its turns are skipped.`)) {
+                    void send({ type: 'REMOVE_TEAM', teamId: team.id });
+                  }
+                }}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        ))}
+        <p className="muted">
+          Re-admitting restores nothing automatically. Put anything right with a logged correction.
+        </p>
+      </div>
+
+      <div className="panel">
+        <h2>Logged correction</h2>
+        <div className="row">
+          <select value={target} onChange={(event) => setTarget(event.target.value)}>
+            <option value="">Pick a team</option>
+            {view.teams.map((team) => (
+              <option key={team.id} value={team.id}>{team.name}</option>
+            ))}
+          </select>
+          <input type="number" value={delta} onChange={(event) => setDelta(Number(event.target.value))} />
+        </div>
+        <input placeholder="Why" value={detail} onChange={(event) => setDetail(event.target.value)} style={{ marginTop: 6 }} />
+        <button
+          type="button"
+          className="full"
+          style={{ marginTop: 6 }}
+          disabled={target === '' || detail.trim() === ''}
+          onClick={() => void send({ type: 'HOST_ADJUST_CASH', teamId: target, delta, detail })}
+        >
+          Apply and record in the ledger
+        </button>
+      </div>
+
+      <div className="panel">
+        <h2>Recent ledger</h2>
+        {view.ledgerTail.slice(-15).reverse().map((entry) => (
+          <div key={entry.seq} className="row">
+            <span className="muted">
+              {nameOf(view, entry.teamId)} &middot; {entry.reason.replace(/_/g, ' ')}
+            </span>
+            <span style={{ color: entry.delta < 0 ? 'var(--danger)' : 'var(--ok)' }}>
+              {entry.delta > 0 ? '+' : ''}{entry.delta}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
