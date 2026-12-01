@@ -1,8 +1,8 @@
 import { componentAt } from '../board.js';
 import { DEBT_WINDOW_SECONDS, mortgageReceive } from '../config.js';
-import type { LedgerReason, RoomState, TeamId } from '../types.js';
+import type { Debt, LedgerReason, RoomState, TeamId } from '../types.js';
 import type { GameEvent } from './commands.js';
-import { credit, ownedBy, property, team } from './state.js';
+import { credit, grantLicence, ownedBy, property, team } from './state.js';
 
 export type PaymentOutcome =
   | { kind: 'paid'; amount: number }
@@ -143,6 +143,7 @@ export function forceSettleDebt(
     payCreditor(state, debt.creditorId, paid, 'debt_settlement', 'partial debt payment', now, events);
   }
   delete state.debts[teamId];
+  releaseRentLock(state, debt, false, events);
   events.push({ type: 'DEBT_SETTLED', teamId, paid, shortfall });
   markBankrupt(state, teamId, events);
   return { kind: 'bankrupt', paid, shortfall };
@@ -170,8 +171,26 @@ export function settleDebtFromCash(
   });
   payCreditor(state, debt.creditorId, debt.amount, 'debt_settlement', 'debt paid', now, events);
   delete state.debts[teamId];
+  releaseRentLock(state, debt, true, events);
   events.push({ type: 'DEBT_SETTLED', teamId, paid: debt.amount, shortfall: 0 });
   return { kind: 'paid', amount: debt.amount };
+}
+
+/**
+ * A rent debt holds the component locked and the visitor's licence pending.
+ * Closing the debt always unlocks; only a full payment earns the licence.
+ */
+function releaseRentLock(
+  state: RoomState,
+  debt: Debt,
+  paidInFull: boolean,
+  events: GameEvent[],
+): void {
+  if (debt.lockedIndex !== undefined) property(state, debt.lockedIndex).locked = false;
+  if (paidInFull && debt.licenceIndex !== undefined) {
+    grantLicence(state, debt.teamId, debt.licenceIndex);
+    events.push({ type: 'LICENCE_GRANTED', teamId: debt.teamId, index: debt.licenceIndex });
+  }
 }
 
 /** Called after any cash gain: an open debt closes as soon as it can be paid. */

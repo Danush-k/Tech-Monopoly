@@ -1466,14 +1466,7 @@ function resolveDebtNow(s: RoomState, teamId: TeamId, now: number, ev: GameEvent
   }
 
   if (!s.debts[teamId]) return;
-  const lockedIndex = debt.lockedIndex;
-  const licenceIndex = debt.licenceIndex;
-  const outcome = forceSettleDebt(s, teamId, now, ev);
-  if (lockedIndex !== undefined) property(s, lockedIndex).locked = false;
-  if (outcome.kind === 'paid' && licenceIndex !== undefined) {
-    grantLicence(s, teamId, licenceIndex);
-    ev.push({ type: 'LICENCE_GRANTED', teamId, index: licenceIndex });
-  }
+  forceSettleDebt(s, teamId, now, ev);
 }
 
 // ---------------------------------------------------------------------------
