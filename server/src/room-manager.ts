@@ -33,6 +33,12 @@ export interface RoomManagerOptions {
 
 export class RoomManager {
   private readonly rooms = new Map<string, RoomState>();
+  /**
+   * One generator per room. Rebuilding it from the seed on every command
+   * replays every draw made so far, which is quadratic over a long game and
+   * eventually pins the server at 100% CPU.
+   */
+  private readonly generators = new Map<string, ReturnType<typeof createRng>>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly listeners = new Set<(roomId: string, events: GameEvent[]) => void>();
   private readonly clock: Clock;
@@ -50,6 +56,9 @@ export class RoomManager {
     const restored: string[] = [];
     for (const state of this.store.loadRooms()) {
       this.rooms.set(state.id, state);
+      // Fast-forwarding the generator once on restore is what keeps a restarted
+      // room on the same random sequence it was already following.
+      this.generators.set(state.id, createRng(state.seed, state.rngCalls));
       restored.push(state.id);
     }
     return restored;
@@ -73,6 +82,7 @@ export class RoomManager {
       ...(options.settings ? { settings: options.settings } : {}),
     });
     this.rooms.set(state.id, state);
+    this.generators.set(state.id, createRng(seed, state.rngCalls));
     this.store.saveRoom(state);
     return state;
   }
@@ -129,7 +139,11 @@ export class RoomManager {
     }
 
     const now = this.clock();
-    const rng = createRng(state.seed, state.rngCalls);
+    let rng = this.generators.get(roomId);
+    if (!rng) {
+      rng = createRng(state.seed, state.rngCalls);
+      this.generators.set(roomId, rng);
+    }
     const result = apply(state, command, now, rng);
 
     if (!result.ok) {

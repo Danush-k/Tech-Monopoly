@@ -104,17 +104,41 @@ function fail(code: EngineErrorCode, message: string): never {
  * Pure: it clones the state, never performs I/O, and takes its clock and
  * randomness from the caller so a seed replays a game exactly.
  */
+/**
+ * Guard against a rules cycle looping forever inside one command. Resolving a
+ * tile can legitimately chain (a Server Glitch resolves another tile, a rent
+ * can end a turn), but never thousands of times.
+ */
+const MAX_RESOLUTION_STEPS = 500;
+let resolutionSteps = 0;
+
+class ResolutionLoop extends Error {
+  constructor(detail: string) {
+    super(`The rules looped without settling: ${detail}`);
+    this.name = 'ResolutionLoop';
+  }
+}
+
+function step(detail: string): void {
+  resolutionSteps += 1;
+  if (resolutionSteps > MAX_RESOLUTION_STEPS) throw new ResolutionLoop(detail);
+}
+
 export function apply(state: RoomState, command: Command, now: number, rng?: Rng): ApplyResult {
   const next: RoomState = structuredClone(state);
   const random = rng ?? createRng(next.seed, next.rngCalls);
+  const drawnBefore = random.calls;
   const events: GameEvent[] = [];
+  resolutionSteps = 0;
   try {
     handle(next, command, now, random, events);
   } catch (error) {
     if (error instanceof EngineError) return { ok: false, error };
     throw error;
   }
-  next.rngCalls = state.rngCalls + random.calls;
+  // Count only this command's draws, so a caller may reuse one generator for
+  // the whole room instead of rebuilding it from the seed every time.
+  next.rngCalls = state.rngCalls + (random.calls - drawnBefore);
   return { ok: true, state: next, events };
 }
 
@@ -494,6 +518,7 @@ function moveAndResolve(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): v
 // ---------------------------------------------------------------------------
 
 function resolveTile(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: GameEvent[]): void {
+  step(`resolving tile ${index}`);
   const turn = s.turn;
   if (!turn) return;
   turn.phase = 'RESOLVE';
@@ -1129,6 +1154,7 @@ function openTurnEnd(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void
 }
 
 function endTurn(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  step('ending a turn');
   const turn = s.turn;
   if (!turn) return;
   const finished = turn.teamId;
