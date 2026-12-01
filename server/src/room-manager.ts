@@ -105,6 +105,22 @@ export class RoomManager {
   }
 
   private process(roomId: string, commandId: string, command: Command): CommandOutcome {
+    try {
+      return this.processOrThrow(roomId, commandId, command);
+    } catch (error) {
+      // An unexpected fault must never leave a client waiting for an ack.
+      // The room keeps its last good state and the command is dropped.
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`Room ${roomId}: ${command.type} failed unexpectedly: ${message}`);
+      this.faults.push({ roomId, commandType: command.type, message, at: this.clock() });
+      return { ok: false, error: { code: 'INTERNAL', message: 'The server could not apply that' } };
+    }
+  }
+
+  /** Faults recorded for the host screen and for tests. */
+  readonly faults: { roomId: string; commandType: string; message: string; at: number }[] = [];
+
+  private processOrThrow(roomId: string, commandId: string, command: Command): CommandOutcome {
     const state = this.rooms.get(roomId);
     if (!state) return { ok: false, error: { code: 'NO_ROOM', message: 'Unknown room' } };
 
@@ -124,7 +140,11 @@ export class RoomManager {
 
     this.rooms.set(roomId, result.state);
     if (commandId !== 'tick') this.store.recordCommand(roomId, commandId, command, now);
-    this.store.saveRoom(result.state);
+
+    // A tick that changed nothing needs no snapshot: writing one several times
+    // a second would serialise the whole room, question bank included.
+    const isIdleTick = command.type === 'TICK' && result.events.length === 0;
+    if (!isIdleTick) this.store.saveRoom(result.state);
 
     if (result.events.length > 0) {
       for (const listener of this.listeners) listener(roomId, result.events);

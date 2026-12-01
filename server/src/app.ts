@@ -1,7 +1,7 @@
 import { createServer, type Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import type { Command, Role } from '@tm/shared';
-import { RateLimiter, actsAsSelf, login, maySend } from './auth.js';
+import { RateLimiter, actsAsSelf, login, maySend, registerCredential } from './auth.js';
 import { deleteChat, sendChat } from './chat.js';
 import type { Store } from './db.js';
 import { RoomManager } from './room-manager.js';
@@ -143,9 +143,34 @@ export function createApp(options: AppOptions): App {
         ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'You may only act as your own team' } });
         return;
       }
-      const outcome = await rooms.submit(session.roomId, payload.commandId ?? `${Date.now()}`, command);
-      ack?.(outcome);
-      if (outcome.ok) push(session.roomId);
+      try {
+        const outcome = await rooms.submit(session.roomId, payload.commandId ?? `${Date.now()}`, command);
+        ack?.(outcome);
+        if (outcome.ok) push(session.roomId);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        ack?.({ ok: false, error: { code: 'INTERNAL', message } });
+      }
+    });
+
+    /** Hosts set each team's PIN; it is stored as a salted hash like any passcode. */
+    socket.on('team:pin', (payload: { teamId: string; pin: string }, ack?: (r: unknown) => void) => {
+      const session = sessions.get(socket);
+      if (!session?.roomId || (session.role !== 'host' && session.role !== 'organiser')) {
+        ack?.({ ok: false, error: 'Only a host may set a team PIN' });
+        return;
+      }
+      const pin = (payload?.pin ?? '').trim();
+      if (pin.length < 4) {
+        ack?.({ ok: false, error: 'A PIN needs at least four characters' });
+        return;
+      }
+      if (!rooms.get(session.roomId)?.teams[payload.teamId]) {
+        ack?.({ ok: false, error: 'No such team in this room' });
+        return;
+      }
+      registerCredential(store, 'team', pin, session.roomId, payload.teamId);
+      ack?.({ ok: true });
     });
 
     socket.on('chat', (payload: { text: string }, ack?: (r: unknown) => void) => {
@@ -198,8 +223,14 @@ export function createApp(options: AppOptions): App {
     },
     async close(): Promise<void> {
       clearInterval(timer);
+      // Drop every socket first: an open connection would otherwise hold the
+      // HTTP server open and the close callback would never fire.
+      io.disconnectSockets(true);
+      await new Promise<void>((resolve) => {
+        http.closeAllConnections?.();
+        http.close(() => resolve());
+      });
       await io.close();
-      await new Promise<void>((resolve) => http.close(() => resolve()));
     },
   };
 }
