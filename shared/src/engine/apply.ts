@@ -1211,10 +1211,12 @@ function hostAdjustCash(s: RoomState, teamId: TeamId, delta: number, detail: str
 // Trading
 // ---------------------------------------------------------------------------
 
-let threadCounter = 0;
+/**
+ * Thread ids come from the state itself, never a module counter, so a
+ * restored room and a replayed seed produce exactly the same ids.
+ */
 function newThreadId(s: RoomState): string {
-  threadCounter += 1;
-  return `${s.id}-t${s.trades.length}-${threadCounter}`;
+  return `${s.id}-t${s.trades.length}`;
 }
 
 function liveOutgoing(s: RoomState, teamId: TeamId) {

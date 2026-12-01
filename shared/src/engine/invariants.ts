@@ -6,20 +6,36 @@ import type { RoomState } from '../types.js';
  * The invariants from the specification. Tests assert these after every
  * accepted command; the server asserts them in development builds.
  */
-export function checkInvariants(state: RoomState): string[] {
+export interface InvariantOptions {
+  /**
+   * Re-add the whole ledger and compare it with each balance. Correct but
+   * O(ledger x teams), so bulk simulations check it at the end of a game
+   * rather than after every command.
+   */
+  ledger?: boolean;
+}
+
+export function checkInvariants(state: RoomState, options: InvariantOptions = {}): string[] {
   const problems: string[] = [];
   const teams = Object.values(state.teams);
 
   // 1. Cash is a non-negative integer and the ledger adds up to it.
-  const startingCash = state.settings.startingCash;
   for (const t of teams) {
     if (!Number.isInteger(t.cash)) problems.push(`${t.id}: cash ${t.cash} is not an integer`);
     if (t.cash < 0) problems.push(`${t.id}: cash ${t.cash} is negative`);
-    const fromLedger = state.ledger
-      .filter((e) => e.teamId === t.id)
-      .reduce((sum, e) => sum + e.delta, startingCash);
-    if (fromLedger !== t.cash) {
-      problems.push(`${t.id}: ledger total ${fromLedger} does not match cash ${t.cash}`);
+  }
+  if (options.ledger !== false) {
+    const totals = new Map<string, number>();
+    for (const t of teams) totals.set(t.id, state.settings.startingCash);
+    for (const entry of state.ledger) {
+      const current = totals.get(entry.teamId);
+      if (current !== undefined) totals.set(entry.teamId, current + entry.delta);
+    }
+    for (const t of teams) {
+      const fromLedger = totals.get(t.id);
+      if (fromLedger !== t.cash) {
+        problems.push(`${t.id}: ledger total ${fromLedger} does not match cash ${t.cash}`);
+      }
     }
   }
 
@@ -98,8 +114,8 @@ export function checkInvariants(state: RoomState): string[] {
   return problems;
 }
 
-export function assertInvariants(state: RoomState, context = ''): void {
-  const problems = checkInvariants(state);
+export function assertInvariants(state: RoomState, context = '', options: InvariantOptions = {}): void {
+  const problems = checkInvariants(state, options);
   if (problems.length > 0) {
     throw new Error(`Invariants broken${context ? ` after ${context}` : ''}:\n- ${problems.join('\n- ')}`);
   }
