@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DEFAULT_CHANGE_REQUEST, MIN_TEAMS_TO_START, STAGE_MINUTES } from '@tm/shared';
-import { send } from '../socket.js';
+import { emit, send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
 import { nameOf } from './Panels.js';
 
@@ -9,6 +9,8 @@ const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
 export function HostScreen({ view, role }: { view: ClientView; role: string }): JSX.Element {
   const [teamId, setTeamId] = useState('');
   const [teamName, setTeamName] = useState('');
+  const [teamPin, setTeamPin] = useState('');
+  const [pinNote, setPinNote] = useState<string | null>(null);
   const [delta, setDelta] = useState(0);
   const [target, setTarget] = useState('');
   const [detail, setDetail] = useState('');
@@ -87,14 +89,30 @@ export function HostScreen({ view, role }: { view: ClientView; role: string }): 
         <div className="row">
           <input placeholder="Team id" value={teamId} onChange={(event) => setTeamId(event.target.value)} />
           <input placeholder="Team name" value={teamName} onChange={(event) => setTeamName(event.target.value)} />
+          <input placeholder="Team PIN" value={teamPin} onChange={(event) => setTeamPin(event.target.value)} />
           <button
             type="button"
-            disabled={teamId.trim() === '' || view.room.stage !== 'LOBBY'}
-            onClick={() => void send({ type: 'ADD_TEAM', teamId: teamId.trim(), name: teamName.trim() || teamId.trim() })}
+            disabled={teamId.trim() === '' || teamPin.trim().length < 4 || view.room.stage !== 'LOBBY'}
+            onClick={() => {
+              void (async () => {
+                const id = teamId.trim();
+                const ack = await send({ type: 'ADD_TEAM', teamId: id, name: teamName.trim() || id });
+                if (!ack.ok) {
+                  setPinNote(ack.error?.message ?? 'Could not add that team');
+                  return;
+                }
+                const pinned = await emit<{ ok: boolean; error?: string }>('team:pin', { teamId: id, pin: teamPin.trim() });
+                setPinNote(pinned.ok ? `${id} can sign in with that PIN.` : (pinned.error ?? 'PIN not set'));
+                setTeamId('');
+                setTeamName('');
+                setTeamPin('');
+              })();
+            }}
           >
             Add
           </button>
         </div>
+        {pinNote && <p className="muted">{pinNote}</p>}
         {view.teams.map((team) => (
           <div key={team.id} className="row" style={{ marginTop: 6 }}>
             <span>
