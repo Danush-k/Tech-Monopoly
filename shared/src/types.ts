@@ -230,6 +230,10 @@ export interface Debt {
   amount: number;
   deadline: number;
   reason: LedgerReason;
+  /** Rent debt only: the component to unlock once the debt closes. */
+  lockedIndex?: TileIndex;
+  /** Rent debt only: the licence granted if the full amount is paid. */
+  licenceIndex?: TileIndex;
 }
 
 // ---------------------------------------------------------------------------

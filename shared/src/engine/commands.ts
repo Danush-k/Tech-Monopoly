@@ -40,6 +40,7 @@ export type Command =
   | { type: 'MORTGAGE'; teamId: TeamId; index: TileIndex }
   | { type: 'REDEEM'; teamId: TeamId; index: TileIndex }
   | { type: 'ARM_DOUBLE_RENT'; teamId: TeamId }
+  | { type: 'USE_JAIL_PASS'; teamId: TeamId }
   | { type: 'DECLARE_BANKRUPTCY'; teamId: TeamId }
   // Trading
   | { type: 'SEND_TRADE'; teamId: TeamId; toTeamId: TeamId; from: TradeSide; to: TradeSide; note?: string }
