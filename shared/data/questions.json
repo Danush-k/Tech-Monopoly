@@ -1,0 +1,485 @@
+[
+  {
+    "id": "buy-1-1",
+    "type": "buy",
+    "componentIndex": 1,
+    "room": "any",
+    "text": "How should passwords be stored?",
+    "options": [
+      "Salted slow hash",
+      "Plain text",
+      "Base64",
+      "Reversed"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-3-1",
+    "type": "buy",
+    "componentIndex": 3,
+    "room": "any",
+    "text": "A user edits the ID to change another profile. Server must?",
+    "options": [
+      "Check ownership",
+      "Hide the button",
+      "Trust the ID",
+      "Lengthen the URL"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-4-1",
+    "type": "buy",
+    "componentIndex": 4,
+    "room": "any",
+    "text": "A reset link should be?",
+    "options": [
+      "Single-use and expiring",
+      "Permanent",
+      "Same for all",
+      "Contain the password"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-6-1",
+    "type": "buy",
+    "componentIndex": 6,
+    "room": "any",
+    "text": "Where is the organiser role checked?",
+    "options": [
+      "Server, every protected request",
+      "Menu only",
+      "Sign-up screen",
+      "Browser storage only"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-7-1",
+    "type": "buy",
+    "componentIndex": 7,
+    "room": "any",
+    "text": "In social sign-in, who checks the password?",
+    "options": [
+      "Identity provider",
+      "Your app",
+      "The browser",
+      "Your database"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-8-1",
+    "type": "buy",
+    "componentIndex": 8,
+    "room": "any",
+    "text": "A user asks to delete their account. Do what?",
+    "options": [
+      "Remove or anonymise personal data",
+      "Hide profile only",
+      "Log out only",
+      "Rename it"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-9-1",
+    "type": "buy",
+    "componentIndex": 9,
+    "room": "any",
+    "text": "A one-time code should?",
+    "options": [
+      "Expire soon and work once",
+      "Never expire",
+      "Change yearly",
+      "Be public"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-11-1",
+    "type": "buy",
+    "componentIndex": 11,
+    "room": "any",
+    "text": "Which check stops impossible events?",
+    "options": [
+      "End is after start",
+      "Title in capitals",
+      "Long description",
+      "Bright colour"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-13-1",
+    "type": "buy",
+    "componentIndex": 13,
+    "room": "any",
+    "text": "Browser validation passed. Next?",
+    "options": [
+      "Validate on server",
+      "Save directly",
+      "Skip checks",
+      "Disable database"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-14-1",
+    "type": "buy",
+    "componentIndex": 14,
+    "room": "any",
+    "text": "A cancelled booking should?",
+    "options": [
+      "Free its seat",
+      "Keep it blocked",
+      "Delete the event",
+      "Add a booking"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-16-1",
+    "type": "buy",
+    "componentIndex": 16,
+    "room": "any",
+    "text": "\"ai\" should find \"AI Workshop\". Use?",
+    "options": [
+      "Case-insensitive match",
+      "Exact case",
+      "ID search only",
+      "Random order"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-17-1",
+    "type": "buy",
+    "componentIndex": 17,
+    "room": "any",
+    "text": "Safest upload check?",
+    "options": [
+      "Server checks type and size",
+      "Trust file name",
+      "Accept all",
+      "Browser colour"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-18-1",
+    "type": "buy",
+    "componentIndex": 18,
+    "room": "any",
+    "text": "Two users take the last seat. Handle by?",
+    "options": [
+      "Atomic check and reserve",
+      "Accept both",
+      "Browser check only",
+      "Refresh page"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-19-1",
+    "type": "buy",
+    "componentIndex": 19,
+    "room": "any",
+    "text": "Offline check-ins should be?",
+    "options": [
+      "Saved locally, synced once",
+      "Discarded",
+      "Synced twice",
+      "Refused offline"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-21-1",
+    "type": "buy",
+    "componentIndex": 21,
+    "room": "any",
+    "text": "A fair rating rule?",
+    "options": [
+      "One per attendee per event",
+      "Unlimited",
+      "Organiser edits scores",
+      "Bots allowed"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-23-1",
+    "type": "buy",
+    "componentIndex": 23,
+    "room": "any",
+    "text": "A reminder job runs twice. Prevent repeats by?",
+    "options": [
+      "Recording it as sent",
+      "Sending more",
+      "Deleting users",
+      "Restarting"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-24-1",
+    "type": "buy",
+    "componentIndex": 24,
+    "room": "any",
+    "text": "A share link should contain?",
+    "options": [
+      "Event identifier",
+      "Password",
+      "Admin token",
+      "All emails"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-26-1",
+    "type": "buy",
+    "componentIndex": 26,
+    "room": "any",
+    "text": "A ticket QR should hold?",
+    "options": [
+      "Random ticket ID",
+      "Name only",
+      "Counting number",
+      "Password"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-27-1",
+    "type": "buy",
+    "componentIndex": 27,
+    "room": "any",
+    "text": "Show chat text safely by?",
+    "options": [
+      "Escaping it",
+      "Raw HTML",
+      "Running it",
+      "Trusting it"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-28-1",
+    "type": "buy",
+    "componentIndex": 28,
+    "room": "any",
+    "text": "Push seat changes instantly with?",
+    "options": [
+      "WebSockets",
+      "Manual refresh",
+      "Printed list",
+      "Hourly email"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-29-1",
+    "type": "buy",
+    "componentIndex": 29,
+    "room": "any",
+    "text": "Confirm a booking when?",
+    "options": [
+      "Server verifies payment",
+      "Pay is clicked",
+      "Page loads",
+      "Browser says so"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-31-1",
+    "type": "buy",
+    "componentIndex": 31,
+    "room": "any",
+    "text": "A useful log entry has?",
+    "options": [
+      "Who, action, time",
+      "Action only",
+      "Passwords",
+      "Page colour"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-33-1",
+    "type": "buy",
+    "componentIndex": 33,
+    "room": "any",
+    "text": "80 registered, 60 attended. Rate?",
+    "options": [
+      "75%",
+      "60%",
+      "80%",
+      "133%"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-34-1",
+    "type": "buy",
+    "componentIndex": 34,
+    "room": "any",
+    "text": "A name has a comma. In CSV?",
+    "options": [
+      "Quote the field",
+      "Delete the name",
+      "Add a comma",
+      "Split the row"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-36-1",
+    "type": "buy",
+    "componentIndex": 36,
+    "room": "any",
+    "text": "Count attendees per event in SQL with?",
+    "options": [
+      "GROUP BY",
+      "ORDER BY",
+      "DELETE",
+      "DROP"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-37-1",
+    "type": "buy",
+    "componentIndex": 37,
+    "room": "any",
+    "text": "Where does the AI API key belong?",
+    "options": [
+      "Server",
+      "Frontend code",
+      "Page URL",
+      "Poster"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-38-1",
+    "type": "buy",
+    "componentIndex": 38,
+    "room": "any",
+    "text": "A good first suggestion signal?",
+    "options": [
+      "Events similar to ones joined",
+      "Alphabetical order",
+      "Random ID",
+      "Password length"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-39-1",
+    "type": "buy",
+    "componentIndex": 39,
+    "room": "any",
+    "text": "Which is suspicious?",
+    "options": [
+      "Many bookings in seconds",
+      "One booking",
+      "Viewing events",
+      "Logging out"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-1",
+    "type": "bug",
+    "room": "any",
+    "text": "`if (seats = 0)` Fix?",
+    "options": [
+      "Use `===`",
+      "Delete the if",
+      "Use `+`",
+      "Rename seats"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-2",
+    "type": "bug",
+    "room": "any",
+    "text": "`for (let i=0; i<=list.length; i++)` Fix?",
+    "options": [
+      "Use `<`",
+      "Start at 1",
+      "Use var",
+      "Use `i--`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-3",
+    "type": "bug",
+    "room": "any",
+    "text": "`const data = fetch(url).json()` Fix?",
+    "options": [
+      "Await fetch, then await json()",
+      "Remove const",
+      "Add alert",
+      "Add a loop"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-1",
+    "type": "security",
+    "room": "any",
+    "text": "Best defence against SQL injection?",
+    "options": [
+      "Parameterised queries",
+      "Hidden fields",
+      "Longer URLs",
+      "Capital letters"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-2",
+    "type": "security",
+    "room": "any",
+    "text": "A likely phishing sign?",
+    "options": [
+      "Urgent link asking for password",
+      "Known newsletter",
+      "Locked screen",
+      "Software version"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-3",
+    "type": "security",
+    "room": "any",
+    "text": "HTTPS mainly protects?",
+    "options": [
+      "Data in transit",
+      "Screen brightness",
+      "Disk space",
+      "Typing speed"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-1",
+    "type": "hackathon",
+    "room": "any",
+    "text": "Pick the correct booking order",
+    "options": [
+      "Sign in, check seat, reserve, issue ticket",
+      "Issue ticket, sign in, reserve, check",
+      "Reserve, issue, check, sign in",
+      "Check, issue, sign in, reserve"
+    ],
+    "answer": 0
+  }
+]
