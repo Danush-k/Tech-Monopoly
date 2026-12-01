@@ -1,0 +1,355 @@
+import { describe, expect, it } from 'vitest';
+import { DEBT_WINDOW_SECONDS, TRADE_OFFER_SECONDS } from '../config.js';
+import type { TradeSide } from '../types.js';
+import { harness } from './testing.js';
+
+const side = (s: Partial<TradeSide> = {}): TradeSide => ({
+  cash: 0,
+  components: [],
+  cards: [],
+  ...s,
+});
+
+function twoTeams() {
+  const h = harness({ teams: ['A', 'B'] });
+  h.state.properties[9]!.ownerId = 'A'; // price 350
+  h.state.properties[11]!.ownerId = 'B'; // price 150
+  h.state.properties[13]!.ownerId = 'B'; // price 200
+  return h;
+}
+
+describe('trade validity', () => {
+  it('accepts a fair component swap', () => {
+    const h = twoTeams();
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9] }),
+        to: side({ components: [11, 13] }),
+      }),
+    ).toBeNull();
+  });
+
+  it('rejects an offer with no component or card', () => {
+    const h = twoTeams();
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ cash: 100 }),
+        to: side({ cash: 100 }),
+      }),
+    ).toBe('TRADE_INVALID');
+  });
+
+  it('rejects cash on both sides', () => {
+    const h = twoTeams();
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9], cash: 50 }),
+        to: side({ components: [11, 13], cash: 50 }),
+      }),
+    ).toBe('TRADE_INVALID');
+  });
+
+  it('rejects an empty side', () => {
+    const h = twoTeams();
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9] }),
+        to: side(),
+      }),
+    ).toBe('TRADE_INVALID');
+  });
+
+  it.each([
+    ['at the 50% floor', 175, null],
+    ['just below the floor', 174, 'TRADE_INVALID'],
+    ['at the 150% ceiling', 525, null],
+    ['just above the ceiling', 526, 'TRADE_INVALID'],
+  ])('cash for one component %s', (_label, cash, expected) => {
+    const h = twoTeams();
+    h.state.teams['B']!.cash = 2000;
+    h.state.ledger.push({
+      seq: 0, at: h.now, roomId: 'R1', teamId: 'B', delta: 1000, balanceAfter: 2000,
+      reason: 'host_correction', detail: 'test',
+    });
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9] }),
+        to: side({ cash }),
+      }),
+    ).toBe(expected);
+  });
+
+  it('rejects a lopsided items-for-items trade', () => {
+    const h = twoTeams();
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9] }),
+        to: side({ components: [11] }),
+      }),
+    ).toBe('TRADE_INVALID');
+  });
+
+  it('values a power card at 100 credits', () => {
+    const h = twoTeams();
+    h.state.teams['A']!.cards = ['shield'];
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ cards: ['shield'] }),
+        to: side({ components: [11] }),
+      }),
+    ).toBeNull();
+  });
+
+  it('rejects a mortgaged or locked component', () => {
+    const h = twoTeams();
+    h.state.properties[9]!.mortgaged = true;
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9] }),
+        to: side({ components: [11, 13] }),
+      }),
+    ).toBe('TRADE_INVALID');
+    h.state.properties[9]!.mortgaged = false;
+    h.state.properties[9]!.locked = true;
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9] }),
+        to: side({ components: [11, 13] }),
+      }),
+    ).toBe('TRADE_INVALID');
+  });
+
+  it('rejects a trade that would push a team over the card limit', () => {
+    const h = twoTeams();
+    h.state.teams['A']!.cards = ['shield', 'hint'];
+    h.state.teams['B']!.cards = ['jail_pass', 'reroll'];
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9] }),
+        to: side({ components: [11], cards: ['jail_pass', 'reroll'] }),
+      }),
+    ).toBe('TRADE_INVALID');
+  });
+
+  it('allows only one open outgoing offer per team', () => {
+    const h = twoTeams();
+    h.run({
+      type: 'SEND_TRADE',
+      teamId: 'A',
+      toTeamId: 'B',
+      from: side({ components: [9] }),
+      to: side({ components: [11, 13] }),
+    });
+    expect(
+      h.tryRun({
+        type: 'SEND_TRADE',
+        teamId: 'A',
+        toTeamId: 'B',
+        from: side({ components: [9] }),
+        to: side({ components: [11, 13] }),
+      }),
+    ).toBe('TRADE_SLOT_TAKEN');
+  });
+});
+
+describe('trade lifecycle', () => {
+  function openOffer() {
+    const h = twoTeams();
+    h.run({
+      type: 'SEND_TRADE',
+      teamId: 'A',
+      toTeamId: 'B',
+      from: side({ components: [9] }),
+      to: side({ components: [11, 13] }),
+    });
+    const threadId = h.state.trades[0]!.id;
+    return { h, threadId };
+  }
+
+  it('moves ownership on acceptance', () => {
+    const { h, threadId } = openOffer();
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId });
+    expect(h.state.properties[9]!.ownerId).toBe('B');
+    expect(h.state.properties[11]!.ownerId).toBe('A');
+    expect(h.state.properties[13]!.ownerId).toBe('A');
+    expect(h.state.teams['A']!.tradesCompleted).toBe(1);
+  });
+
+  it('gives the seller a licence only when it has submitted work', () => {
+    const { h, threadId } = openOffer();
+    h.state.submissions['A:9'] = {
+      teamId: 'A', index: 9, status: 'BUILD_SENT', plan: '', design: '', buildLink: '',
+      buildPrompts: '', testNormal: '', testFailure: '', explainMemberId: null,
+      submittedAt: h.now, approvedAt: null, autoApproved: false, judgeComment: '',
+      marks: {}, passTestYes: false, scoredByJudgeId: null, history: [],
+    };
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId });
+    expect(h.state.licences).toContainEqual({ teamId: 'A', index: 9 });
+    expect(h.state.licences.filter((l) => l.teamId === 'B')).toEqual([]);
+  });
+
+  it('moves cash and cards', () => {
+    const h = twoTeams();
+    h.state.teams['A']!.cards = ['shield'];
+    h.run({
+      type: 'SEND_TRADE',
+      teamId: 'A',
+      toTeamId: 'B',
+      from: side({ cards: ['shield'] }),
+      to: side({ cash: 120 }),
+    });
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId: h.state.trades[0]!.id });
+    expect(h.state.teams['B']!.cards).toEqual(['shield']);
+    expect(h.cash('A')).toBe(1120);
+    expect(h.cash('B')).toBe(880);
+  });
+
+  it('allows one counter, which restarts the clock and flips the responder', () => {
+    const { h, threadId } = openOffer();
+    h.run({
+      type: 'COUNTER_TRADE',
+      teamId: 'B',
+      threadId,
+      from: side({ components: [9] }),
+      to: side({ components: [11, 13] }),
+    });
+    expect(h.state.trades[0]!.status).toBe('countered');
+    expect(
+      h.tryRun({
+        type: 'COUNTER_TRADE',
+        teamId: 'B',
+        threadId,
+        from: side({ components: [9] }),
+        to: side({ components: [11, 13] }),
+      }),
+    ).toBe('TRADE_NOT_FOUND');
+    expect(h.tryRun({ type: 'ACCEPT_TRADE', teamId: 'B', threadId })).toBe('NOT_YOURS');
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'A', threadId });
+    expect(h.state.properties[9]!.ownerId).toBe('B');
+  });
+
+  it('expires after 60 seconds', () => {
+    const { h, threadId } = openOffer();
+    h.advance(TRADE_OFFER_SECONDS + 1);
+    expect(h.state.trades[0]!.status).toBe('expired');
+    expect(h.tryRun({ type: 'ACCEPT_TRADE', teamId: 'B', threadId })).toBe('TRADE_NOT_FOUND');
+  });
+
+  it('lets the sender cancel before acceptance', () => {
+    const { h, threadId } = openOffer();
+    h.run({ type: 'CANCEL_TRADE', teamId: 'A', threadId });
+    expect(h.state.trades[0]!.status).toBe('cancelled');
+  });
+
+  it('cancels on a failed re-check when ownership has changed', () => {
+    const { h, threadId } = openOffer();
+    h.state.properties[9]!.ownerId = 'B';
+    expect(h.tryRun({ type: 'ACCEPT_TRADE', teamId: 'B', threadId })).toBeNull();
+    expect(h.state.trades[0]!.status).toBe('cancelled');
+    const cancelled = h.events.filter((e) => e.type === 'TRADE_CANCELLED');
+    expect(cancelled.at(-1)).toMatchObject({ threadId });
+  });
+
+  it('refuses a second acceptance of the same thread', () => {
+    const { h, threadId } = openOffer();
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId });
+    expect(h.tryRun({ type: 'ACCEPT_TRADE', teamId: 'B', threadId })).toBe('TRADE_NOT_FOUND');
+  });
+});
+
+describe('emergency broadcast', () => {
+  function debtor() {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    h.state.properties[9]!.ownerId = 'A';
+    h.state.properties[19]!.ownerId = 'B'; // rent 200
+    h.state.teams['A']!.cash = 0;
+    h.state.ledger.push({
+      seq: 0, at: h.now, roomId: 'R1', teamId: 'A', delta: -1000, balanceAfter: 0,
+      reason: 'host_correction', detail: 'test',
+    });
+    h.state.teams['A']!.position = 15;
+    h.dice(2, 2);
+    h.run({ type: 'ROLL', teamId: 'A' });
+    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
+    return h;
+  }
+
+  it('is only open to a team in debt', () => {
+    const h = harness({ teams: ['A', 'B'] });
+    h.state.properties[9]!.ownerId = 'A';
+    expect(
+      h.tryRun({ type: 'BROADCAST_OFFER', teamId: 'A', items: side({ components: [9] }), askingCash: 300 }),
+    ).toBe('NO_DEBT');
+  });
+
+  it('settles with the response the debtor picks', () => {
+    const h = debtor();
+    expect(h.state.debts['A']).toBeDefined();
+    h.run({ type: 'BROADCAST_OFFER', teamId: 'A', items: side({ components: [9] }), askingCash: 300 });
+    const threadId = h.state.trades[0]!.id;
+    h.run({ type: 'BROADCAST_RESPOND', teamId: 'B', threadId, cash: 250, accepted: false });
+    h.run({ type: 'BROADCAST_RESPOND', teamId: 'C', threadId, cash: 300, accepted: true });
+    h.run({ type: 'BROADCAST_PICK', teamId: 'A', threadId, responderId: 'C' });
+    expect(h.state.properties[9]!.ownerId).toBe('C');
+    expect(h.state.debts['A']).toBeUndefined();
+  });
+
+  it('takes the highest response when the debt window closes', () => {
+    const h = debtor();
+    h.run({ type: 'BROADCAST_OFFER', teamId: 'A', items: side({ components: [9] }), askingCash: 300 });
+    const threadId = h.state.trades[0]!.id;
+    h.run({ type: 'BROADCAST_RESPOND', teamId: 'B', threadId, cash: 250, accepted: false });
+    h.run({ type: 'BROADCAST_RESPOND', teamId: 'C', threadId, cash: 400, accepted: false });
+    h.advance(DEBT_WINDOW_SECONDS + 1);
+    expect(h.state.properties[9]!.ownerId).toBe('C');
+    expect(h.state.debts['A']).toBeUndefined();
+  });
+
+  it('allows one response per team', () => {
+    const h = debtor();
+    h.run({ type: 'BROADCAST_OFFER', teamId: 'A', items: side({ components: [9] }), askingCash: 300 });
+    const threadId = h.state.trades[0]!.id;
+    h.run({ type: 'BROADCAST_RESPOND', teamId: 'B', threadId, cash: 250, accepted: false });
+    expect(
+      h.tryRun({ type: 'BROADCAST_RESPOND', teamId: 'B', threadId, cash: 300, accepted: false }),
+    ).toBe('ALREADY_RESPONDED');
+  });
+
+  it('falls back to auto-mortgage when nobody responds', () => {
+    const h = debtor();
+    h.run({ type: 'BROADCAST_OFFER', teamId: 'A', items: side({ components: [9] }), askingCash: 300 });
+    h.advance(DEBT_WINDOW_SECONDS + 1);
+    expect(h.state.trades[0]!.status).toBe('expired');
+    expect(h.state.properties[9]!.mortgaged).toBe(true);
+  });
+});

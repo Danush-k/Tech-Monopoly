@@ -1286,9 +1286,11 @@ function acceptTrade(s: RoomState, teamId: TeamId, threadId: string, now: number
   // Re-check atomically: ownership, cash and card limits may have changed.
   const problem = validateTrade(s, thread.fromTeamId, thread.toTeamId as TeamId, thread.from, thread.to, thread.note);
   if (problem) {
+    // A failed re-check cancels the offer rather than rejecting the command,
+    // so every team sees why the trade fell through.
     thread.status = 'cancelled';
     ev.push({ type: 'TRADE_CANCELLED', threadId, reason: problem });
-    fail('TRADE_INVALID', problem);
+    return;
   }
   executeTrade(s, thread.fromTeamId, thread.toTeamId as TeamId, thread.from, thread.to, now, ev);
   thread.status = 'accepted';
