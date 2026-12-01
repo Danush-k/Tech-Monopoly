@@ -38,16 +38,16 @@ describe('question loader', () => {
 
   it('reports no warnings when every minimum is met', () => {
     const { questions } = loadQuestions(bank);
-    const padded = [...questions];
+    const padded: unknown[] = [...questions];
     let n = 0;
     const pad = (type: string, count: number, componentIndex?: number) => {
       for (let i = 0; i < count; i++) {
         padded.push({
-          ...(valid as never),
+          ...valid,
           id: `pad-${n++}`,
           type,
           ...(componentIndex !== undefined ? { componentIndex } : {}),
-        } as never);
+        });
       }
     };
     for (const c of COMPONENTS) pad('buy', 2, c.index);

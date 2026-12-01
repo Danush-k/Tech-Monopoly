@@ -1,0 +1,256 @@
+import { COMPONENTS, SIDES, componentAt, componentsOnSide } from '../board.js';
+import {
+  CHANCE_DECK,
+  MARKET_SHIFT_NEUTRAL,
+  MAX_TEAMS_PER_ROOM,
+  SIDE_BONUS_THRESHOLD,
+  STARTING_CASH,
+  redeemCost,
+} from '../config.js';
+import type {
+  LedgerEntry,
+  LedgerReason,
+  MarketMultipliers,
+  PropertyState,
+  RoomId,
+  RoomSettings,
+  RoomState,
+  Side,
+  Team,
+  TeamId,
+  TileIndex,
+} from '../types.js';
+import type { Rng } from './rng.js';
+
+export const DEFAULT_SETTINGS: RoomSettings = {
+  maxTeams: MAX_TEAMS_PER_ROOM,
+  privateRoom: true,
+  turnLimitSeconds: 60,
+  startingCash: STARTING_CASH,
+};
+
+export function neutralMarket(): MarketMultipliers {
+  return {
+    ACCESS: MARKET_SHIFT_NEUTRAL,
+    CORE: MARKET_SHIFT_NEUTRAL,
+    ENGAGE: MARKET_SHIFT_NEUTRAL,
+    INSIGHT: MARKET_SHIFT_NEUTRAL,
+  };
+}
+
+export function createTeam(id: TeamId, name: string, startingCash = STARTING_CASH): Team {
+  return {
+    id,
+    name,
+    members: [],
+    cash: startingCash,
+    position: 0,
+    cards: [],
+    armedDouble: false,
+    mission: null,
+    missionAchieved: false,
+    twists: [],
+    status: 'active',
+    order: 0,
+    connected: true,
+    duelsWon: 0,
+    correctAnswers: 0,
+    tradesCompleted: 0,
+  };
+}
+
+export function createRoom(options: {
+  id: RoomId;
+  eventId: string;
+  name: string;
+  seed: string;
+  settings?: Partial<RoomSettings>;
+}): RoomState {
+  const settings = { ...DEFAULT_SETTINGS, ...options.settings };
+  const properties: Record<TileIndex, PropertyState> = {};
+  for (const c of COMPONENTS) {
+    properties[c.index] = { index: c.index, ownerId: null, mortgaged: false, locked: false };
+  }
+  return {
+    id: options.id,
+    eventId: options.eventId,
+    name: options.name,
+    stage: 'LOBBY',
+    settings,
+    teams: {},
+    turnOrder: [],
+    properties,
+    licences: [],
+    turn: null,
+    auction: null,
+    debts: {},
+    trades: [],
+    market: neutralMarket(),
+    marketShifted: false,
+    chanceDeck: [],
+    submissions: {},
+    chat: [],
+    ledger: [],
+    playStartedAt: null,
+    pausedMs: 0,
+    pausedAt: null,
+    paused: false,
+    netWorthFrozen: null,
+    hackathon: null,
+    changeRequest: null,
+    seed: options.seed,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Lookups
+// ---------------------------------------------------------------------------
+
+export function team(state: RoomState, teamId: TeamId): Team {
+  const t = state.teams[teamId];
+  if (!t) throw new Error(`Unknown team ${teamId}`);
+  return t;
+}
+
+export function property(state: RoomState, index: TileIndex): PropertyState {
+  const p = state.properties[index];
+  if (!p) throw new Error(`Tile ${index} is not a component`);
+  return p;
+}
+
+/** Teams that can still act, in turn order. */
+export function activeTeams(state: RoomState): Team[] {
+  return state.turnOrder
+    .map((id) => state.teams[id])
+    .filter((t): t is Team => t !== undefined && t.status !== 'removed');
+}
+
+export function ownedBy(state: RoomState, teamId: TeamId): PropertyState[] {
+  return Object.values(state.properties).filter((p) => p.ownerId === teamId);
+}
+
+export function hasLicence(state: RoomState, teamId: TeamId, index: TileIndex): boolean {
+  return state.licences.some((l) => l.teamId === teamId && l.index === index);
+}
+
+/** A team may build a component it owns (even mortgaged) or holds a licence for. */
+export function hasBuildRight(state: RoomState, teamId: TeamId, index: TileIndex): boolean {
+  return property(state, index).ownerId === teamId || hasLicence(state, teamId, index);
+}
+
+export function grantLicence(state: RoomState, teamId: TeamId, index: TileIndex): void {
+  if (property(state, index).ownerId === teamId) return;
+  if (hasLicence(state, teamId, index)) return;
+  state.licences.push({ teamId, index });
+}
+
+export function removeLicence(state: RoomState, teamId: TeamId, index: TileIndex): void {
+  state.licences = state.licences.filter((l) => !(l.teamId === teamId && l.index === index));
+}
+
+/** Ownership always wins over a licence: taking a component drops the holder's licence. */
+export function setOwner(state: RoomState, index: TileIndex, ownerId: TeamId | null): void {
+  const p = property(state, index);
+  p.ownerId = ownerId;
+  if (ownerId) removeLicence(state, ownerId, index);
+}
+
+export function sidesOwned(state: RoomState, teamId: TeamId): Side[] {
+  return SIDES.filter((side) =>
+    componentsOnSide(side).some((c) => property(state, c.index).ownerId === teamId),
+  );
+}
+
+export function sidesWithBuildRight(state: RoomState, teamId: TeamId): Side[] {
+  return SIDES.filter((side) =>
+    componentsOnSide(side).some((c) => hasBuildRight(state, teamId, c.index)),
+  );
+}
+
+/** Unmortgaged components a team owns on one side. */
+export function unmortgagedOnSide(state: RoomState, teamId: TeamId, side: Side): number {
+  return componentsOnSide(side).filter((c) => {
+    const p = property(state, c.index);
+    return p.ownerId === teamId && !p.mortgaged;
+  }).length;
+}
+
+export function hasSideBonus(state: RoomState, teamId: TeamId, side: Side): boolean {
+  return unmortgagedOnSide(state, teamId, side) >= SIDE_BONUS_THRESHOLD;
+}
+
+// ---------------------------------------------------------------------------
+// Ledger and cash
+// ---------------------------------------------------------------------------
+
+/**
+ * Records a cash change. Cash never goes negative: the caller must have
+ * checked affordability, and this throws if it has not.
+ */
+export function credit(
+  state: RoomState,
+  teamId: TeamId,
+  delta: number,
+  reason: LedgerReason,
+  detail: string,
+  at: number,
+): LedgerEntry {
+  if (!Number.isInteger(delta)) throw new Error(`Ledger delta must be an integer, got ${delta}`);
+  const t = team(state, teamId);
+  const next = t.cash + delta;
+  if (next < 0) throw new Error(`Cash would go negative for ${teamId}: ${t.cash} ${delta}`);
+  t.cash = next;
+  if (t.status === 'bankrupt' && t.cash > 0) t.status = 'active';
+  const entry: LedgerEntry = {
+    seq: state.ledger.length,
+    at,
+    roomId: state.id,
+    teamId,
+    delta,
+    balanceAfter: t.cash,
+    reason,
+    detail,
+  };
+  state.ledger.push(entry);
+  return entry;
+}
+
+/** Money a team can spend right now: cash minus anything reserved by an auction bid. */
+export function availableCash(state: RoomState, teamId: TeamId): number {
+  const t = team(state, teamId);
+  const reserved =
+    state.auction && state.auction.highestBidderId === teamId ? (state.auction.highestBid ?? 0) : 0;
+  return Math.max(0, t.cash - reserved);
+}
+
+// ---------------------------------------------------------------------------
+// Net worth
+// ---------------------------------------------------------------------------
+
+export function netWorth(state: RoomState, teamId: TeamId): number {
+  const t = team(state, teamId);
+  let total = t.cash;
+  for (const p of ownedBy(state, teamId)) {
+    const c = componentAt(p.index);
+    if (!c) continue;
+    const value = Math.floor(c.price * (state.market[c.side] ?? MARKET_SHIFT_NEUTRAL));
+    total += p.mortgaged ? Math.max(0, value - redeemCost(c.price)) : value;
+  }
+  return total;
+}
+
+// ---------------------------------------------------------------------------
+// Chance deck
+// ---------------------------------------------------------------------------
+
+/** Refills and shuffles the Chance deck; no card repeats until the deck empties. */
+export function refillChanceDeck(state: RoomState, rng: Rng): void {
+  state.chanceDeck = rng.shuffle(CHANCE_DECK.map((c) => c.id));
+}
+
+export function drawChance(state: RoomState, rng: Rng): string {
+  if (state.chanceDeck.length === 0) refillChanceDeck(state, rng);
+  const id = state.chanceDeck.shift();
+  if (!id) throw new Error('Chance deck is empty after a refill');
+  return id;
+}
