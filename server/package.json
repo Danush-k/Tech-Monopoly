@@ -16,6 +16,7 @@
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.12"
+    "@types/better-sqlite3": "^7.6.12",
+    "socket.io-client": "^4.8.4"
   }
 }

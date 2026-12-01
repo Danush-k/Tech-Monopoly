@@ -1,0 +1,205 @@
+import { createServer, type Server as HttpServer } from 'node:http';
+import { Server, type Socket } from 'socket.io';
+import type { Command, Role } from '@tm/shared';
+import { RateLimiter, actsAsSelf, login, maySend } from './auth.js';
+import { deleteChat, sendChat } from './chat.js';
+import type { Store } from './db.js';
+import { RoomManager } from './room-manager.js';
+import { viewFor } from './views.js';
+
+const TICK_MS = 250;
+
+export interface AppOptions {
+  store: Store;
+  rooms: RoomManager;
+  origin?: string;
+  tickMs?: number;
+}
+
+export interface App {
+  http: HttpServer;
+  io: Server;
+  rooms: RoomManager;
+  store: Store;
+  listen(port: number): Promise<number>;
+  close(): Promise<void>;
+}
+
+interface SocketSession {
+  token: string;
+  role: Role;
+  roomId?: string;
+  teamId?: string;
+  userId: string;
+}
+
+/** Builds the whole socket gateway. Tests boot it on an ephemeral port. */
+export function createApp(options: AppOptions): App {
+  const { store, rooms } = options;
+  const limiter = new RateLimiter();
+  const sessions = new WeakMap<Socket, SocketSession>();
+
+  const http = createServer((req, res) => {
+    if (req.url === '/health') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, rooms: rooms.ids() }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  const io = new Server(http, { cors: { origin: options.origin ?? '*' } });
+
+  const push = (roomId: string): void => {
+    const state = rooms.get(roomId);
+    if (!state) return;
+    const now = Date.now();
+    for (const [, socket] of io.of('/').sockets) {
+      const session = sessions.get(socket);
+      if (!session || session.roomId !== roomId) continue;
+      socket.emit('state', viewFor(state, session.role, session.teamId, now));
+    }
+  };
+
+  rooms.onEvents((roomId, events) => {
+    push(roomId);
+    io.to(roomId).emit('events', events);
+  });
+
+  /** Timers keep running for a disconnected team; the defaults apply. */
+  const markConnected = (session: SocketSession, connected: boolean): void => {
+    if (!session.roomId || !session.teamId || session.role !== 'team') return;
+    void rooms.submit(session.roomId, `conn-${session.teamId}-${connected}-${Date.now()}`, {
+      type: 'SET_CONNECTED',
+      teamId: session.teamId,
+      connected,
+    });
+  };
+
+  const attach = (socket: Socket, session: SocketSession): void => {
+    sessions.set(socket, session);
+    if (session.roomId) {
+      void socket.join(session.roomId);
+      markConnected(session, true);
+    }
+  };
+
+  io.on('connection', (socket) => {
+    socket.on('login', (payload: { role: Role; roomId?: string; teamId?: string; secret: string }, ack?: (r: unknown) => void) => {
+      const key = `${socket.handshake.address}:${payload?.role ?? 'unknown'}`;
+      const result = login(store, limiter, payload, key);
+      if (!result.ok || !result.token || !result.role) {
+        ack?.({ ok: false, error: result.error });
+        return;
+      }
+      const session: SocketSession = {
+        token: result.token,
+        role: result.role,
+        ...(result.roomId ? { roomId: result.roomId } : {}),
+        ...(result.teamId ? { teamId: result.teamId } : {}),
+        userId: `${result.role}-${result.teamId ?? result.roomId ?? 'global'}`,
+      };
+      attach(socket, session);
+      ack?.({ ok: true, token: session.token, role: session.role, roomId: session.roomId, teamId: session.teamId });
+      if (session.roomId) push(session.roomId);
+    });
+
+    // Reconnecting with an existing token restores the full state.
+    socket.on('resume', (payload: { token: string }, ack?: (r: unknown) => void) => {
+      const stored = store.findSession(payload?.token ?? '');
+      if (!stored) {
+        ack?.({ ok: false, error: 'That session has expired. Sign in again.' });
+        return;
+      }
+      const session: SocketSession = {
+        token: stored.token,
+        role: stored.role as Role,
+        ...(stored.roomId ? { roomId: stored.roomId } : {}),
+        ...(stored.teamId ? { teamId: stored.teamId } : {}),
+        userId: stored.userId,
+      };
+      attach(socket, session);
+      ack?.({ ok: true, role: session.role, roomId: session.roomId, teamId: session.teamId });
+      if (session.roomId) push(session.roomId);
+    });
+
+    socket.on('command', async (payload: { commandId: string; command: Command }, ack?: (r: unknown) => void) => {
+      const session = sessions.get(socket);
+      if (!session?.roomId) {
+        ack?.({ ok: false, error: { code: 'NO_SESSION', message: 'Sign in first' } });
+        return;
+      }
+      const command = payload?.command;
+      if (!command || typeof command.type !== 'string') {
+        ack?.({ ok: false, error: { code: 'INVALID_INPUT', message: 'Malformed command' } });
+        return;
+      }
+      if (!maySend(session.role, command.type)) {
+        ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'Your role cannot do that' } });
+        return;
+      }
+      if (!actsAsSelf(session.role, session.teamId, (command as { teamId?: unknown }).teamId)) {
+        ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'You may only act as your own team' } });
+        return;
+      }
+      const outcome = await rooms.submit(session.roomId, payload.commandId ?? `${Date.now()}`, command);
+      ack?.(outcome);
+      if (outcome.ok) push(session.roomId);
+    });
+
+    socket.on('chat', (payload: { text: string }, ack?: (r: unknown) => void) => {
+      const session = sessions.get(socket);
+      const state = session?.roomId ? rooms.get(session.roomId) : undefined;
+      if (!session || !state) {
+        ack?.({ ok: false, error: 'Sign in first' });
+        return;
+      }
+      const name = session.teamId ? (state.teams[session.teamId]?.name ?? session.role) : session.role;
+      const result = sendChat(state, { teamId: session.teamId ?? null, name, key: session.token }, payload?.text ?? '', Date.now());
+      ack?.(result.ok ? { ok: true } : { ok: false, error: result.error });
+      if (result.ok && session.roomId) push(session.roomId);
+    });
+
+    socket.on('chat:delete', (payload: { id: string }, ack?: (r: unknown) => void) => {
+      const session = sessions.get(socket);
+      const state = session?.roomId ? rooms.get(session.roomId) : undefined;
+      if (!session || !state || (session.role !== 'host' && session.role !== 'organiser')) {
+        ack?.({ ok: false, error: 'Only a host may delete a message' });
+        return;
+      }
+      const done = deleteChat(state, payload?.id ?? '');
+      ack?.({ ok: done });
+      if (done && session.roomId) push(session.roomId);
+    });
+
+    socket.on('disconnect', () => {
+      const session = sessions.get(socket);
+      if (session) markConnected(session, false);
+    });
+  });
+
+  const timer = setInterval(() => {
+    void rooms.tickAll();
+  }, options.tickMs ?? TICK_MS);
+
+  return {
+    http,
+    io,
+    rooms,
+    store,
+    listen(port: number): Promise<number> {
+      return new Promise((resolve) => {
+        http.listen(port, () => {
+          const address = http.address();
+          resolve(typeof address === 'object' && address ? address.port : port);
+        });
+      });
+    },
+    async close(): Promise<void> {
+      clearInterval(timer);
+      await io.close();
+      await new Promise<void>((resolve) => http.close(() => resolve()));
+    },
+  };
+}
