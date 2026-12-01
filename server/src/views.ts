@@ -1,0 +1,203 @@
+/**
+ * Client projections. A client is only ever sent its own secrets:
+ * never an answer, never another team's cards, mission or questions.
+ */
+import {
+  QUESTION_OPTION_COUNT,
+  type PublicQuestion,
+  type Role,
+  type RoomState,
+  type TeamId,
+  findQuestion,
+} from '@tm/shared';
+
+export interface PublicTeam {
+  id: TeamId;
+  name: string;
+  members: string[];
+  cash: number;
+  position: number;
+  status: string;
+  order: number;
+  connected: boolean;
+  cardCount: number;
+  armedDouble: boolean;
+  twistCount: number;
+  hasMission: boolean;
+  duelsWon: number;
+  tradesCompleted: number;
+}
+
+export interface ClientView {
+  room: {
+    id: string;
+    name: string;
+    stage: string;
+    settings: RoomState['settings'];
+    paused: boolean;
+    serverTime: number;
+    playStartedAt: number | null;
+    changeRequest: string | null;
+  };
+  teams: PublicTeam[];
+  turnOrder: TeamId[];
+  properties: RoomState['properties'];
+  licences: RoomState['licences'];
+  turn: PublicTurn | null;
+  auction: RoomState['auction'];
+  debts: RoomState['debts'];
+  trades: RoomState['trades'];
+  market: RoomState['market'];
+  marketShifted: boolean;
+  chat: RoomState['chat'];
+  hackathon: { deadline: number; attempted: TeamId[]; winnerId: TeamId | null } | null;
+  netWorthFrozen: Record<TeamId, number> | null;
+  /** Only present for the team that is being asked. */
+  question: PublicQuestion | null;
+  /** Only present for the viewing team. */
+  me: MeView | null;
+  ledgerTail: RoomState['ledger'];
+}
+
+export interface PublicTurn {
+  round: number;
+  teamId: TeamId;
+  phase: string;
+  deadline: number;
+  dice: [number, number] | null;
+  resolveKind: string | null;
+  resolveIndex: number | null;
+  rentAmount: number | null;
+}
+
+export interface MeView {
+  id: TeamId;
+  cards: RoomState['teams'][string]['cards'];
+  mission: string | null;
+  twists: string[];
+  correctAnswers: number;
+}
+
+const LEDGER_TAIL = 50;
+
+function publicTeam(team: RoomState['teams'][string]): PublicTeam {
+  return {
+    id: team.id,
+    name: team.name,
+    members: team.members,
+    cash: team.cash,
+    position: team.position,
+    status: team.status,
+    order: team.order,
+    connected: team.connected,
+    cardCount: team.cards.length,
+    armedDouble: team.armedDouble,
+    twistCount: team.twists.length,
+    hasMission: team.mission !== null,
+    duelsWon: team.duelsWon,
+    tradesCompleted: team.tradesCompleted,
+  };
+}
+
+function publicTurn(state: RoomState): PublicTurn | null {
+  const turn = state.turn;
+  if (!turn) return null;
+  return {
+    round: turn.round,
+    teamId: turn.teamId,
+    phase: turn.phase,
+    deadline: turn.deadline,
+    dice: turn.dice,
+    resolveKind: turn.resolve?.kind ?? null,
+    resolveIndex: turn.resolve?.index ?? null,
+    rentAmount: turn.resolve?.rentAmount ?? null,
+  };
+}
+
+/**
+ * Builds the question a team may see. The answer is never included, and the
+ * options are reordered server side so the position of the right answer
+ * cannot be inferred from the bank.
+ */
+function questionFor(state: RoomState, teamId: TeamId | undefined): PublicQuestion | null {
+  const turn = state.turn;
+  const resolve = turn?.resolve;
+  if (!turn || !resolve || !resolve.questionId || !resolve.optionOrder) return null;
+
+  const isHackathon = resolve.kind === 'hackathon';
+  // Only the active team sees its own question; a hackathon goes to everyone.
+  if (!isHackathon && turn.teamId !== teamId) return null;
+
+  const question = findQuestion(state, resolve.questionId);
+  if (!question) return null;
+
+  const options = resolve.optionOrder.map((original) => question.options[original] ?? '');
+  if (options.length !== QUESTION_OPTION_COUNT) return null;
+
+  return {
+    id: question.id,
+    type: question.type,
+    text: question.text,
+    options,
+    hiddenOptions: resolve.hiddenOptions ?? [],
+    deadline: turn.deadline,
+  };
+}
+
+export function viewFor(state: RoomState, role: Role, teamId: TeamId | undefined, now: number): ClientView {
+  const me = teamId ? state.teams[teamId] : undefined;
+  return {
+    room: {
+      id: state.id,
+      name: state.name,
+      stage: state.stage,
+      settings: state.settings,
+      paused: state.paused,
+      serverTime: now,
+      playStartedAt: state.playStartedAt,
+      changeRequest: state.changeRequest,
+    },
+    teams: Object.values(state.teams).map(publicTeam),
+    turnOrder: state.turnOrder,
+    properties: state.properties,
+    licences: state.licences,
+    turn: publicTurn(state),
+    auction: state.auction,
+    debts: state.debts,
+    trades: state.trades,
+    market: state.market,
+    marketShifted: state.marketShifted,
+    chat: state.chat.filter((m) => !m.deleted || role === 'host' || role === 'organiser'),
+    hackathon: state.hackathon
+      ? {
+          deadline: state.hackathon.deadline,
+          attempted: state.hackathon.attempted,
+          winnerId: state.hackathon.winnerId,
+        }
+      : null,
+    netWorthFrozen: state.netWorthFrozen,
+    question: questionFor(state, teamId),
+    me: me
+      ? {
+          id: me.id,
+          cards: me.cards,
+          mission: me.mission,
+          twists: me.twists,
+          correctAnswers: me.correctAnswers,
+        }
+      : null,
+    ledgerTail: state.ledger.slice(-LEDGER_TAIL),
+  };
+}
+
+/** A hard guarantee, asserted in tests: no payload ever carries an answer. */
+export function containsSecret(payload: unknown, state: RoomState): string | null {
+  const text = JSON.stringify(payload);
+  if (text.includes('"answer"')) return 'payload contains an answer field';
+  for (const question of state.questions) {
+    if (text.includes(`"${question.id}"`) && text.includes('"questions"')) {
+      return 'payload contains the question bank';
+    }
+  }
+  return null;
+}
