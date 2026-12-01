@@ -1,5 +1,6 @@
 import type {
   LedgerReason,
+  SubmissionStep,
   PowerCard,
   Side,
   TeamId,
@@ -51,6 +52,18 @@ export type Command =
   | { type: 'BROADCAST_OFFER'; teamId: TeamId; items: TradeSide; askingCash: number; note?: string }
   | { type: 'BROADCAST_RESPOND'; teamId: TeamId; threadId: ThreadId; cash: number; accepted: boolean }
   | { type: 'BROADCAST_PICK'; teamId: TeamId; threadId: ThreadId; responderId: TeamId }
+  // Building and judging
+  | { type: 'SUBMIT_PLAN_DESIGN'; teamId: TeamId; index: TileIndex; plan: string; design: string }
+  | { type: 'SUBMIT_BUILD'; teamId: TeamId; index: TileIndex; buildLink: string; buildPrompts: string; testNormal: string; testFailure: string }
+  | { type: 'SET_EXPLAIN_MEMBER'; teamId: TeamId; index: TileIndex; memberId: string }
+  | { type: 'JUDGE_APPROVE'; judgeId: UserId; teamId: TeamId; index: TileIndex }
+  | { type: 'JUDGE_RETURN'; judgeId: UserId; teamId: TeamId; index: TileIndex; comment: string }
+  | { type: 'JUDGE_SCORE'; judgeId: UserId; teamId: TeamId; index: TileIndex; marks: Partial<Record<SubmissionStep, number>>; passTestYes: boolean }
+  | { type: 'JUDGE_CHANGE_SCORE'; judgeId: UserId; teamId: TeamId; marks: number }
+  | { type: 'JUDGE_VERIFY_TWIST'; judgeId: UserId; teamId: TeamId; count: number }
+  | { type: 'JUDGE_CONFIRM_COMBO'; judgeId: UserId; teamId: TeamId; comboId: string; confirmed: boolean }
+  | { type: 'JUDGE_DEMO_SCORE'; judgeId: UserId; teamId: TeamId; marks: number }
+  | { type: 'SET_CHANGE_REQUEST'; text: string }
   // Host corrections
   | { type: 'HOST_ADJUST_CASH'; teamId: TeamId; delta: number; detail: string }
   // Time
@@ -126,7 +139,13 @@ export type GameEvent =
   | { type: 'MARKET_SHIFTED'; high: Side; low: Side }
   | { type: 'NET_WORTH_FROZEN'; values: Record<TeamId, number> }
   | { type: 'MISSION_CHECKED'; teamId: TeamId; achieved: boolean }
-  | { type: 'HOST_CORRECTION'; teamId: TeamId; delta: number; detail: string; by?: UserId };
+  | { type: 'HOST_CORRECTION'; teamId: TeamId; delta: number; detail: string; by?: UserId }
+  | { type: 'SUBMISSION_SENT'; teamId: TeamId; index: TileIndex; step: string }
+  | { type: 'SUBMISSION_APPROVED'; teamId: TeamId; index: TileIndex; auto: boolean }
+  | { type: 'SUBMISSION_RETURNED'; teamId: TeamId; index: TileIndex; comment: string }
+  | { type: 'SUBMISSION_SCORED'; teamId: TeamId; index: TileIndex; total: number; passed: boolean }
+  | { type: 'CHANGE_REQUEST_SET'; text: string }
+  | { type: 'JUDGE_MARKS_SET'; teamId: TeamId; detail: string };
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -166,7 +185,11 @@ export type EngineErrorCode =
   | 'ALREADY_RESPONDED'
   | 'ALREADY_ATTEMPTED'
   | 'HOLDS_HIGHEST_BID'
-  | 'INVALID_INPUT';
+  | 'INVALID_INPUT'
+  | 'NO_BUILD_RIGHT'
+  | 'SUBMISSIONS_LOCKED'
+  | 'NEEDS_APPROVAL'
+  | 'NOT_FOUND';
 
 export class EngineError extends Error {
   constructor(

@@ -72,6 +72,19 @@ import {
   sidesWithBuildRight,
   team,
 } from './state.js';
+import {
+  autoApproveDue,
+  judgeApprove,
+  judgeChangeScore,
+  judgeConfirmCombo,
+  judgeDemoScore,
+  judgeReturn,
+  judgeScore,
+  judgeVerifyTwist,
+  setExplainMember,
+  submitBuild,
+  submitPlanDesign,
+} from './judging.js';
 import { emptySide, executeTrade, validateTrade } from './trading.js';
 import {
   applyMarketShift,
@@ -129,6 +142,13 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
     case 'END_PLAY':
       return endPlay(s, now, ev);
     case 'SET_STAGE':
+      // Moving on from PLAY always runs the end-of-play settlement first.
+      if (s.stage === 'PLAY' && c.stage !== 'CHANGE') endPlay(s, now, ev);
+      if (s.stage === 'PLAY' && c.stage === 'CHANGE') {
+        endPlay(s, now, ev);
+        return;
+      }
+      s.turn = null;
       s.stage = c.stage;
       ev.push({ type: 'STAGE_CHANGED', stage: c.stage });
       return;
@@ -198,6 +218,40 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return broadcastRespond(s, c.teamId, c.threadId, c.cash, c.accepted, now, ev);
     case 'BROADCAST_PICK':
       return broadcastPick(s, c.teamId, c.threadId, c.responderId, now, ev);
+    case 'SUBMIT_PLAN_DESIGN':
+      submitPlanDesign(s, c.teamId, c.index, c.plan, c.design, now, ev);
+      return;
+    case 'SUBMIT_BUILD':
+      submitBuild(s, c.teamId, c.index, c, now, ev);
+      return;
+    case 'SET_EXPLAIN_MEMBER':
+      setExplainMember(s, c.teamId, c.index, c.memberId);
+      return;
+    case 'JUDGE_APPROVE':
+      judgeApprove(s, c.judgeId, c.teamId, c.index, now, ev);
+      return;
+    case 'JUDGE_RETURN':
+      judgeReturn(s, c.judgeId, c.teamId, c.index, c.comment, now, ev);
+      return;
+    case 'JUDGE_SCORE':
+      judgeScore(s, c.judgeId, c.teamId, c.index, c.marks, c.passTestYes, now, ev);
+      return;
+    case 'JUDGE_CHANGE_SCORE':
+      judgeChangeScore(s, c.teamId, c.marks, ev);
+      return;
+    case 'JUDGE_VERIFY_TWIST':
+      judgeVerifyTwist(s, c.teamId, c.count, ev);
+      return;
+    case 'JUDGE_CONFIRM_COMBO':
+      judgeConfirmCombo(s, c.teamId, c.comboId, c.confirmed, ev);
+      return;
+    case 'JUDGE_DEMO_SCORE':
+      judgeDemoScore(s, c.teamId, c.marks, ev);
+      return;
+    case 'SET_CHANGE_REQUEST':
+      s.changeRequest = c.text;
+      ev.push({ type: 'CHANGE_REQUEST_SET', text: c.text });
+      return;
     case 'HOST_ADJUST_CASH':
       return hostAdjustCash(s, c.teamId, c.delta, c.detail, now, ev);
     case 'TICK':
@@ -1479,6 +1533,9 @@ function resolveDebtNow(s: RoomState, teamId: TeamId, now: number, ev: GameEvent
 
 /** Applies every timeout default. Called by the server on a timer. */
 function tick(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  // Plan and design auto-approve after three minutes without a judge.
+  autoApproveDue(s, now, ev);
+
   for (const trade of s.trades) {
     if ((trade.status === 'open' || trade.status === 'countered') && !trade.broadcast && now >= trade.deadline) {
       trade.status = 'expired';

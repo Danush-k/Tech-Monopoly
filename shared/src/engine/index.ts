@@ -8,6 +8,8 @@ export * from './turn.js';
 export * from './content.js';
 export * from './commands.js';
 export * from './invariants.js';
+export * from './scoring.js';
+export * from './judging.js';
 export * from './apply.js';
 export * from './testing.js';
 export * from './simulation.js';
