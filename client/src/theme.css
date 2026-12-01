@@ -1,0 +1,336 @@
+/* Tech Monopoly theme. Colour is never the only signal: every side also
+   carries a label and a star count, and every status carries text. */
+:root {
+  --bg: #0e1b1f;
+  --panel: #16292f;
+  --tile: #1b333a;
+  --text: #eaf4f2;
+  --muted: #9ab4b8;
+  --accent: #f2b441;
+  --line: #24444c;
+  --danger: #e8705a;
+  --ok: #7fd99a;
+
+  --access: #6cc8f0;
+  --core: #f2b441;
+  --engage: #7fd99a;
+  --insight: #f59a72;
+
+  --radius: 10px;
+  --gap: 10px;
+  --board-min: 720px;
+  font-family: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--accent); color: #17222a; border-color: var(--accent); font-weight: 600; }
+button.danger { background: #3a2220; border-color: var(--danger); color: #ffd9d1; }
+
+input, textarea, select {
+  font: inherit;
+  color: inherit;
+  background: #0f2429;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  width: 100%;
+}
+
+a { color: var(--accent); }
+
+/* ---------- layout ---------- */
+
+.app {
+  display: grid;
+  grid-template-columns: 220px minmax(var(--board-min), 1fr) 260px;
+  gap: var(--gap);
+  padding: var(--gap);
+  height: 100%;
+  align-items: start;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.panel + .panel { margin-top: var(--gap); }
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--text);
+}
+
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.muted { color: var(--muted); font-size: 12px; }
+
+.logo { font-size: 22px; font-weight: 700; margin: 0; }
+.logo em { color: var(--accent); font-style: normal; }
+
+/* ---------- board ---------- */
+
+.board-wrap {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px;
+  min-height: 100%;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-template-rows: repeat(11, minmax(0, 1fr));
+  gap: 4px;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+}
+
+.tile {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.15;
+  cursor: pointer;
+  overflow: hidden;
+  position: relative;
+}
+.tile:hover { border-color: var(--accent); }
+.tile .emoji { font-size: 16px; }
+.tile .name { font-weight: 600; font-size: 10px; }
+.tile .price { color: var(--muted); font-size: 9px; }
+
+.tile .band {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 13px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0e1b1f;
+}
+.tile.has-band { padding-top: 16px; }
+
+.band.ACCESS { background: var(--access); }
+.band.CORE { background: var(--core); }
+.band.ENGAGE { background: var(--engage); }
+.band.INSIGHT { background: var(--insight); }
+
+.tile.corner { font-size: 11px; }
+.tile.corner .name { font-size: 12px; letter-spacing: 0.06em; }
+
+.tile .owner-dot {
+  position: absolute;
+  bottom: 2px; right: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  background: var(--accent);
+  color: #10212a;
+  border-radius: 4px;
+  padding: 0 3px;
+}
+.tile.mortgaged { opacity: 0.55; }
+.tile.mortgaged::after {
+  content: 'MORTGAGED';
+  position: absolute;
+  bottom: 2px; left: 3px;
+  font-size: 7px;
+  color: var(--danger);
+}
+.tile.locked { outline: 1px dashed var(--danger); }
+
+.tokens {
+  position: absolute;
+  top: 14px; left: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+}
+.token {
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  font-size: 8px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  color: #0e1b1f;
+  border: 1px solid #0e1b1f;
+}
+
+.board-centre {
+  grid-column: 2 / 11;
+  grid-row: 2 / 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px;
+}
+
+.turn-banner {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 16px;
+  font-size: 13px;
+}
+.turn-banner.mine { border-color: var(--accent); }
+
+.dice { display: flex; gap: 14px; }
+.die {
+  width: 68px; height: 68px;
+  background: #f4f7f5;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 9px;
+}
+.pip { width: 11px; height: 11px; border-radius: 50%; background: #16292f; align-self: center; justify-self: center; }
+
+.log {
+  width: 100%;
+  max-width: 420px;
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- teams ---------- */
+
+.team-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.team-badge {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  display: grid; place-items: center;
+  font-weight: 700; font-size: 11px;
+  color: #0e1b1f;
+}
+.team-row .cash { margin-left: auto; font-weight: 600; }
+.team-row.active { outline: 1px solid var(--accent); border-radius: 6px; padding-left: 4px; }
+.tag {
+  font-size: 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 6px;
+  color: var(--muted);
+}
+.tag.bankrupt { color: var(--danger); border-color: var(--danger); }
+.tag.debt { color: var(--accent); border-color: var(--accent); }
+
+/* ---------- chat ---------- */
+
+.chat-log {
+  height: 340px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.chat-empty { color: var(--muted); text-align: center; margin: auto; }
+.chat-msg strong { color: var(--accent); font-weight: 600; }
+
+/* ---------- modals ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 15, 18, 0.72);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  padding: 16px;
+}
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  width: min(520px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.modal h3 { margin: 0 0 4px; }
+.options { display: grid; gap: 8px; margin-top: 12px; }
+.option { text-align: left; padding: 10px 12px; }
+.option.removed { text-decoration: line-through; opacity: 0.35; }
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); transition: width 0.25s linear; }
+
+/* ---------- trade ---------- */
+
+.trade-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.trade-col { background: var(--tile); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.checklist { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.checklist label { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.checklist input { width: auto; }
+
+/* ---------- build and judge ---------- */
+
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.tab { padding: 6px 12px; font-size: 13px; }
+.tab.active { background: var(--accent); color: #17222a; border-color: var(--accent); }
+
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.status { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.status.APPROVED, .status.SCORED { color: var(--ok); border-color: var(--ok); }
+.status.RETURNED { color: var(--danger); border-color: var(--danger); }
+
+.full { width: 100%; }
+.scroll { overflow-y: auto; max-height: calc(100vh - 40px); }
+
+/* ---------- narrow screens: panels stack, the board scales ---------- */
+
+@media (max-width: 1279px) {
+  .app { grid-template-columns: 1fr; }
+  .board-wrap { order: -1; }
+  .board { min-width: 0; }
+  :root { --board-min: 0px; }
+}
