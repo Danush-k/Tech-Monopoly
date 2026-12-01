@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { GameEvent } from '@tm/shared';
+import { connect, emit, forgetSession, rememberSession, storedSession, type Session } from './socket.js';
+
+/** The shape the server sends; mirrored from the server's view module. */
+export interface ClientView {
+  room: {
+    id: string;
+    name: string;
+    stage: string;
+    settings: { maxTeams: number; privateRoom: boolean; turnLimitSeconds: number; startingCash: number };
+    paused: boolean;
+    serverTime: number;
+    playStartedAt: number | null;
+    changeRequest: string | null;
+  };
+  teams: {
+    id: string; name: string; members: string[]; cash: number; position: number;
+    status: string; order: number; connected: boolean; cardCount: number;
+    armedDouble: boolean; twistCount: number; hasMission: boolean;
+    duelsWon: number; tradesCompleted: number;
+  }[];
+  turnOrder: string[];
+  properties: Record<number, { index: number; ownerId: string | null; mortgaged: boolean; locked: boolean }>;
+  licences: { teamId: string; index: number }[];
+  turn: {
+    round: number; teamId: string; phase: string; deadline: number;
+    dice: [number, number] | null; resolveKind: string | null;
+    resolveIndex: number | null; rentAmount: number | null;
+  } | null;
+  auction: {
+    index: number; excludedTeamId: string; openingBid: number;
+    highestBid: number | null; highestBidderId: string | null; deadline: number;
+  } | null;
+  debts: Record<string, { teamId: string; amount: number; deadline: number; creditorId: string | null }>;
+  trades: {
+    id: string; fromTeamId: string; toTeamId: string; status: string; deadline: number;
+    note: string; counters: number; broadcast: boolean;
+    from: { cash: number; components: number[]; cards: string[] };
+    to: { cash: number; components: number[]; cards: string[] };
+    responses: { teamId: string; cash: number; accepted: boolean; at: number }[];
+  }[];
+  market: Record<string, number>;
+  marketShifted: boolean;
+  chat: { id: string; teamId: string | null; authorName: string; text: string; at: number; deleted: boolean }[];
+  hackathon: { deadline: number; attempted: string[]; winnerId: string | null } | null;
+  netWorthFrozen: Record<string, number> | null;
+  question: {
+    id: string; type: string; text: string; options: string[];
+    hiddenOptions: number[]; deadline: number;
+  } | null;
+  me: { id: string; cards: string[]; mission: string | null; twists: string[]; correctAnswers: number } | null;
+  ledgerTail: { seq: number; teamId: string; delta: number; reason: string; detail: string; at: number }[];
+}
+
+const MAX_LOG = 60;
+
+export function useGame() {
+  const [session, setSession] = useState<Session | null>(storedSession());
+  const [view, setView] = useState<ClientView | null>(null);
+  const [log, setLog] = useState<GameEvent[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** Difference between the server clock and this browser's, in milliseconds. */
+  const skew = useRef(0);
+
+  useEffect(() => {
+    const socket = connect();
+    const onConnect = (): void => {
+      setConnected(true);
+      const saved = storedSession();
+      if (saved) {
+        void emit<{ ok: boolean; error?: string }>('resume', { token: saved.token }).then((reply) => {
+          if (!reply?.ok) {
+            forgetSession();
+            setSession(null);
+          }
+        });
+      }
+    };
+    const onDisconnect = (): void => setConnected(false);
+    const onState = (next: ClientView): void => {
+      skew.current = next.room.serverTime - Date.now();
+      setView(next);
+    };
+    const onEvents = (events: GameEvent[]): void => {
+      setLog((previous) => [...previous, ...events].slice(-MAX_LOG));
+    };
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('state', onState);
+    socket.on('events', onEvents);
+    if (socket.connected) onConnect();
+
+    return () => {
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('state', onState);
+      socket.off('events', onEvents);
+    };
+  }, []);
+
+  const signIn = useCallback(
+    async (payload: { role: string; roomId?: string; teamId?: string; secret: string }) => {
+      const reply = await emit<{ ok: boolean; error?: string } & Session>('login', payload);
+      if (!reply?.ok) {
+        setError(reply?.error ?? 'Could not sign in');
+        return false;
+      }
+      const next: Session = {
+        token: reply.token,
+        role: reply.role,
+        ...(reply.roomId ? { roomId: reply.roomId } : {}),
+        ...(reply.teamId ? { teamId: reply.teamId } : {}),
+      };
+      rememberSession(next);
+      setSession(next);
+      setError(null);
+      return true;
+    },
+    [],
+  );
+
+  const signOut = useCallback(() => {
+    forgetSession();
+    setSession(null);
+    setView(null);
+  }, []);
+
+  /** Server time, so every countdown on every screen agrees. */
+  const serverNow = useCallback(() => Date.now() + skew.current, []);
+
+  return { session, view, log, connected, error, setError, signIn, signOut, serverNow };
+}
+
+/** Re-renders a few times a second so countdowns tick smoothly. */
+export function useTicker(intervalMs = 250): number {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return Date.now();
+}
