@@ -91,7 +91,6 @@ describe('a full room, end to end', () => {
 
     // Play until the round cap or the clock stops the room.
     for (let step = 0; step < 600; step++) {
-      if (step % 25 === 0) console.log('step', step, 'stage', teams[0]!.view?.room.stage, 'round', teams[0]!.view?.turn?.round, 'phase', teams[0]!.view?.turn?.phase, 'team', teams[0]!.view?.turn?.teamId);
       const view = teams[0]!.view;
       if (!view || view.room.stage !== 'PLAY') break;
       const turn = view.turn;
