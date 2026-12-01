@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { COMPONENTS, componentAt } from '@tm/shared';
 import { send } from '../socket.js';
 /** The team's own build tab: one card per component it may build. */
@@ -22,6 +22,16 @@ function SubmissionCard({ view, index, submission, }) {
     const [testNormal, setTestNormal] = useState(submission?.testNormal ?? '');
     const [testFailure, setTestFailure] = useState(submission?.testFailure ?? '');
     const [error, setError] = useState(null);
+    useEffect(() => {
+        if (!submission)
+            return;
+        setPlan((prev) => prev || submission.plan);
+        setDesign((prev) => prev || submission.design);
+        setBuildLink((prev) => prev || submission.buildLink);
+        setBuildPrompts((prev) => prev || submission.buildPrompts);
+        setTestNormal((prev) => prev || submission.testNormal);
+        setTestFailure((prev) => prev || submission.testFailure);
+    }, [submission?.approvedAt]);
     if (!component || !me)
         return null;
     const approved = status === 'APPROVED' || status === 'BUILD_SENT' || status === 'SCORED';

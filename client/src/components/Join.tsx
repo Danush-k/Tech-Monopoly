@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Die } from './Dice.js';
+
+type Role = 'team' | 'spectator' | 'judge' | 'host' | 'organiser';
 
 export function Join({
   onSignIn,
@@ -8,8 +11,8 @@ export function Join({
   error: string | null;
 }): JSX.Element {
   const params = new URLSearchParams(window.location.search);
-  const [role, setRole] = useState('team');
-  const [roomId, setRoomId] = useState(params.get('room') ?? 'A');
+  const [role, setRole] = useState<Role>('team');
+  const [roomId, setRoomId] = useState((params.get('room') ?? 'A').toUpperCase());
   const [teamId, setTeamId] = useState('');
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,51 +30,100 @@ export function Join({
   };
 
   return (
-    <div style={{ display: 'grid', placeItems: 'center', height: '100%', padding: 16 }}>
-      <form className="panel" style={{ width: 'min(420px, 100%)' }} onSubmit={(event) => void submit(event)}>
-        <h1 className="logo">
-          Tech <em>Monopoly</em>
+    <div className="join-page">
+      <div className="join-hero">
+        <div className="join-die-float" aria-hidden="true">
+          <Die value={5} />
+        </div>
+        <h1 className="join-title">
+          TECH <em>MONOPOLY</em>
         </h1>
-        <p className="muted">Campus Event Hub &mdash; sign in to your room.</p>
+        <p className="join-sub">Build the Campus Event Hub &middot; Roll, Trade &amp; Ship</p>
+      </div>
 
-        <label className="muted" htmlFor="join-role">I am a</label>
-        <select id="join-role" value={role} onChange={(event) => setRole(event.target.value)}>
-          <option value="team">Team</option>
-          <option value="spectator">Spectator</option>
-          <option value="judge">Judge</option>
-          <option value="host">Host</option>
-          <option value="organiser">Organiser</option>
-        </select>
-
+      <form className="join-card" onSubmit={(event) => void submit(event)}>
         {role !== 'organiser' && (
-          <>
-            <label className="muted" htmlFor="join-room" style={{ marginTop: 8, display: 'block' }}>Room code</label>
-            <input id="join-room" value={roomId} onChange={(event) => setRoomId(event.target.value.toUpperCase())} />
-          </>
+          <div className="join-rooms" role="group" aria-label="Room">
+            {(['A', 'B'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={`room-pill${roomId === code ? ' active' : ''}`}
+                onClick={() => setRoomId(code)}
+              >
+                Room {code}
+              </button>
+            ))}
+            <input
+              id="join-room"
+              aria-label="Custom room code"
+              className="room-custom"
+              value={roomId}
+              maxLength={8}
+              onChange={(event) => setRoomId(event.target.value.toUpperCase())}
+              placeholder="Room"
+            />
+          </div>
         )}
 
         {role === 'team' && (
-          <>
-            <label className="muted" htmlFor="join-team" style={{ marginTop: 8, display: 'block' }}>Team name</label>
-            <input id="join-team" value={teamId} onChange={(event) => setTeamId(event.target.value)} placeholder="e.g. T1" />
-          </>
+          <input
+            id="join-team"
+            aria-label="Team ID"
+            className="join-input"
+            value={teamId}
+            onChange={(event) => setTeamId(event.target.value)}
+            placeholder="Team ID (e.g. T1)"
+            autoFocus
+          />
         )}
 
         {role !== 'spectator' && (
-          <>
-            <label className="muted" htmlFor="join-secret" style={{ marginTop: 8, display: 'block' }}>
-              {role === 'team' ? 'Team PIN' : 'Passcode'}
-            </label>
-            <input id="join-secret" type="password" value={secret} onChange={(event) => setSecret(event.target.value)} />
-          </>
+          <input
+            id="join-secret"
+            aria-label={role === 'team' ? 'Team PIN' : 'Passcode'}
+            className="join-input"
+            type="password"
+            value={secret}
+            onChange={(event) => setSecret(event.target.value)}
+            placeholder={role === 'team' ? 'Team PIN' : `${role[0]!.toUpperCase()}${role.slice(1)} passcode`}
+          />
         )}
 
-        {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+        {error && <p className="join-error">{error}</p>}
 
-        <button type="submit" className="primary full" style={{ marginTop: 12 }} disabled={busy}>
-          {busy ? 'Signing in...' : 'Join'}
+        <button type="submit" className="join-play-btn" disabled={busy}>
+          {busy ? 'Joining...' : role === 'team' ? '» Play' : `» Join as ${role}`}
         </button>
+
+        <div className="join-roles" role="group" aria-label="Role">
+          {([
+            ['team', 'Player'],
+            ['spectator', 'Spectator'],
+            ['judge', 'Judge'],
+            ['host', 'Host'],
+            ['organiser', 'Organiser'],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={`role-chip${role === value ? ' active' : ''}`}
+              onClick={() => setRole(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </form>
+
+      <div className="join-ambient" aria-hidden="true">
+        <span>🚀</span>
+        <span>🎁</span>
+        <span>❓</span>
+        <span>⚡</span>
+        <span>💳</span>
+        <span>🛡️</span>
+      </div>
     </div>
   );
 }

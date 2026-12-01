@@ -1,7 +1,9 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useState } from 'react';
-import { AUCTION_BID_INCREMENT, PHASE_SECONDS, componentAt, } from '@tm/shared';
+import { AUCTION_BID_INCREMENT, PHASE_SECONDS, componentAt, tileAt, } from '@tm/shared';
 import { send } from '../socket.js';
+import { teamColour, teamInitials } from './Board.js';
+import { ComponentLogo } from './ComponentLogo.js';
 import { cardLabel, nameOf } from './Panels.js';
 function secondsLeft(deadline, now) {
     return Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -49,6 +51,25 @@ function QuestionModal({ view, now }) {
     const question = view.question;
     const me = view.me;
     const turn = view.turn;
+    useEffect(() => {
+        if (!question || !me)
+            return;
+        const onKey = (event) => {
+            const tag = event.target?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')
+                return;
+            if (!/^[1-9]$/.test(event.key))
+                return;
+            const idx = Number(event.key) - 1;
+            if (idx < 0 || idx >= question.options.length)
+                return;
+            if (question.hiddenOptions.includes(idx))
+                return;
+            void send({ type: 'ANSWER', teamId: me.id, option: idx });
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [question, me]);
     if (!question || !me || !turn)
         return null;
     const canHint = turn.resolveKind === 'buy_question' && me.cards.includes('hint');
@@ -56,7 +77,7 @@ function QuestionModal({ view, now }) {
     const total = turn.resolveKind === 'buy_question' ? PHASE_SECONDS.buyQuestion : PHASE_SECONDS.duelQuestion;
     return (_jsx("div", { className: "backdrop", children: _jsxs("div", { className: "modal", children: [_jsx("h3", { children: titleFor(turn.resolveKind, view) }), _jsx("p", { className: "muted", children: question.text }), _jsx("div", { className: "options", children: question.options.map((option, position) => {
                         const removed = question.hiddenOptions.includes(position);
-                        return (_jsx("button", { type: "button", className: `option${removed ? ' removed' : ''}`, disabled: removed, onClick: () => void send({ type: 'ANSWER', teamId: me.id, option: position }), children: option }, `${question.id}-${position}`));
+                        return (_jsxs("button", { type: "button", className: `option${removed ? ' removed' : ''}`, disabled: removed, onClick: () => void send({ type: 'ANSWER', teamId: me.id, option: position }), children: [_jsxs("strong", { style: { color: 'var(--accent)', marginRight: 8 }, children: [position + 1, "."] }), option] }, `${question.id}-${position}`));
                     }) }), _jsxs("div", { className: "row", style: { marginTop: 12 }, children: [canHint && (_jsx("button", { type: "button", onClick: () => void send({ type: 'USE_HINT', teamId: me.id }), children: "Use Hint" })), canJailPass && (_jsx("button", { type: "button", onClick: () => void send({ type: 'USE_JAIL_PASS', teamId: me.id }), children: "Use Jail Pass" }))] }), _jsx(Countdown, { deadline: turn.deadline, now: now, total: total }), _jsx("p", { className: "muted", children: "No answer in time counts as wrong." })] }) }));
 }
 function titleFor(kind, view) {
@@ -78,7 +99,8 @@ function BuyModal({ view, now }) {
     if (!me || !turn || !component)
         return null;
     const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
-    return (_jsx("div", { className: "backdrop", children: _jsxs("div", { className: "modal", children: [_jsxs("h3", { children: ["Correct. Buy ", component.name, "?"] }), _jsxs("p", { className: "muted", children: ["Price ", component.price, " cr \u00B7 rent ", component.rent, " cr \u00B7 you hold ", myCash, " cr"] }), _jsxs("p", { className: "muted", children: ["Pass test: ", component.passTest] }), _jsxs("div", { className: "row", style: { marginTop: 12 }, children: [_jsxs("button", { type: "button", className: "primary", disabled: myCash < component.price, onClick: () => void send({ type: 'BUY', teamId: me.id }), children: ["Buy for ", component.price, " cr"] }), _jsx("button", { type: "button", onClick: () => void send({ type: 'PASS_BUY', teamId: me.id }), children: "Pass to auction" })] }), _jsx(Countdown, { deadline: turn.deadline, now: now, total: PHASE_SECONDS.buyOrPass })] }) }));
+    const canAfford = myCash >= component.price;
+    return (_jsx("div", { className: "backdrop", children: _jsxs("div", { className: "modal property-modal", children: [_jsxs("div", { className: "property-modal-head", children: [_jsx("span", { className: `property-modal-icon side-${component.side}`, "aria-hidden": "true", children: _jsx(ComponentLogo, { index: component.index, size: 26 }) }), _jsxs("div", { style: { flex: 1, minWidth: 0 }, children: [_jsxs("div", { className: "row", style: { gap: 6, flexWrap: 'wrap' }, children: [_jsx("span", { className: `pill pill-${component.side}`, children: component.side }), _jsx("span", { className: "pill avail-pill", children: "AVAILABLE" })] }), _jsx("h3", { style: { marginTop: 4 }, children: component.name })] })] }), _jsxs("div", { className: "property-stats-grid", children: [_jsxs("div", { className: "prop-stat", children: [_jsx("span", { className: "muted", children: "Purchase price" }), _jsxs("strong", { children: [component.price, " cr"] })] }), _jsxs("div", { className: "prop-stat", children: [_jsx("span", { className: "muted", children: "Base rent" }), _jsxs("strong", { children: [component.rent, " cr ", _jsxs("span", { className: "muted", style: { fontSize: 11 }, children: ["(", component.rent * 2, " full side)"] })] })] }), _jsxs("div", { className: "prop-stat", children: [_jsx("span", { className: "muted", children: "Your balance" }), _jsxs("strong", { style: { color: canAfford ? 'var(--ok)' : 'var(--danger)' }, children: [myCash, " cr"] })] }), _jsxs("div", { className: "prop-stat", children: [_jsx("span", { className: "muted", children: "After purchase" }), _jsx("strong", { children: canAfford ? `${myCash - component.price} cr` : 'Insufficient funds' })] })] }), _jsxs("p", { className: "muted", style: { marginTop: 10 }, children: ["Pass test: ", component.passTest] }), _jsxs("div", { className: "row", style: { marginTop: 14, gap: 10 }, children: [_jsx("button", { type: "button", className: "primary buy-confirm-btn", style: { flex: 1 }, disabled: !canAfford, onClick: () => void send({ type: 'BUY', teamId: me.id }), children: canAfford ? `Buy Property · ${component.price} cr` : `Need ${component.price} cr` }), _jsx("button", { type: "button", className: "decline-btn", onClick: () => void send({ type: 'PASS_BUY', teamId: me.id }), children: "Decline & Auction" })] }), _jsx("div", { style: { marginTop: 12 }, children: _jsx(Countdown, { deadline: turn.deadline, now: now, total: PHASE_SECONDS.buyOrPass }) })] }) }));
 }
 function RentModal({ view, now }) {
     const me = view.me;
@@ -87,36 +109,44 @@ function RentModal({ view, now }) {
     const component = index !== null && index !== undefined ? componentAt(index) : null;
     if (!me || !turn || !component)
         return null;
-    const owner = view.properties[component.index]?.ownerId;
+    const ownerId = view.properties[component.index]?.ownerId;
+    const ownerTeam = ownerId ? view.teams.find((t) => t.id === ownerId) : undefined;
+    const ownerColour = ownerTeam ? teamColour(ownerTeam.order, ownerTeam.id) : 'var(--accent)';
     const amount = turn.rentAmount ?? component.rent;
-    return (_jsx("div", { className: "backdrop", children: _jsxs("div", { className: "modal", children: [_jsxs("h3", { children: ["Rent on ", component.name] }), _jsxs("p", { className: "muted", children: [owner ? nameOf(view, owner) : 'The owner', " is owed ", amount, " cr."] }), _jsxs("div", { className: "options", children: [_jsxs("button", { type: "button", className: "option primary", onClick: () => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'pay' }), children: ["Pay ", amount, " cr \u2014 you also receive a licence to build it"] }), _jsx("button", { type: "button", className: "option", onClick: () => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'duel' }), children: "Duel \u2014 answer a question; wrong doubles the rent" }), _jsxs("button", { type: "button", className: "option", disabled: !me.cards.includes('shield'), onClick: () => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'shield' }), children: ["Shield \u2014 skip this rent", me.cards.includes('shield') ? '' : ' (you hold none)'] })] }), _jsx(Countdown, { deadline: turn.deadline, now: now, total: PHASE_SECONDS.rentChoice }), _jsx("p", { className: "muted", children: "No choice in time pays the rent." })] }) }));
+    return (_jsx("div", { className: "backdrop", children: _jsxs("div", { className: "modal property-modal", children: [_jsxs("div", { className: "property-modal-head", children: [_jsx("span", { className: `property-modal-icon side-${component.side}`, "aria-hidden": "true", children: _jsx(ComponentLogo, { index: component.index, size: 26 }) }), _jsxs("div", { style: { flex: 1, minWidth: 0 }, children: [_jsxs("div", { className: "row", style: { gap: 6, flexWrap: 'wrap' }, children: [_jsx("span", { className: `pill pill-${component.side}`, children: component.side }), ownerTeam && (_jsxs("span", { className: "row", style: { gap: 5, fontSize: 12 }, children: [_jsx("span", { className: "team-badge", style: { background: ownerColour, width: 18, height: 18, fontSize: 9 }, children: teamInitials(ownerTeam.name) }), _jsxs("strong", { children: ["Owned by ", ownerTeam.name] })] }))] }), _jsxs("h3", { style: { marginTop: 4 }, children: ["Rent on ", component.name] })] })] }), _jsxs("p", { className: "muted", style: { marginBottom: 10 }, children: ["Transfer ", _jsxs("strong", { style: { color: '#fff' }, children: [amount, " cr"] }), " rent to ", ownerId ? nameOf(view, ownerId) : 'the owner', "."] }), _jsxs("div", { className: "options", children: [_jsxs("button", { type: "button", className: "option primary", onClick: () => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'pay' }), children: ["Pay ", amount, " cr \u2014 transfer rent & receive a build licence"] }), _jsx("button", { type: "button", className: "option", onClick: () => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'duel' }), children: "Duel \u2014 answer a question; wrong doubles the rent" }), _jsxs("button", { type: "button", className: "option", disabled: !me.cards.includes('shield'), onClick: () => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'shield' }), children: ["Shield \u2014 skip this rent", me.cards.includes('shield') ? '' : ' (you hold none)'] })] }), _jsx(Countdown, { deadline: turn.deadline, now: now, total: PHASE_SECONDS.rentChoice }), _jsx("p", { className: "muted", children: "No choice in time pays the rent." })] }) }));
 }
 function AuctionModal({ view, now }) {
     const auction = view.auction;
     const me = view.me;
-    if (!auction || !me)
-        return null;
-    const component = componentAt(auction.index);
-    const minimum = auction.highestBid === null ? auction.openingBid : auction.highestBid + AUCTION_BID_INCREMENT;
-    const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
+    const minimum = auction
+        ? auction.highestBid === null
+            ? auction.openingBid
+            : auction.highestBid + AUCTION_BID_INCREMENT
+        : 0;
     const [amount, setAmount] = useState(minimum);
     useEffect(() => {
         setAmount(minimum);
     }, [minimum]);
+    if (!auction || !me)
+        return null;
+    const component = componentAt(auction.index);
+    const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
     return (_jsx("div", { className: "backdrop", children: _jsxs("div", { className: "modal", children: [_jsxs("h3", { children: ["Auction: ", component?.name] }), _jsxs("p", { className: "muted", children: ["Opening bid ", auction.openingBid, " cr \u00B7 each bid rises by at least ", AUCTION_BID_INCREMENT, " cr"] }), _jsx("p", { children: auction.highestBidderId
                         ? `Highest: ${auction.highestBid} cr from ${nameOf(view, auction.highestBidderId)}`
-                        : 'No bids yet' }), _jsxs("div", { className: "row", style: { marginTop: 10 }, children: [_jsx("input", { type: "number", min: minimum, max: myCash, value: amount, onChange: (event) => setAmount(Number(event.target.value)) }), _jsx("button", { type: "button", className: "primary", disabled: amount < minimum || amount > myCash, onClick: () => void send({ type: 'BID', teamId: me.id, amount }), children: "Bid" })] }), _jsxs("p", { className: "muted", children: ["You hold ", myCash, " cr. A bid is reserved until the auction closes."] }), _jsx(Countdown, { deadline: auction.deadline, now: now, total: PHASE_SECONDS.auction })] }) }));
+                        : 'No bids yet' }), _jsxs("div", { className: "row", style: { marginTop: 10 }, children: [_jsx("input", { type: "number", min: minimum, max: myCash, value: amount, onChange: (event) => setAmount(Number(event.target.value)) }), _jsx("button", { type: "button", className: "primary", disabled: !Number.isFinite(amount) || amount < minimum || amount > myCash, onClick: () => void send({ type: 'BID', teamId: me.id, amount }), children: "Bid" })] }), myCash < minimum ? (_jsxs("p", { className: "muted", style: { color: 'var(--danger)' }, children: ["You need at least ", minimum, " cr to bid (you hold ", myCash, " cr)."] })) : (_jsxs("p", { className: "muted", children: ["You hold ", myCash, " cr. A bid is reserved until the auction closes."] })), _jsx(Countdown, { deadline: auction.deadline, now: now, total: PHASE_SECONDS.auction })] }) }));
 }
 function MysteryModal({ view, now }) {
     const me = view.me;
     const turn = view.turn;
     if (!me || !turn || turn.resolveIndex === null)
         return null;
-    const isBlackMarket = turn.resolveIndex === 15;
+    const tile = tileAt(turn.resolveIndex);
+    const isBlackMarket = tile.kind === 'mystery' && tile.mystery === 'black_market';
     const cost = isBlackMarket ? 100 : 50;
+    const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
     return (_jsx("div", { className: "backdrop", children: _jsxs("div", { className: "modal", children: [_jsx("h3", { children: isBlackMarket ? 'Black Market' : 'Mystery Box' }), _jsx("p", { className: "muted", children: isBlackMarket
                         ? `Pay ${cost} cr for one power card, hidden until you buy it.`
-                        : `Pay ${cost} cr to open: often nothing, sometimes credits, sometimes a power card.` }), _jsxs("div", { className: "row", style: { marginTop: 12 }, children: [_jsxs("button", { type: "button", className: "primary", onClick: () => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: true }), children: ["Pay ", cost, " cr"] }), _jsx("button", { type: "button", onClick: () => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: false }), children: "Walk away" })] }), _jsx(Countdown, { deadline: turn.deadline, now: now, total: PHASE_SECONDS.mysteryChoice })] }) }));
+                        : `Pay ${cost} cr to open: often nothing, sometimes credits, sometimes a power card.` }), _jsxs("div", { className: "row", style: { marginTop: 12 }, children: [_jsxs("button", { type: "button", className: "primary", disabled: myCash < cost, onClick: () => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: true }), children: ["Pay ", cost, " cr"] }), _jsx("button", { type: "button", onClick: () => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: false }), children: "Walk away" })] }), myCash < cost && (_jsxs("p", { className: "muted", style: { color: 'var(--danger)' }, children: ["You need ", cost, " cr (you hold ", myCash, " cr)."] })), _jsx(Countdown, { deadline: turn.deadline, now: now, total: PHASE_SECONDS.mysteryChoice })] }) }));
 }
 function DiscardModal({ view, now }) {
     const me = view.me;

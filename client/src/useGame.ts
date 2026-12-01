@@ -25,7 +25,7 @@ export interface ClientView {
   licences: { teamId: string; index: number }[];
   turn: {
     round: number; teamId: string; phase: string; deadline: number;
-    dice: [number, number] | null; resolveKind: string | null;
+    dice: [number, number] | null; bonusRollUsed?: boolean; resolveKind: string | null;
     resolveIndex: number | null; rentAmount: number | null;
   } | null;
   auction: {

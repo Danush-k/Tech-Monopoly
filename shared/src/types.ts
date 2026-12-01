@@ -184,6 +184,8 @@ export interface Turn {
   dice: [number, number] | null;
   /** True once a Re-roll card has been spent this turn. */
   rerolled: boolean;
+  /** True after a doubles bonus roll has been used this turn. */
+  bonusRollUsed?: boolean;
   resolve: ResolveState | null;
   /** A third card waiting to be kept or discarded. */
   pendingCard: PowerCard | null;

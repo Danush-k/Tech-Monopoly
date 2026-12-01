@@ -73,6 +73,7 @@ export interface PublicTurn {
   phase: string;
   deadline: number;
   dice: [number, number] | null;
+  bonusRollUsed?: boolean;
   resolveKind: string | null;
   resolveIndex: number | null;
   rentAmount: number | null;
@@ -116,6 +117,7 @@ function publicTurn(state: RoomState): PublicTurn | null {
     phase: turn.phase,
     deadline: turn.deadline,
     dice: turn.dice,
+    bonusRollUsed: Boolean(turn.bonusRollUsed),
     resolveKind: turn.resolve?.kind ?? null,
     resolveIndex: turn.resolve?.index ?? null,
     rentAmount: turn.resolve?.rentAmount ?? null,
@@ -152,7 +154,13 @@ function questionFor(state: RoomState, teamId: TeamId | undefined): PublicQuesti
   };
 }
 
-export function viewFor(state: RoomState, role: Role, teamId: TeamId | undefined, now: number): ClientView {
+export function viewFor(
+  state: RoomState,
+  role: Role,
+  teamId: TeamId | undefined,
+  now: number,
+  allRooms: RoomState[] = [state],
+): ClientView {
   const me = teamId ? state.teams[teamId] : undefined;
   return {
     room: {
@@ -172,7 +180,7 @@ export function viewFor(state: RoomState, role: Role, teamId: TeamId | undefined
     turn: publicTurn(state),
     auction: state.auction,
     debts: state.debts,
-    trades: state.trades,
+    trades: tradesFor(state, role, teamId),
     market: state.market,
     marketShifted: state.marketShifted,
     chat: state.chat.filter((m) => !m.deleted || role === 'host' || role === 'organiser'),
@@ -197,15 +205,25 @@ export function viewFor(state: RoomState, role: Role, teamId: TeamId | undefined
     ledgerTail: state.ledger.slice(-LEDGER_TAIL),
     submissions: submissionsFor(state, role, teamId),
     scoring: state.scoring,
-    standings: rank([state]).map((row) => ({
-      teamId: row.score.teamId,
-      provisional: round2(row.score.provisional),
-      final: round2(row.score.final),
-      passedFeatures: row.score.passedFeatures,
-      netWorth: row.score.netWorth,
-      tied: row.tied,
-    })),
+    standings: rank(allRooms)
+      .filter((row) => Boolean(state.teams[row.score.teamId]))
+      .map((row) => ({
+        teamId: row.score.teamId,
+        provisional: round2(row.score.provisional),
+        final: round2(row.score.final),
+        passedFeatures: row.score.passedFeatures,
+        netWorth: row.score.netWorth,
+        tied: row.tied,
+      })),
   };
+}
+
+function tradesFor(state: RoomState, role: Role, teamId: TeamId | undefined): RoomState['trades'] {
+  if (role === 'host' || role === 'organiser') return state.trades;
+  if (role === 'team' && teamId) {
+    return state.trades.filter((t) => t.broadcast || t.fromTeamId === teamId || t.toTeamId === teamId);
+  }
+  return state.trades.filter((t) => t.broadcast);
 }
 
 /** A team never sees another team's work. */

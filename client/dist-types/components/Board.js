@@ -1,31 +1,423 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { BOARD, gridPosition } from '@tm/shared';
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { BOARD, BOARD_SIZE, gridPosition } from '@tm/shared';
+import { playTokenLand, playTokenStep } from '../sound.js';
+import { TileCard } from './TileCard.js';
+import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 const TEAM_COLOURS = ['#6cc8f0', '#f2b441', '#7fd99a', '#f59a72', '#c9a7f0', '#f08ca0'];
-export function teamColour(order) {
+export const APPEARANCE_PALETTE = [
+    '#a3e635', '#facc15', '#fb923c', '#ef4444',
+    '#60a5fa', '#38bdf8', '#14b8a6', '#4ade80',
+    '#a87654', '#c026d3', '#f472b6', '#6366f1',
+];
+const APPEARANCE_KEY = 'tm.appearance';
+export function getSavedAppearance(teamId) {
+    try {
+        const raw = localStorage.getItem(APPEARANCE_KEY);
+        if (!raw)
+            return null;
+        const map = JSON.parse(raw);
+        return map[teamId] ?? null;
+    }
+    catch {
+        return null;
+    }
+}
+export function saveAppearance(teamId, colour) {
+    try {
+        const raw = localStorage.getItem(APPEARANCE_KEY);
+        const map = raw ? JSON.parse(raw) : {};
+        map[teamId] = colour;
+        localStorage.setItem(APPEARANCE_KEY, JSON.stringify(map));
+    }
+    catch {
+        // ignore storage errors
+    }
+}
+export function teamColour(order, teamId) {
+    if (teamId) {
+        const saved = getSavedAppearance(teamId);
+        if (saved)
+            return saved;
+    }
     return TEAM_COLOURS[order % TEAM_COLOURS.length] ?? '#6cc8f0';
 }
-function stars(weight) {
-    return '★'.repeat(weight);
+export function teamInitials(name) {
+    const trimmed = name.trim();
+    const teamMatch = /^team\s+(.+)$/i.exec(trimmed);
+    if (teamMatch?.[1])
+        return teamMatch[1].slice(0, 2).toUpperCase();
+    const words = trimmed.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+        return `${words[0][0] ?? ''}${words[1][0] ?? ''}`.toUpperCase();
+    }
+    return trimmed.slice(0, 2).toUpperCase();
 }
-export function Board({ view, onSelectTile, children }) {
-    const byIndex = new Map(view.teams.map((t) => [t.id, t]));
-    return (_jsx("div", { className: "board-wrap", children: _jsxs("div", { className: "board", children: [BOARD.map((tile) => (_jsx(TileCell, { tile: tile, view: view, teams: view.teams.filter((t) => t.position === tile.index && t.status !== 'removed'), byIndex: byIndex, onSelect: onSelectTile }, tile.index))), _jsx("div", { className: "board-centre", children: children })] }) }));
+/** Formation offset (px) when multiple tokens share the same tile. */
+function slotOffset(slot, total, edge) {
+    if (total <= 1)
+        return [0, 0];
+    const horizontal = edge === 'top' || edge === 'bottom' || edge === 'corner';
+    if (total === 2) {
+        return horizontal
+            ? [slot === 0 ? -14 : 0, 0]
+            : [0, slot === 0 ? 0 : 14];
+    }
+    const radius = total <= 4 ? 9 : 11;
+    const angle = (slot / total) * Math.PI * 2 - Math.PI / 2;
+    return [Math.cos(angle) * radius - (horizontal ? 6 : 0), Math.sin(angle) * radius];
 }
-function TileCell({ tile, view, teams, byIndex, onSelect }) {
+function computeRestOffset(row, col, w, h) {
+    const edge = edgeOf(row, col);
+    if (edge === 'corner') {
+        const dx = col === 1 ? w * 0.27 : -w * 0.27;
+        const dy = row === 1 ? h * 0.27 : -h * 0.27;
+        return { dx, dy, edge };
+    }
+    if (edge === 'top')
+        return { dx: w * 0.24, dy: h * 0.28, edge };
+    if (edge === 'bottom')
+        return { dx: w * 0.24, dy: -h * 0.28, edge };
+    if (edge === 'left')
+        return { dx: w * 0.28, dy: -h * 0.22, edge };
+    return { dx: -w * 0.28, dy: -h * 0.22, edge };
+}
+function easeInOut(t) {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+export const Board = memo(function Board({ view, selectedTile = null, onSelectTile, onCloseTile, onMovingChange, children, }) {
+    const boardRef = useRef(null);
+    const tileRefs = useRef([]);
+    const pieceRefs = useRef({});
+    const shadowRefs = useRef({});
+    const tileCentersRef = useRef([]);
+    const motionRef = useRef({});
+    const wasMovingRef = useRef(false);
+    const onMovingChangeRef = useRef(onMovingChange);
+    onMovingChangeRef.current = onMovingChange;
+    const prevOwnersRef = useRef({});
+    const [landedTile, setLandedTile] = useState(null);
+    const [newlyPurchasedTile, setNewlyPurchasedTile] = useState(null);
+    const [activeMovingTiles, setActiveMovingTiles] = useState({});
+    const activeTeams = useMemo(() => view.teams.filter((t) => t.status !== 'removed'), [view.teams]);
+    const posKey = activeTeams.map((t) => `${t.id}:${t.position}`).join('|');
+    // Measure actual tile centers and inner-corner resting docks from the DOM.
+    useEffect(() => {
+        const measure = () => {
+            const anchors = [];
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                const el = tileRefs.current[i];
+                if (el) {
+                    const cx = el.offsetLeft + el.offsetWidth / 2;
+                    const cy = el.offsetTop + el.offsetHeight / 2;
+                    const { row, col } = gridPosition(i);
+                    const { dx, dy, edge } = computeRestOffset(row, col, el.offsetWidth, el.offsetHeight);
+                    anchors[i] = {
+                        x: cx,
+                        y: cy,
+                        restX: cx + dx,
+                        restY: cy + dy,
+                        edge,
+                    };
+                }
+            }
+            tileCentersRef.current = anchors;
+        };
+        measure();
+        const boardEl = boardRef.current;
+        if (!boardEl || typeof ResizeObserver === 'undefined')
+            return;
+        const ro = new ResizeObserver(measure);
+        ro.observe(boardEl);
+        return () => ro.disconnect();
+    }, []);
+    // Enqueue sequential tile-by-tile hops whenever a team's authoritative position changes.
+    useEffect(() => {
+        const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        for (const team of activeTeams) {
+            const existing = motionRef.current[team.id];
+            if (!existing) {
+                motionRef.current[team.id] = { settledPos: team.position, queue: [], hop: null };
+                continue;
+            }
+            const lastPlanned = existing.queue.length > 0
+                ? existing.queue[existing.queue.length - 1]
+                : existing.hop
+                    ? existing.hop.to
+                    : existing.settledPos;
+            if (lastPlanned === team.position)
+                continue;
+            const dist = (team.position - lastPlanned + BOARD_SIZE) % BOARD_SIZE;
+            if (reduced || dist === 0 || dist > 12) {
+                existing.settledPos = team.position;
+                existing.queue = [];
+                existing.hop = null;
+                setLandedTile(team.position);
+                setTimeout(() => setLandedTile(null), 500);
+            }
+            else {
+                for (let step = 1; step <= dist; step++) {
+                    existing.queue.push((lastPlanned + step) % BOARD_SIZE);
+                }
+                if (!wasMovingRef.current) {
+                    wasMovingRef.current = true;
+                    onMovingChangeRef.current?.(true);
+                }
+            }
+        }
+    }, [posKey]);
+    // Detect newly purchased properties to play a subtle ownership confirmation pulse.
+    useEffect(() => {
+        const prev = prevOwnersRef.current;
+        const hasPrev = Object.keys(prev).length > 0;
+        let boughtIndex = null;
+        for (const [k, prop] of Object.entries(view.properties)) {
+            const idx = Number(k);
+            if (hasPrev && prev[idx] === null && prop.ownerId !== null) {
+                boughtIndex = idx;
+            }
+            prev[idx] = prop.ownerId;
+        }
+        if (boughtIndex !== null) {
+            setNewlyPurchasedTile(boughtIndex);
+            const id = setTimeout(() => setNewlyPurchasedTile((cur) => (cur === boughtIndex ? null : cur)), 900);
+            return () => clearTimeout(id);
+        }
+    }, [view.properties]);
+    // 60 FPS rAF loop driving GPU transforms directly without React re-renders.
+    useEffect(() => {
+        let raf = 0;
+        const HOP_MS = 205;
+        const frame = (now) => {
+            const centers = tileCentersRef.current;
+            if (centers.length === BOARD_SIZE) {
+                // Compute resting slots per tile for non-overlapping formation.
+                const byTile = new Map();
+                for (const team of activeTeams) {
+                    const m = motionRef.current[team.id];
+                    const tile = m ? (m.hop ? m.hop.to : m.settledPos) : team.position;
+                    const list = byTile.get(tile);
+                    if (list)
+                        list.push(team.id);
+                    else
+                        byTile.set(tile, [team.id]);
+                }
+                for (const team of activeTeams) {
+                    let m = motionRef.current[team.id];
+                    if (!m) {
+                        m = { settledPos: team.position, queue: [], hop: null };
+                        motionRef.current[team.id] = m;
+                    }
+                    if (!m.hop && m.queue.length > 0) {
+                        const nextTile = m.queue.shift();
+                        m.hop = { from: m.settledPos, to: nextTile, fromRest: true, start: now, duration: HOP_MS };
+                    }
+                    let x = 0;
+                    let y = 0;
+                    let arcY = 0;
+                    let tiltDeg = 0;
+                    let shadowScale = 1;
+                    let shadowOpacity = 0.48;
+                    if (m.hop) {
+                        const rawT = Math.min(1, (now - m.hop.start) / m.hop.duration);
+                        const t = easeInOut(rawT);
+                        const cFrom = centers[m.hop.from] ?? { x: 0, y: 0, restX: 0, restY: 0, edge: 'corner' };
+                        const cTo = centers[m.hop.to] ?? cFrom;
+                        const startX = m.hop.fromRest ? cFrom.restX : cFrom.x;
+                        const startY = m.hop.fromRest ? cFrom.restY : cFrom.y;
+                        const isFinalHop = m.queue.length === 0;
+                        const slotGroup = byTile.get(m.hop.to) ?? [team.id];
+                        const [ox, oy] = isFinalHop
+                            ? slotOffset(slotGroup.indexOf(team.id), slotGroup.length, cTo.edge)
+                            : [0, 0];
+                        const endX = isFinalHop ? cTo.restX + ox : cTo.x;
+                        const endY = isFinalHop ? cTo.restY + oy : cTo.y;
+                        x = startX + (endX - startX) * t;
+                        y = startY + (endY - startY) * t;
+                        const arc = Math.sin(rawT * Math.PI);
+                        arcY = -arc * 10;
+                        const dx = endX - startX;
+                        tiltDeg = arc * (dx >= 0 ? 7 : -7);
+                        shadowScale = 1 - arc * 0.28;
+                        shadowOpacity = 0.48 - arc * 0.22;
+                        if (rawT >= 1) {
+                            m.settledPos = m.hop.to;
+                            m.hop = null;
+                            if (m.queue.length > 0) {
+                                playTokenStep();
+                                const nextTile = m.queue.shift();
+                                m.hop = { from: m.settledPos, to: nextTile, fromRest: false, start: now, duration: HOP_MS };
+                            }
+                            else {
+                                playTokenLand();
+                                setLandedTile(m.settledPos);
+                                setTimeout(() => setLandedTile((cur) => (cur === m.settledPos ? null : cur)), 550);
+                            }
+                        }
+                    }
+                    else {
+                        const c = centers[m.settledPos] ?? { x: 0, y: 0, restX: 0, restY: 0, edge: 'corner' };
+                        const slotGroup = byTile.get(m.settledPos) ?? [team.id];
+                        const [ox, oy] = slotOffset(slotGroup.indexOf(team.id), slotGroup.length, c.edge);
+                        x = c.restX + ox;
+                        y = c.restY + oy;
+                    }
+                    const pieceEl = pieceRefs.current[team.id];
+                    if (pieceEl) {
+                        pieceEl.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + arcY).toFixed(1)}px, 0) translate(-50%, -50%) rotate(${tiltDeg.toFixed(1)}deg)`;
+                    }
+                    const shadowEl = shadowRefs.current[team.id];
+                    if (shadowEl) {
+                        shadowEl.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + 10).toFixed(1)}px, 0) translate(-50%, -50%) scale(${shadowScale.toFixed(2)})`;
+                        shadowEl.style.opacity = shadowOpacity.toFixed(2);
+                    }
+                }
+                const anyMoving = activeTeams.some((t) => {
+                    const m = motionRef.current[t.id];
+                    return Boolean(m && (m.hop !== null || m.queue.length > 0));
+                });
+                if (anyMoving !== wasMovingRef.current) {
+                    wasMovingRef.current = anyMoving;
+                    onMovingChangeRef.current?.(anyMoving);
+                }
+            }
+            raf = requestAnimationFrame(frame);
+        };
+        raf = requestAnimationFrame(frame);
+        return () => cancelAnimationFrame(raf);
+    }, [activeTeams]);
+    useEffect(() => {
+        setActiveMovingTiles(Object.fromEntries(activeTeams.map((t) => [t.id, t.position])));
+    }, [posKey]);
+    const { byId, fullSides } = useMemo(() => {
+        const idMap = new Map(view.teams.map((t) => [t.id, t]));
+        const sideOwners = new Map();
+        for (const tile of BOARD) {
+            if (tile.kind !== 'component')
+                continue;
+            const ownerId = view.properties[tile.index]?.ownerId ?? '__none__';
+            const set = sideOwners.get(tile.side);
+            if (set)
+                set.add(ownerId);
+            else
+                sideOwners.set(tile.side, new Set([ownerId]));
+        }
+        const full = new Set();
+        for (const [side, owners] of sideOwners) {
+            if (owners.size === 1 && !owners.has('__none__'))
+                full.add(side);
+        }
+        return { byId: idMap, fullSides: full };
+    }, [view.teams, view.properties]);
+    return (_jsx("div", { className: "board-wrap", children: _jsxs("div", { className: "board", ref: boardRef, children: [BOARD.map((tile) => (_jsx(TileCell, { refCallback: (el) => {
+                        tileRefs.current[tile.index] = el;
+                    }, tile: tile, view: view, hasActiveToken: Boolean(view.turn?.teamId && activeMovingTiles[view.turn.teamId] === tile.index), byIndex: byId, fullSide: tile.kind === 'component' && fullSides.has(tile.side), justLanded: landedTile === tile.index, justPurchased: newlyPurchasedTile === tile.index, inAuction: view.auction?.index === tile.index, inFocus: view.turn?.resolveIndex === tile.index, onSelect: onSelectTile }, tile.index))), _jsx("div", { className: "board-centre", children: children }), _jsx("div", { className: "board-tokens-layer", "aria-hidden": "true", children: activeTeams.map((team) => (_jsxs("div", { children: [_jsx("div", { ref: (el) => {
+                                    shadowRefs.current[team.id] = el;
+                                }, className: "piece-shadow" }), _jsx("div", { ref: (el) => {
+                                    pieceRefs.current[team.id] = el;
+                                }, className: `board-piece${view.turn?.teamId === team.id ? ' active-turn' : ''}`, style: { '--piece-color': teamColour(team.order, team.id) }, title: team.name, children: _jsx("span", { className: "piece-cap", children: teamInitials(team.name) }) })] }, team.id))) }), selectedTile !== null && onCloseTile && (() => {
+                    const anchor = computePopoverAnchor(selectedTile, tileRefs.current[selectedTile] ?? null, boardRef.current);
+                    return anchor ? (_jsx(TileCard, { view: view, index: selectedTile, anchor: anchor, onClose: onCloseTile })) : null;
+                })()] }) }));
+});
+function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+}
+function computePopoverAnchor(index, tileEl, boardEl) {
+    if (!tileEl || !boardEl)
+        return null;
+    const bw = boardEl.clientWidth;
+    const bh = boardEl.clientHeight;
+    const cx = tileEl.offsetLeft + tileEl.offsetWidth / 2;
+    const cy = tileEl.offsetTop + tileEl.offsetHeight / 2;
+    const { row, col } = gridPosition(index);
+    const halfCard = 152;
+    if (row === 1) {
+        const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
+        return {
+            style: { left: x, top: tileEl.offsetTop + tileEl.offsetHeight + 10, transform: 'translate(-50%, 0)' },
+            caretSide: 'top',
+            caretPos: clamp(cx - x, -110, 110),
+        };
+    }
+    if (row === 11) {
+        const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
+        return {
+            style: { left: x, top: tileEl.offsetTop - 10, transform: 'translate(-50%, -100%)' },
+            caretSide: 'bottom',
+            caretPos: clamp(cx - x, -110, 110),
+        };
+    }
+    if (col === 1) {
+        const y = clamp(cy, halfCard, Math.max(halfCard, bh - halfCard));
+        return {
+            style: { left: tileEl.offsetLeft + tileEl.offsetWidth + 10, top: y, transform: 'translate(0, -50%)' },
+            caretSide: 'left',
+            caretPos: clamp(cy - y, -110, 110),
+        };
+    }
+    const y = clamp(cy, halfCard, Math.max(halfCard, bh - halfCard));
+    return {
+        style: { left: tileEl.offsetLeft - 10, top: y, transform: 'translate(-100%, -50%)' },
+        caretSide: 'right',
+        caretPos: clamp(cy - y, -110, 110),
+    };
+}
+function edgeOf(row, col) {
+    if ((row === 1 || row === 11) && (col === 1 || col === 11))
+        return 'corner';
+    if (row === 1)
+        return 'top';
+    if (col === 11)
+        return 'right';
+    if (row === 11)
+        return 'bottom';
+    return 'left';
+}
+function TileCell({ refCallback, tile, view, hasActiveToken, byIndex, fullSide, justLanded, justPurchased, inAuction, inFocus, onSelect, }) {
     const { row, col } = gridPosition(tile.index);
+    const edge = edgeOf(row, col);
     const property = view.properties[tile.index];
     const owner = property?.ownerId ? byIndex.get(property.ownerId) : undefined;
     const isComponent = tile.kind === 'component';
-    const classes = ['tile'];
+    const classes = ['tile', `edge-${edge}`];
     if (tile.kind === 'corner')
-        classes.push('corner');
+        classes.push('corner', `corner-${tile.corner}`);
+    if (tile.kind === 'mystery')
+        classes.push('mystery');
     if (isComponent)
-        classes.push('has-band');
+        classes.push(`side-${tile.side}`);
+    if (isComponent && !owner)
+        classes.push('unowned');
+    if (owner)
+        classes.push('owned');
+    if (hasActiveToken)
+        classes.push('current-spot');
+    if (inFocus)
+        classes.push('in-focus');
+    if (inAuction)
+        classes.push('in-auction');
+    if (justLanded)
+        classes.push('just-landed');
+    if (justPurchased)
+        classes.push('just-purchased');
     if (property?.mortgaged)
         classes.push('mortgaged');
     if (property?.locked)
         classes.push('locked');
-    return (_jsxs("button", { type: "button", className: classes.join(' '), style: { gridRow: row, gridColumn: col }, onClick: () => onSelect(tile.index), "aria-label": `${tile.name}${owner ? `, owned by ${owner.name}` : ''}`, children: [isComponent && (_jsxs("span", { className: `band ${tile.side}`, children: [tile.side, " ", stars(tile.weight)] })), _jsx("span", { className: "emoji", "aria-hidden": "true", children: tile.emoji }), _jsx("span", { className: "name", children: tile.name }), isComponent ? (_jsxs("span", { className: "price", children: [tile.price, " \u00B7 rent ", tile.rent] })) : (_jsx("span", { className: "price", children: subtitle(tile) })), owner && _jsx("span", { className: "owner-dot", children: owner.name.slice(0, 2).toUpperCase() }), teams.length > 0 && (_jsx("span", { className: "tokens", children: teams.map((t) => (_jsx("span", { className: "token", style: { background: teamColour(t.order) }, title: t.name, children: t.name.slice(0, 1).toUpperCase() }, t.id))) }))] }));
+    const ownerColour = owner ? teamColour(owner.order, owner.id) : undefined;
+    const tileStyle = {
+        gridRow: row,
+        gridColumn: col,
+        ...(ownerColour ? { '--owner-color': ownerColour } : {}),
+    };
+    return (_jsxs("button", { ref: refCallback, type: "button", className: classes.join(' '), style: tileStyle, onClick: () => onSelect(tile.index), "aria-label": `${tile.name}${owner ? `, owned by ${owner.name}` : isComponent ? ', available for purchase' : ''}`, children: [isComponent && (_jsx("span", { className: "outer-strip", "aria-hidden": "true", children: owner
+                    ? property?.mortgaged
+                        ? `🔒 ${teamInitials(owner.name)}`
+                        : `${teamInitials(owner.name)} · ${tile.rent}${fullSide ? ' × 2' : ''}`
+                    : inAuction
+                        ? 'AUCTION'
+                        : `${tile.price} cr` })), _jsx("span", { className: "tile-body", children: tile.kind === 'corner' ? (tile.corner === 'start' ? (_jsxs(_Fragment, { children: [_jsx("span", { className: "start-wordmark", children: "START" }), _jsx(CornerLogo, { corner: "start" })] })) : (_jsxs(_Fragment, { children: [_jsx("span", { className: "corner-icon-wrap", "aria-hidden": "true", children: _jsx(CornerLogo, { corner: tile.corner }) }), _jsx("span", { className: "name", children: tile.name })] }))) : tile.kind === 'component' ? (_jsxs(_Fragment, { children: [_jsx("span", { className: "name", children: tile.name }), _jsx("span", { className: "emoji", "aria-hidden": "true", children: _jsx(ComponentLogo, { index: tile.index, size: 42 }) })] })) : (_jsxs(_Fragment, { children: [_jsx("span", { className: `name mystery-title mystery-${tile.mystery}`, children: tile.name }), MysteryLogo({ mystery: tile.mystery }) ? (_jsx("span", { className: "mystery-icon-wrap", "aria-hidden": "true", children: _jsx(MysteryLogo, { mystery: tile.mystery }) })) : (_jsx("span", { className: "emoji", "aria-hidden": "true", children: tile.emoji }))] })) })] }));
 }
 function subtitle(tile) {
     if (tile.kind === 'corner') {

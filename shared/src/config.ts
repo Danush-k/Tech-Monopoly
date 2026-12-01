@@ -119,12 +119,13 @@ export const PHASE_SECONDS = {
   buyQuestion: 30,
   buyOrPass: 5,
   auction: 10,
+  auctionExtend: 5,
   rentChoice: 5,
   duelQuestion: 30,
   penaltyQuestion: 30,
   mysteryChoice: 10,
   cardDiscard: 5,
-  turnEnd: 5,
+  turnEnd: 15,
 } as const;
 
 // ---------------------------------------------------------------------------

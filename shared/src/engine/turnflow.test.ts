@@ -46,14 +46,17 @@ describe('movement', () => {
     expect(h.state.teams['A']!.position).toBe(4);
   });
 
-  it('gives no extra turn for doubles', () => {
+  it('allows one bonus roll when both dice show the same number', () => {
     const h = harness();
     h.dice(3, 3);
+    h.dice(1, 2);
     h.run({ type: 'ROLL', teamId: 'A' });
     h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
     h.advance(PHASE_SECONDS.auction + 1);
-    h.advance(PHASE_SECONDS.turnEnd + 1);
-    expect(h.state.turn!.teamId).toBe('B');
+    expect(h.state.turn?.phase).toBe('TURN_END');
+    h.run({ type: 'ROLL', teamId: 'A' });
+    expect(h.state.turn?.teamId).toBe('A');
+    expect(h.state.turn?.bonusRollUsed).toBe(true);
   });
 });
 
@@ -122,5 +125,26 @@ describe('re-roll card', () => {
     h.advance(PHASE_SECONDS.rerollPrompt + 1);
     expect(h.state.teams['A']!.position).toBe(2);
     expect(h.state.teams['A']!.cards).toEqual(['reroll']);
+  });
+});
+
+describe('mid-turn team removal and host cash corrections', () => {
+  it('advances to the next team in turnOrder when the active team is removed mid-turn', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    h.state.turnOrder = ['A', 'B', 'C'];
+    h.state.turn!.teamId = 'B';
+    h.run({ type: 'REMOVE_TEAM', teamId: 'B' });
+    expect(h.state.turn?.teamId).toBe('C');
+  });
+
+  it('refuses a host cash correction that would take cash below zero', () => {
+    const h = harness();
+    const err = h.tryRun({
+      type: 'HOST_ADJUST_CASH',
+      teamId: 'A',
+      delta: -(h.state.teams['A']!.cash + 1),
+      detail: 'overdraw test',
+    });
+    expect(err).toBe('INSUFFICIENT_FUNDS');
   });
 });

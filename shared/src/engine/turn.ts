@@ -44,13 +44,13 @@ export function applyMarketShift(state: RoomState, round: number, rng: Rng, even
 
 /** The team whose turn comes after this one, or null when the round is over. */
 export function nextTeamInRound(state: RoomState, afterTeamId: TeamId): TeamId | null {
-  const order = activeTeams(state).map((t) => t.id);
-  const at = order.indexOf(afterTeamId);
-  if (at === -1) {
-    // The current team was removed mid-turn: fall back to the first team left.
-    return order[0] ?? null;
+  const at = state.turnOrder.indexOf(afterTeamId);
+  if (at === -1) return activeTeams(state)[0]?.id ?? null;
+  for (let i = at + 1; i < state.turnOrder.length; i++) {
+    const id = state.turnOrder[i]!;
+    if (state.teams[id]?.status !== 'removed') return id;
   }
-  return order[at + 1] ?? null;
+  return null;
 }
 
 export function beginTurn(

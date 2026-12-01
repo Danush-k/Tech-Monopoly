@@ -55,10 +55,11 @@ export function createApp(options: AppOptions): App {
     const state = rooms.get(roomId);
     if (!state) return;
     const now = Date.now();
+    const allRooms = rooms.ids().map((id) => rooms.get(id)).filter((r): r is NonNullable<typeof r> => r !== undefined);
     for (const [, socket] of io.of('/').sockets) {
       const session = sessions.get(socket);
       if (!session || session.roomId !== roomId) continue;
-      socket.emit('state', viewFor(state, session.role, session.teamId, now));
+      socket.emit('state', viewFor(state, session.role, session.teamId, now, allRooms));
     }
   };
 
@@ -87,7 +88,7 @@ export function createApp(options: AppOptions): App {
 
   io.on('connection', (socket) => {
     socket.on('login', (payload: { role: Role; roomId?: string; teamId?: string; secret: string }, ack?: (r: unknown) => void) => {
-      const key = `${socket.handshake.address}:${payload?.role ?? 'unknown'}`;
+      const key = `${socket.handshake.address}:${payload?.role ?? 'unknown'}:${payload?.teamId ?? ''}`;
       const result = login(store, limiter, payload, key);
       if (!result.ok || !result.token || !result.role) {
         ack?.({ ok: false, error: result.error });

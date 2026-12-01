@@ -1,7 +1,14 @@
 import { useMemo, useState } from 'react';
-import { TRADE_NOTE_MAX_LENGTH, componentAt, type PowerCard, type TradeSide } from '@tm/shared';
+import {
+  TRADE_NOTE_MAX_LENGTH,
+  componentAt,
+  valueProblem,
+  type PowerCard,
+  type TradeSide,
+} from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
+import { teamColour, teamInitials } from './Board.js';
 import { cardLabel, nameOf } from './Panels.js';
 
 const empty = (): TradeSide => ({ cash: 0, components: [], cards: [] });
@@ -22,10 +29,13 @@ export function TradeComposer({
   const [mine, setMine] = useState<TradeSide>(empty());
   const [theirs, setTheirs] = useState<TradeSide>(empty());
   const [note, setNote] = useState('');
+  const [showNote, setShowNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const myCash = view.teams.find((t) => t.id === me?.id)?.cash ?? 0;
-  const theirCash = view.teams.find((t) => t.id === partner)?.cash ?? 0;
+  const myTeam = view.teams.find((t) => t.id === me?.id);
+  const theirTeam = view.teams.find((t) => t.id === partner);
+  const myCash = myTeam?.cash ?? 0;
+  const theirCash = theirTeam?.cash ?? 0;
 
   const myComponents = useMemo(
     () => Object.values(view.properties).filter((p) => p.ownerId === me?.id && !p.mortgaged && !p.locked),
@@ -37,6 +47,8 @@ export function TradeComposer({
   );
 
   if (!me) return null;
+
+  const liveIssue = valueProblem(mine, theirs);
 
   const submit = async (): Promise<void> => {
     const ack = await send({
@@ -52,23 +64,25 @@ export function TradeComposer({
   };
 
   return (
-    <div className="backdrop">
-      <div className="modal" style={{ width: 'min(760px, 100%)' }}>
-        <div className="row">
-          <h3 style={{ margin: 0 }}>Create a trade</h3>
-          <button type="button" onClick={onClose}>Close</button>
-        </div>
+    <div className="backdrop" onClick={onClose}>
+      <div className="modal trade-modal" onClick={(event) => event.stopPropagation()}>
+        <button type="button" className="trade-close" aria-label="Close" onClick={onClose}>
+          &times;
+        </button>
+        <h3 style={{ textAlign: 'center', margin: '0 0 18px' }}>Create a trade</h3>
 
-        <label className="muted" htmlFor="trade-partner">Trade with</label>
-        <select id="trade-partner" value={partner} onChange={(event) => setPartner(event.target.value)}>
-          {others.map((team) => (
-            <option key={team.id} value={team.id}>{team.name}</option>
-          ))}
-        </select>
-
-        <div className="trade-columns">
+        <div className="trade-grid">
           <SideEditor
-            title="You give"
+            header={
+              <div className="trade-player-head">
+                {myTeam && (
+                  <span className="team-badge" style={{ background: teamColour(myTeam.order, myTeam.id) }}>
+                    {teamInitials(myTeam.name)}
+                  </span>
+                )}
+                <strong>{myTeam?.name ?? me.id}</strong>
+              </div>
+            }
             side={mine}
             setSide={setMine}
             maxCash={myCash}
@@ -76,8 +90,34 @@ export function TradeComposer({
             cards={me.cards as PowerCard[]}
             disableCash={theirs.cash > 0}
           />
+
+          <div className="trade-divider" aria-hidden="true">
+            <span>&harr;</span>
+          </div>
+
           <SideEditor
-            title={`${nameOf(view, partner)} gives`}
+            header={
+              <div className="trade-player-head">
+                {theirTeam && (
+                  <span className="team-badge" style={{ background: teamColour(theirTeam.order, theirTeam.id) }}>
+                    {teamInitials(theirTeam.name)}
+                  </span>
+                )}
+                <select
+                  aria-label="Trade partner"
+                  className="trade-partner-select"
+                  value={partner}
+                  onChange={(event) => {
+                    setPartner(event.target.value);
+                    setTheirs(empty());
+                  }}
+                >
+                  {others.map((team) => (
+                    <option key={team.id} value={team.id}>{team.name}</option>
+                  ))}
+                </select>
+              </div>
+            }
             side={theirs}
             setSide={setTheirs}
             maxCash={theirCash}
@@ -87,24 +127,42 @@ export function TradeComposer({
           />
         </div>
 
-        <label className="muted" htmlFor="trade-note" style={{ marginTop: 10, display: 'block' }}>
-          Note (optional)
-        </label>
-        <input
-          id="trade-note"
-          value={note}
-          maxLength={TRADE_NOTE_MAX_LENGTH}
-          onChange={(event) => setNote(event.target.value)}
-        />
+        {showNote && (
+          <input
+            aria-label="Trade note"
+            placeholder="Add a note (optional)"
+            value={note}
+            maxLength={TRADE_NOTE_MAX_LENGTH}
+            onChange={(event) => setNote(event.target.value)}
+            style={{ marginTop: 12 }}
+          />
+        )}
 
-        {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
-        <p className="muted">
-          Each side must give something, cash may sit on one side only, and the larger side may not be
-          worth more than 1.5 times the smaller. A power card counts as 100 cr.
-        </p>
-        <button type="button" className="primary full" onClick={() => void submit()}>
-          Send trade
-        </button>
+        {(error || liveIssue) && (
+          <p className="muted" style={{ textAlign: 'center', color: error ? 'var(--danger)' : 'var(--muted)', margin: '12px 0 0' }}>
+            {error ?? liveIssue}
+          </p>
+        )}
+
+        <div className="trade-footer">
+          <button
+            type="button"
+            className={`trade-note-btn${showNote ? ' active' : ''}`}
+            title="Add a note"
+            aria-label="Toggle trade note"
+            onClick={() => setShowNote((v) => !v)}
+          >
+            💬
+          </button>
+          <button
+            type="button"
+            className="buy-btn cta-btn"
+            disabled={Boolean(liveIssue) || !partner}
+            onClick={() => void submit()}
+          >
+            ✈ Send trade
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -115,7 +173,7 @@ function counterpartOf(trade: ClientView['trades'][number], myId: string | undef
 }
 
 function SideEditor({
-  title,
+  header,
   side,
   setSide,
   maxCash,
@@ -123,7 +181,7 @@ function SideEditor({
   cards,
   disableCash,
 }: {
-  title: string;
+  header: React.ReactNode;
   side: TradeSide;
   setSide: (next: TradeSide) => void;
   maxCash: number;
@@ -139,48 +197,74 @@ function SideEditor({
         : [...side.components, index],
     });
   };
-  const toggleCard = (card: PowerCard): void => {
-    setSide({
-      ...side,
-      cards: side.cards.includes(card) ? side.cards.filter((c) => c !== card) : [...side.cards, card],
-    });
+  const toggleCard = (card: PowerCard, checked: boolean): void => {
+    if (checked) {
+      const idx = side.cards.indexOf(card);
+      if (idx !== -1) {
+        const next = [...side.cards];
+        next.splice(idx, 1);
+        setSide({ ...side, cards: next });
+      }
+    } else {
+      setSide({ ...side, cards: [...side.cards, card] });
+    }
   };
 
   return (
-    <div className="trade-col">
-      <h4 style={{ margin: '0 0 8px' }}>{title}</h4>
-      <label className="muted">Cash: {side.cash} cr</label>
+    <div className="trade-side">
+      {header}
       <input
         type="range"
+        className="trade-slider"
         min={0}
         max={maxCash}
         step={10}
         value={side.cash}
         disabled={disableCash}
+        aria-label="Cash amount"
         onChange={(event) => setSide({ ...side, cash: Number(event.target.value) })}
       />
-      {disableCash && <p className="muted">Cash is already on the other side.</p>}
-
-      <p className="muted" style={{ margin: '8px 0 4px' }}>Components</p>
-      <div className="checklist">
-        {components.length === 0 && <span className="muted">None available</span>}
-        {components.map((index) => (
-          <label key={index}>
-            <input type="checkbox" checked={side.components.includes(index)} onChange={() => toggle(index)} />
-            {componentAt(index)?.name} ({componentAt(index)?.price} cr)
-          </label>
-        ))}
+      <div className="row muted" style={{ fontSize: 11 }}>
+        <span>0</span>
+        <span>{maxCash}</span>
       </div>
+      <div className="trade-cash-pill">{side.cash} cr</div>
 
-      <p className="muted" style={{ margin: '8px 0 4px' }}>Power cards</p>
-      <div className="checklist">
-        {cards.length === 0 && <span className="muted">None shown</span>}
-        {cards.map((card, i) => (
-          <label key={`${card}-${i}`}>
-            <input type="checkbox" checked={side.cards.includes(card)} onChange={() => toggleCard(card)} />
-            {cardLabel(card)} (100 cr)
-          </label>
-        ))}
+      <div className="trade-items">
+        {components.length === 0 && cards.length === 0 && (
+          <span className="muted" style={{ textAlign: 'center' }}>No items available</span>
+        )}
+        {components.map((index) => {
+          const comp = componentAt(index);
+          const selected = side.components.includes(index);
+          return (
+            <button
+              key={index}
+              type="button"
+              className={`trade-item-pill${selected ? ' selected' : ''}`}
+              onClick={() => toggle(index)}
+            >
+              <span>{comp?.emoji} {comp?.name}</span>
+              <span>{comp?.price} cr</span>
+            </button>
+          );
+        })}
+        {cards.map((card, i) => {
+          const occurrence = cards.slice(0, i + 1).filter((c) => c === card).length;
+          const selectedCount = side.cards.filter((c) => c === card).length;
+          const isChecked = selectedCount >= occurrence;
+          return (
+            <button
+              key={`${card}-${i}`}
+              type="button"
+              className={`trade-item-pill${isChecked ? ' selected' : ''}`}
+              onClick={() => toggleCard(card, isChecked)}
+            >
+              <span>🃏 {cardLabel(card)}</span>
+              <span>100 cr</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -192,8 +276,8 @@ export function TradeInbox({ view, onClose }: { view: ClientView; onClose: () =>
   const live = view.trades.filter((t) => t.status === 'open' || t.status === 'countered');
 
   return (
-    <div className="backdrop">
-      <div className="modal" style={{ width: 'min(680px, 100%)' }}>
+    <div className="backdrop" onClick={onClose}>
+      <div className="modal" style={{ width: 'min(680px, 100%)' }} onClick={(event) => event.stopPropagation()}>
         <div className="row">
           <h3 style={{ margin: 0 }}>Open trades</h3>
           <button type="button" onClick={onClose}>Close</button>

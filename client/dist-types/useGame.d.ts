@@ -50,6 +50,7 @@ export interface ClientView {
         phase: string;
         deadline: number;
         dice: [number, number] | null;
+        bonusRollUsed?: boolean;
         resolveKind: string | null;
         resolveIndex: number | null;
         rentAmount: number | null;

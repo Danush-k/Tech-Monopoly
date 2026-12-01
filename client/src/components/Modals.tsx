@@ -3,10 +3,13 @@ import {
   AUCTION_BID_INCREMENT,
   PHASE_SECONDS,
   componentAt,
+  tileAt,
   type PowerCard,
 } from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
+import { teamColour, teamInitials } from './Board.js';
+import { ComponentLogo } from './ComponentLogo.js';
 import { cardLabel, nameOf } from './Panels.js';
 
 function secondsLeft(deadline: number, now: number): number {
@@ -74,6 +77,22 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
   const question = view.question;
   const me = view.me;
   const turn = view.turn;
+
+  useEffect(() => {
+    if (!question || !me) return;
+    const onKey = (event: KeyboardEvent): void => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (!/^[1-9]$/.test(event.key)) return;
+      const idx = Number(event.key) - 1;
+      if (idx < 0 || idx >= question.options.length) return;
+      if (question.hiddenOptions.includes(idx)) return;
+      void send({ type: 'ANSWER', teamId: me.id, option: idx });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [question, me]);
+
   if (!question || !me || !turn) return null;
   const canHint = turn.resolveKind === 'buy_question' && me.cards.includes('hint');
   const canJailPass = turn.resolveKind === 'penalty_question' && me.cards.includes('jail_pass');
@@ -95,6 +114,7 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
                 disabled={removed}
                 onClick={() => void send({ type: 'ANSWER', teamId: me.id, option: position })}
               >
+                <strong style={{ color: 'var(--accent)', marginRight: 8 }}>{position + 1}.</strong>
                 {option}
               </button>
             );
@@ -138,29 +158,66 @@ function BuyModal({ view, now }: ModalProps): JSX.Element | null {
   const component = index !== null && index !== undefined ? componentAt(index) : null;
   if (!me || !turn || !component) return null;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
+  const canAfford = myCash >= component.price;
 
   return (
     <div className="backdrop">
-      <div className="modal">
-        <h3>Correct. Buy {component.name}?</h3>
-        <p className="muted">
-          Price {component.price} cr &middot; rent {component.rent} cr &middot; you hold {myCash} cr
-        </p>
-        <p className="muted">Pass test: {component.passTest}</p>
-        <div className="row" style={{ marginTop: 12 }}>
+      <div className="modal property-modal">
+        <div className="property-modal-head">
+          <span className={`property-modal-icon side-${component.side}`} aria-hidden="true">
+            <ComponentLogo index={component.index} size={26} />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <span className={`pill pill-${component.side}`}>{component.side}</span>
+              <span className="pill avail-pill">AVAILABLE</span>
+            </div>
+            <h3 style={{ marginTop: 4 }}>{component.name}</h3>
+          </div>
+        </div>
+
+        <div className="property-stats-grid">
+          <div className="prop-stat">
+            <span className="muted">Purchase price</span>
+            <strong>{component.price} cr</strong>
+          </div>
+          <div className="prop-stat">
+            <span className="muted">Base rent</span>
+            <strong>{component.rent} cr <span className="muted" style={{ fontSize: 11 }}>({component.rent * 2} full side)</span></strong>
+          </div>
+          <div className="prop-stat">
+            <span className="muted">Your balance</span>
+            <strong style={{ color: canAfford ? 'var(--ok)' : 'var(--danger)' }}>{myCash} cr</strong>
+          </div>
+          <div className="prop-stat">
+            <span className="muted">After purchase</span>
+            <strong>{canAfford ? `${myCash - component.price} cr` : 'Insufficient funds'}</strong>
+          </div>
+        </div>
+
+        <p className="muted" style={{ marginTop: 10 }}>Pass test: {component.passTest}</p>
+
+        <div className="row" style={{ marginTop: 14, gap: 10 }}>
           <button
             type="button"
-            className="primary"
-            disabled={myCash < component.price}
+            className="primary buy-confirm-btn"
+            style={{ flex: 1 }}
+            disabled={!canAfford}
             onClick={() => void send({ type: 'BUY', teamId: me.id })}
           >
-            Buy for {component.price} cr
+            {canAfford ? `Buy Property · ${component.price} cr` : `Need ${component.price} cr`}
           </button>
-          <button type="button" onClick={() => void send({ type: 'PASS_BUY', teamId: me.id })}>
-            Pass to auction
+          <button
+            type="button"
+            className="decline-btn"
+            onClick={() => void send({ type: 'PASS_BUY', teamId: me.id })}
+          >
+            Decline &amp; Auction
           </button>
         </div>
-        <Countdown deadline={turn.deadline} now={now} total={PHASE_SECONDS.buyOrPass} />
+        <div style={{ marginTop: 12 }}>
+          <Countdown deadline={turn.deadline} now={now} total={PHASE_SECONDS.buyOrPass} />
+        </div>
       </div>
     </div>
   );
@@ -172,19 +229,41 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
   const index = turn?.resolveIndex;
   const component = index !== null && index !== undefined ? componentAt(index) : null;
   if (!me || !turn || !component) return null;
-  const owner = view.properties[component.index]?.ownerId;
+  const ownerId = view.properties[component.index]?.ownerId;
+  const ownerTeam = ownerId ? view.teams.find((t) => t.id === ownerId) : undefined;
+  const ownerColour = ownerTeam ? teamColour(ownerTeam.order, ownerTeam.id) : 'var(--accent)';
   const amount = turn.rentAmount ?? component.rent;
 
   return (
     <div className="backdrop">
-      <div className="modal">
-        <h3>Rent on {component.name}</h3>
-        <p className="muted">
-          {owner ? nameOf(view, owner) : 'The owner'} is owed {amount} cr.
+      <div className="modal property-modal">
+        <div className="property-modal-head">
+          <span className={`property-modal-icon side-${component.side}`} aria-hidden="true">
+            <ComponentLogo index={component.index} size={26} />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <span className={`pill pill-${component.side}`}>{component.side}</span>
+              {ownerTeam && (
+                <span className="row" style={{ gap: 5, fontSize: 12 }}>
+                  <span className="team-badge" style={{ background: ownerColour, width: 18, height: 18, fontSize: 9 }}>
+                    {teamInitials(ownerTeam.name)}
+                  </span>
+                  <strong>Owned by {ownerTeam.name}</strong>
+                </span>
+              )}
+            </div>
+            <h3 style={{ marginTop: 4 }}>Rent on {component.name}</h3>
+          </div>
+        </div>
+
+        <p className="muted" style={{ marginBottom: 10 }}>
+          Transfer <strong style={{ color: '#fff' }}>{amount} cr</strong> rent to {ownerId ? nameOf(view, ownerId) : 'the owner'}.
         </p>
+
         <div className="options">
           <button type="button" className="option primary" onClick={() => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'pay' })}>
-            Pay {amount} cr &mdash; you also receive a licence to build it
+            Pay {amount} cr &mdash; transfer rent &amp; receive a build licence
           </button>
           <button type="button" className="option" onClick={() => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'duel' })}>
             Duel &mdash; answer a question; wrong doubles the rent
@@ -208,15 +287,20 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
 function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
   const auction = view.auction;
   const me = view.me;
-  if (!auction || !me) return null;
-  const component = componentAt(auction.index);
-  const minimum = auction.highestBid === null ? auction.openingBid : auction.highestBid + AUCTION_BID_INCREMENT;
-  const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
+  const minimum = auction
+    ? auction.highestBid === null
+      ? auction.openingBid
+      : auction.highestBid + AUCTION_BID_INCREMENT
+    : 0;
   const [amount, setAmount] = useState(minimum);
 
   useEffect(() => {
     setAmount(minimum);
   }, [minimum]);
+
+  if (!auction || !me) return null;
+  const component = componentAt(auction.index);
+  const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
 
   return (
     <div className="backdrop">
@@ -241,13 +325,19 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
           <button
             type="button"
             className="primary"
-            disabled={amount < minimum || amount > myCash}
+            disabled={!Number.isFinite(amount) || amount < minimum || amount > myCash}
             onClick={() => void send({ type: 'BID', teamId: me.id, amount })}
           >
             Bid
           </button>
         </div>
-        <p className="muted">You hold {myCash} cr. A bid is reserved until the auction closes.</p>
+        {myCash < minimum ? (
+          <p className="muted" style={{ color: 'var(--danger)' }}>
+            You need at least {minimum} cr to bid (you hold {myCash} cr).
+          </p>
+        ) : (
+          <p className="muted">You hold {myCash} cr. A bid is reserved until the auction closes.</p>
+        )}
         <Countdown deadline={auction.deadline} now={now} total={PHASE_SECONDS.auction} />
       </div>
     </div>
@@ -258,8 +348,10 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
   if (!me || !turn || turn.resolveIndex === null) return null;
-  const isBlackMarket = turn.resolveIndex === 15;
+  const tile = tileAt(turn.resolveIndex);
+  const isBlackMarket = tile.kind === 'mystery' && tile.mystery === 'black_market';
   const cost = isBlackMarket ? 100 : 50;
+  const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
 
   return (
     <div className="backdrop">
@@ -271,13 +363,23 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
             : `Pay ${cost} cr to open: often nothing, sometimes credits, sometimes a power card.`}
         </p>
         <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="primary" onClick={() => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: true })}>
+          <button
+            type="button"
+            className="primary"
+            disabled={myCash < cost}
+            onClick={() => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: true })}
+          >
             Pay {cost} cr
           </button>
           <button type="button" onClick={() => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: false })}>
             Walk away
           </button>
         </div>
+        {myCash < cost && (
+          <p className="muted" style={{ color: 'var(--danger)' }}>
+            You need {cost} cr (you hold {myCash} cr).
+          </p>
+        )}
         <Countdown deadline={turn.deadline} now={now} total={PHASE_SECONDS.mysteryChoice} />
       </div>
     </div>

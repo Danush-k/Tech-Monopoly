@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { componentAt } from '@tm/shared';
 import type { GameEvent } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
+import { teamColour, teamInitials } from './Board.js';
 import { cardLabel, nameOf } from './Panels.js';
 
 /** Turns engine events into one plain sentence each. */
@@ -44,16 +46,46 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
 }
 
 export function EventLog({ log, view }: { log: GameEvent[]; view: ClientView }): JSX.Element {
-  const lines = log
-    .map((event) => describeEvent(event, view))
-    .filter((line): line is string => line !== null)
-    .slice(-12);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const entries = log
+    .map((event) => {
+      const text = describeEvent(event, view);
+      if (!text) return null;
+      const teamId = 'teamId' in event ? event.teamId : undefined;
+      return { text, teamId };
+    })
+    .filter((entry): entry is { text: string; teamId: string | undefined } => entry !== null)
+    .slice(-12)
+    .reverse();
+
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.scrollTop = 0;
+    }
+  }, [entries.length]);
 
   return (
-    <div className="log" aria-live="polite">
-      {lines.map((line, i) => (
-        <div key={`${i}-${line}`}>{line}</div>
-      ))}
+    <div className="log" ref={ref} aria-live="polite">
+      {entries.length === 0 ? (
+        <span className="muted">Game events will appear here.</span>
+      ) : (
+        entries.map((entry, i) => {
+          const team = entry.teamId ? view.teams.find((t) => t.id === entry.teamId) : undefined;
+          return (
+            <div key={`${i}-${entry.text}`} className={`log-row${i === 0 ? ' log-latest' : ''}`}>
+              {team && (
+                <span
+                  className="log-badge"
+                  style={{ background: teamColour(team.order, team.id) }}
+                >
+                  {teamInitials(team.name)}
+                </span>
+              )}
+              <span>{entry.text}</span>
+            </div>
+          );
+        })
+      )}
     </div>
   );
 }

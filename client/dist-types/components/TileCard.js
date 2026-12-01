@@ -1,9 +1,12 @@
-import { jsxs as _jsxs, jsx as _jsx, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { useEffect, useRef } from 'react';
 import { componentAt, licencePrice, tileAt } from '@tm/shared';
 import { send } from '../socket.js';
+import { ComponentLogo } from './ComponentLogo.js';
 import { nameOf } from './Panels.js';
-/** The detail card shown when a tile is clicked. */
-export function TileCard({ view, index, onClose, }) {
+/** The anchored property info popover shown when a tile is clicked. */
+export function TileCard({ view, index, anchor, onClose, }) {
+    const cardRef = useRef(null);
     const tile = tileAt(index);
     const component = componentAt(index);
     const property = view.properties[index];
@@ -15,10 +18,33 @@ export function TileCard({ view, index, onClose, }) {
         view.turn?.phase === 'TURN_END' &&
         !haveBuildRight &&
         !view.debts[me.id];
-    return (_jsx("div", { className: "backdrop", onClick: onClose, children: _jsxs("div", { className: "modal", onClick: (event) => event.stopPropagation(), children: [_jsxs("div", { className: "row", children: [_jsxs("h3", { style: { margin: 0 }, children: [tile.emoji, " ", tile.name] }), _jsx("button", { type: "button", onClick: onClose, children: "Close" })] }), component ? (_jsxs(_Fragment, { children: [_jsxs("p", { className: "muted", children: [component.side, " \u00B7 weight ", component.weight, " \u00B7 price ", component.price, " cr \u00B7 rent ", component.rent, " cr"] }), _jsxs("p", { children: [_jsx("strong", { children: "Pass test:" }), " ", component.passTest] }), _jsxs("p", { className: "muted", children: ["Owner: ", property?.ownerId ? nameOf(view, property.ownerId) : 'nobody yet', property?.mortgaged ? ' (mortgaged)' : ''] }), _jsxs("p", { className: "muted", children: ["Market multiplier on ", component.side, ": ", view.market[component.side] ?? 1, "x"] }), canBuyLicence && (_jsxs("button", { type: "button", className: "primary full", onClick: () => {
-                                void send({ type: 'BUY_LICENCE', teamId: me.id, index });
-                                onClose();
-                            }, children: ["Buy a bank licence for ", licencePrice(component.price), " cr"] })), haveBuildRight && _jsx("p", { className: "muted", children: "You may build this component." })] })) : (_jsx("p", { className: "muted", children: describeTile(tile.kind === 'corner' ? tile.corner : tile.kind === 'mystery' ? tile.mystery : '') }))] }) }));
+    useEffect(() => {
+        const onPointerDown = (event) => {
+            const target = event.target;
+            if (!target)
+                return;
+            if (cardRef.current?.contains(target))
+                return;
+            if (target.closest('.tile'))
+                return;
+            onClose();
+        };
+        document.addEventListener('pointerdown', onPointerDown);
+        return () => document.removeEventListener('pointerdown', onPointerDown);
+    }, [onClose]);
+    const marketMult = component ? (view.market[component.side] ?? 1) : 1;
+    const ownerTeam = property?.ownerId ? view.teams.find((t) => t.id === property.ownerId) : undefined;
+    const caretStyle = anchor.caretSide === 'top' || anchor.caretSide === 'bottom'
+        ? { left: `calc(50% + ${anchor.caretPos}px)` }
+        : { top: `calc(50% + ${anchor.caretPos}px)` };
+    return (_jsxs("div", { ref: cardRef, className: `tile-popover caret-${anchor.caretSide}`, style: anchor.style, role: "dialog", "aria-label": `${tile.name} details`, children: [_jsx("span", { className: "tile-popover-caret", style: caretStyle, "aria-hidden": "true" }), _jsxs("div", { className: "tile-popover-head", children: [_jsx("div", { className: `tile-popover-icon${component ? ` side-${component.side}` : ''}`, "aria-hidden": "true", children: component ? _jsx(ComponentLogo, { index: component.index, size: 24 }) : tile.emoji }), _jsx("h3", { children: tile.name }), component && (_jsxs("div", { className: "row", style: { justifyContent: 'center', gap: 6, marginTop: 4 }, children: [_jsx("span", { className: `pill pill-${component.side}`, children: component.side }), _jsx("span", { className: `pill ${ownerTeam ? '' : 'avail-pill'}`, children: ownerTeam
+                                    ? property?.mortgaged
+                                        ? `${nameOf(view, ownerTeam.id)} (Mortgaged)`
+                                        : `Owned · ${nameOf(view, ownerTeam.id)}`
+                                    : 'AVAILABLE' })] }))] }), component ? (_jsxs(_Fragment, { children: [_jsxs("div", { className: "tile-popover-table", children: [_jsxs("div", { className: "tile-popover-th", children: [_jsx("span", { children: "when" }), _jsx("span", { children: "get" })] }), _jsxs("div", { className: "tile-popover-tr", children: [_jsx("span", { children: "Base rent" }), _jsxs("strong", { children: [component.rent, " cr"] })] }), _jsxs("div", { className: "tile-popover-tr", children: [_jsxs("span", { children: ["Full ", component.side, " side"] }), _jsxs("strong", { children: [component.rent * 2, " cr"] })] }), _jsxs("div", { className: "tile-popover-tr", children: [_jsxs("span", { children: ["Market (", marketMult, "x)"] }), _jsxs("strong", { children: [Math.round(component.rent * marketMult), " cr"] })] }), _jsxs("div", { className: "tile-popover-tr", children: [_jsx("span", { children: "Build weight" }), _jsx("strong", { children: '★'.repeat(component.weight) })] })] }), _jsxs("div", { className: "tile-popover-price", children: [_jsx("span", { className: "muted", children: "Price" }), _jsxs("strong", { children: [component.price, " cr"] })] }), _jsxs("p", { className: "tile-popover-test", children: [_jsx("strong", { children: "Pass test:" }), " ", component.passTest] }), canBuyLicence && (_jsxs("button", { type: "button", className: "primary full", style: { marginTop: 10 }, onClick: () => {
+                            void send({ type: 'BUY_LICENCE', teamId: me.id, index });
+                            onClose();
+                        }, children: ["Buy bank licence \u00B7 ", licencePrice(component.price), " cr"] })), haveBuildRight && (_jsx("p", { className: "muted", style: { textAlign: 'center', margin: '8px 0 0' }, children: "You may build this component." }))] })) : (_jsx("p", { className: "muted", style: { textAlign: 'center', margin: '6px 0 0', lineHeight: 1.5 }, children: describeTile(tile.kind === 'corner' ? tile.corner : tile.kind === 'mystery' ? tile.mystery : '') }))] }));
 }
 function describeTile(kind) {
     switch (kind) {

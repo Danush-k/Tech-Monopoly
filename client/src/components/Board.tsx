@@ -1,98 +1,584 @@
-import { BOARD, gridPosition, type Tile } from '@tm/shared';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { BOARD, BOARD_SIZE, gridPosition, type Tile } from '@tm/shared';
+import { playTokenLand, playTokenStep } from '../sound.js';
 import type { ClientView } from '../useGame.js';
+import { TileCard, type TilePopoverAnchor } from './TileCard.js';
+import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 
 const TEAM_COLOURS = ['#6cc8f0', '#f2b441', '#7fd99a', '#f59a72', '#c9a7f0', '#f08ca0'];
 
-export function teamColour(order: number): string {
+export const APPEARANCE_PALETTE = [
+  '#a3e635', '#facc15', '#fb923c', '#ef4444',
+  '#60a5fa', '#38bdf8', '#14b8a6', '#4ade80',
+  '#a87654', '#c026d3', '#f472b6', '#6366f1',
+] as const;
+
+const APPEARANCE_KEY = 'tm.appearance';
+
+export function getSavedAppearance(teamId: string): string | null {
+  try {
+    const raw = localStorage.getItem(APPEARANCE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, string>;
+    return map[teamId] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAppearance(teamId: string, colour: string): void {
+  try {
+    const raw = localStorage.getItem(APPEARANCE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    map[teamId] = colour;
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function teamColour(order: number, teamId?: string): string {
+  if (teamId) {
+    const saved = getSavedAppearance(teamId);
+    if (saved) return saved;
+  }
   return TEAM_COLOURS[order % TEAM_COLOURS.length] ?? '#6cc8f0';
 }
 
-function stars(weight: number): string {
-  return '★'.repeat(weight);
+export function teamInitials(name: string): string {
+  const trimmed = name.trim();
+  const teamMatch = /^team\s+(.+)$/i.exec(trimmed);
+  if (teamMatch?.[1]) return teamMatch[1].slice(0, 2).toUpperCase();
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0]![0] ?? ''}${words[1]![0] ?? ''}`.toUpperCase();
+  }
+  return trimmed.slice(0, 2).toUpperCase();
 }
 
 interface BoardProps {
   view: ClientView;
+  selectedTile?: number | null;
   onSelectTile: (index: number) => void;
+  onCloseTile?: () => void;
+  onMovingChange?: (moving: boolean) => void;
+  selectedColour?: string | null;
   children: React.ReactNode;
 }
 
-export function Board({ view, onSelectTile, children }: BoardProps): JSX.Element {
-  const byIndex = new Map(view.teams.map((t) => [t.id, t]));
+/** Formation offset (px) when multiple tokens share the same tile. */
+function slotOffset(slot: number, total: number, edge: 'corner' | 'top' | 'right' | 'bottom' | 'left'): [number, number] {
+  if (total <= 1) return [0, 0];
+  const horizontal = edge === 'top' || edge === 'bottom' || edge === 'corner';
+  if (total === 2) {
+    return horizontal
+      ? [slot === 0 ? -14 : 0, 0]
+      : [0, slot === 0 ? 0 : 14];
+  }
+  const radius = total <= 4 ? 9 : 11;
+  const angle = (slot / total) * Math.PI * 2 - Math.PI / 2;
+  return [Math.cos(angle) * radius - (horizontal ? 6 : 0), Math.sin(angle) * radius];
+}
+
+interface TileAnchor {
+  x: number;
+  y: number;
+  restX: number;
+  restY: number;
+  edge: 'corner' | 'top' | 'right' | 'bottom' | 'left';
+}
+
+function computeRestOffset(
+  row: number,
+  col: number,
+  w: number,
+  h: number,
+): { dx: number; dy: number; edge: 'corner' | 'top' | 'right' | 'bottom' | 'left' } {
+  const edge = edgeOf(row, col);
+  if (edge === 'corner') {
+    const dx = col === 1 ? w * 0.27 : -w * 0.27;
+    const dy = row === 1 ? h * 0.27 : -h * 0.27;
+    return { dx, dy, edge };
+  }
+  if (edge === 'top') return { dx: w * 0.24, dy: h * 0.28, edge };
+  if (edge === 'bottom') return { dx: w * 0.24, dy: -h * 0.28, edge };
+  if (edge === 'left') return { dx: w * 0.28, dy: -h * 0.22, edge };
+  return { dx: -w * 0.28, dy: -h * 0.22, edge };
+}
+
+function easeInOut(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+interface TokenMotion {
+  settledPos: number;
+  queue: number[];
+  hop: { from: number; to: number; fromRest: boolean; start: number; duration: number } | null;
+}
+
+export const Board = memo(function Board({
+  view,
+  selectedTile = null,
+  onSelectTile,
+  onCloseTile,
+  onMovingChange,
+  children,
+}: BoardProps): JSX.Element {
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const tileRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const pieceRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const shadowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const tileCentersRef = useRef<TileAnchor[]>([]);
+  const motionRef = useRef<Record<string, TokenMotion>>({});
+  const wasMovingRef = useRef(false);
+  const onMovingChangeRef = useRef(onMovingChange);
+  onMovingChangeRef.current = onMovingChange;
+  const prevOwnersRef = useRef<Record<number, string | null>>({});
+  const [landedTile, setLandedTile] = useState<number | null>(null);
+  const [newlyPurchasedTile, setNewlyPurchasedTile] = useState<number | null>(null);
+  const [activeMovingTiles, setActiveMovingTiles] = useState<Record<string, number>>({});
+
+  const activeTeams = useMemo(
+    () => view.teams.filter((t) => t.status !== 'removed'),
+    [view.teams],
+  );
+  const posKey = activeTeams.map((t) => `${t.id}:${t.position}`).join('|');
+
+  // Measure actual tile centers and inner-corner resting docks from the DOM.
+  useEffect(() => {
+    const measure = (): void => {
+      const anchors: TileAnchor[] = [];
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        const el = tileRefs.current[i];
+        if (el) {
+          const cx = el.offsetLeft + el.offsetWidth / 2;
+          const cy = el.offsetTop + el.offsetHeight / 2;
+          const { row, col } = gridPosition(i);
+          const { dx, dy, edge } = computeRestOffset(row, col, el.offsetWidth, el.offsetHeight);
+          anchors[i] = {
+            x: cx,
+            y: cy,
+            restX: cx + dx,
+            restY: cy + dy,
+            edge,
+          };
+        }
+      }
+      tileCentersRef.current = anchors;
+    };
+    measure();
+    const boardEl = boardRef.current;
+    if (!boardEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(boardEl);
+    return () => ro.disconnect();
+  }, []);
+
+  // Enqueue sequential tile-by-tile hops whenever a team's authoritative position changes.
+  useEffect(() => {
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    for (const team of activeTeams) {
+      const existing = motionRef.current[team.id];
+      if (!existing) {
+        motionRef.current[team.id] = { settledPos: team.position, queue: [], hop: null };
+        continue;
+      }
+      const lastPlanned = existing.queue.length > 0
+        ? existing.queue[existing.queue.length - 1]!
+        : existing.hop
+          ? existing.hop.to
+          : existing.settledPos;
+      if (lastPlanned === team.position) continue;
+
+      const dist = (team.position - lastPlanned + BOARD_SIZE) % BOARD_SIZE;
+      if (reduced || dist === 0 || dist > 12) {
+        existing.settledPos = team.position;
+        existing.queue = [];
+        existing.hop = null;
+        setLandedTile(team.position);
+        setTimeout(() => setLandedTile(null), 500);
+      } else {
+        for (let step = 1; step <= dist; step++) {
+          existing.queue.push((lastPlanned + step) % BOARD_SIZE);
+        }
+        if (!wasMovingRef.current) {
+          wasMovingRef.current = true;
+          onMovingChangeRef.current?.(true);
+        }
+      }
+    }
+  }, [posKey]);
+
+  // Detect newly purchased properties to play a subtle ownership confirmation pulse.
+  useEffect(() => {
+    const prev = prevOwnersRef.current;
+    const hasPrev = Object.keys(prev).length > 0;
+    let boughtIndex: number | null = null;
+    for (const [k, prop] of Object.entries(view.properties)) {
+      const idx = Number(k);
+      if (hasPrev && prev[idx] === null && prop.ownerId !== null) {
+        boughtIndex = idx;
+      }
+      prev[idx] = prop.ownerId;
+    }
+    if (boughtIndex !== null) {
+      setNewlyPurchasedTile(boughtIndex);
+      const id = setTimeout(() => setNewlyPurchasedTile((cur) => (cur === boughtIndex ? null : cur)), 900);
+      return () => clearTimeout(id);
+    }
+  }, [view.properties]);
+
+  // 60 FPS rAF loop driving GPU transforms directly without React re-renders.
+  useEffect(() => {
+    let raf = 0;
+    const HOP_MS = 205;
+
+    const frame = (now: number): void => {
+      const centers = tileCentersRef.current;
+      if (centers.length === BOARD_SIZE) {
+        // Compute resting slots per tile for non-overlapping formation.
+        const byTile = new Map<number, string[]>();
+        for (const team of activeTeams) {
+          const m = motionRef.current[team.id];
+          const tile = m ? (m.hop ? m.hop.to : m.settledPos) : team.position;
+          const list = byTile.get(tile);
+          if (list) list.push(team.id);
+          else byTile.set(tile, [team.id]);
+        }
+
+        for (const team of activeTeams) {
+          let m = motionRef.current[team.id];
+          if (!m) {
+            m = { settledPos: team.position, queue: [], hop: null };
+            motionRef.current[team.id] = m;
+          }
+
+          if (!m.hop && m.queue.length > 0) {
+            const nextTile = m.queue.shift()!;
+            m.hop = { from: m.settledPos, to: nextTile, fromRest: true, start: now, duration: HOP_MS };
+          }
+
+          let x = 0;
+          let y = 0;
+          let arcY = 0;
+          let tiltDeg = 0;
+          let shadowScale = 1;
+          let shadowOpacity = 0.48;
+
+          if (m.hop) {
+            const rawT = Math.min(1, (now - m.hop.start) / m.hop.duration);
+            const t = easeInOut(rawT);
+            const cFrom = centers[m.hop.from] ?? { x: 0, y: 0, restX: 0, restY: 0, edge: 'corner' as const };
+            const cTo = centers[m.hop.to] ?? cFrom;
+            const startX = m.hop.fromRest ? cFrom.restX : cFrom.x;
+            const startY = m.hop.fromRest ? cFrom.restY : cFrom.y;
+            const isFinalHop = m.queue.length === 0;
+            const slotGroup = byTile.get(m.hop.to) ?? [team.id];
+            const [ox, oy] = isFinalHop
+              ? slotOffset(slotGroup.indexOf(team.id), slotGroup.length, cTo.edge)
+              : [0, 0];
+            const endX = isFinalHop ? cTo.restX + ox : cTo.x;
+            const endY = isFinalHop ? cTo.restY + oy : cTo.y;
+
+            x = startX + (endX - startX) * t;
+            y = startY + (endY - startY) * t;
+            const arc = Math.sin(rawT * Math.PI);
+            arcY = -arc * 10;
+            const dx = endX - startX;
+            tiltDeg = arc * (dx >= 0 ? 7 : -7);
+            shadowScale = 1 - arc * 0.28;
+            shadowOpacity = 0.48 - arc * 0.22;
+
+            if (rawT >= 1) {
+              m.settledPos = m.hop.to;
+              m.hop = null;
+              if (m.queue.length > 0) {
+                playTokenStep();
+                const nextTile = m.queue.shift()!;
+                m.hop = { from: m.settledPos, to: nextTile, fromRest: false, start: now, duration: HOP_MS };
+              } else {
+                playTokenLand();
+                setLandedTile(m.settledPos);
+                setTimeout(() => setLandedTile((cur) => (cur === m!.settledPos ? null : cur)), 550);
+              }
+            }
+          } else {
+            const c = centers[m.settledPos] ?? { x: 0, y: 0, restX: 0, restY: 0, edge: 'corner' as const };
+            const slotGroup = byTile.get(m.settledPos) ?? [team.id];
+            const [ox, oy] = slotOffset(slotGroup.indexOf(team.id), slotGroup.length, c.edge);
+            x = c.restX + ox;
+            y = c.restY + oy;
+          }
+
+          const pieceEl = pieceRefs.current[team.id];
+          if (pieceEl) {
+            pieceEl.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + arcY).toFixed(1)}px, 0) translate(-50%, -50%) rotate(${tiltDeg.toFixed(1)}deg)`;
+          }
+          const shadowEl = shadowRefs.current[team.id];
+          if (shadowEl) {
+            shadowEl.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + 10).toFixed(1)}px, 0) translate(-50%, -50%) scale(${shadowScale.toFixed(2)})`;
+            shadowEl.style.opacity = shadowOpacity.toFixed(2);
+          }
+        }
+        const anyMoving = activeTeams.some((t) => {
+          const m = motionRef.current[t.id];
+          return Boolean(m && (m.hop !== null || m.queue.length > 0));
+        });
+        if (anyMoving !== wasMovingRef.current) {
+          wasMovingRef.current = anyMoving;
+          onMovingChangeRef.current?.(anyMoving);
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [activeTeams]);
+
+  useEffect(() => {
+    setActiveMovingTiles(Object.fromEntries(activeTeams.map((t) => [t.id, t.position])));
+  }, [posKey]);
+
+  const { byId, fullSides } = useMemo(() => {
+    const idMap = new Map(view.teams.map((t) => [t.id, t]));
+    const sideOwners = new Map<string, Set<string>>();
+    for (const tile of BOARD) {
+      if (tile.kind !== 'component') continue;
+      const ownerId = view.properties[tile.index]?.ownerId ?? '__none__';
+      const set = sideOwners.get(tile.side);
+      if (set) set.add(ownerId);
+      else sideOwners.set(tile.side, new Set([ownerId]));
+    }
+    const full = new Set<string>();
+    for (const [side, owners] of sideOwners) {
+      if (owners.size === 1 && !owners.has('__none__')) full.add(side);
+    }
+    return { byId: idMap, fullSides: full };
+  }, [view.teams, view.properties]);
 
   return (
     <div className="board-wrap">
-      <div className="board">
+      <div className="board" ref={boardRef}>
         {BOARD.map((tile) => (
           <TileCell
             key={tile.index}
+            refCallback={(el) => {
+              tileRefs.current[tile.index] = el;
+            }}
             tile={tile}
             view={view}
-            teams={view.teams.filter((t) => t.position === tile.index && t.status !== 'removed')}
-            byIndex={byIndex}
+            hasActiveToken={Boolean(view.turn?.teamId && activeMovingTiles[view.turn.teamId] === tile.index)}
+            byIndex={byId}
+            fullSide={tile.kind === 'component' && fullSides.has(tile.side)}
+            justLanded={landedTile === tile.index}
+            justPurchased={newlyPurchasedTile === tile.index}
+            inAuction={view.auction?.index === tile.index}
+            inFocus={view.turn?.resolveIndex === tile.index}
             onSelect={onSelectTile}
           />
         ))}
         <div className="board-centre">{children}</div>
+        <div className="board-tokens-layer" aria-hidden="true">
+          {activeTeams.map((team) => (
+            <div key={team.id}>
+              <div
+                ref={(el) => {
+                  shadowRefs.current[team.id] = el;
+                }}
+                className="piece-shadow"
+              />
+              <div
+                ref={(el) => {
+                  pieceRefs.current[team.id] = el;
+                }}
+                className={`board-piece${view.turn?.teamId === team.id ? ' active-turn' : ''}`}
+                style={{ '--piece-color': teamColour(team.order, team.id) } as React.CSSProperties}
+                title={team.name}
+              >
+                <span className="piece-cap">{teamInitials(team.name)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        {selectedTile !== null && onCloseTile && (() => {
+          const anchor = computePopoverAnchor(selectedTile, tileRefs.current[selectedTile] ?? null, boardRef.current);
+          return anchor ? (
+            <TileCard view={view} index={selectedTile} anchor={anchor} onClose={onCloseTile} />
+          ) : null;
+        })()}
       </div>
     </div>
   );
+});
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function computePopoverAnchor(
+  index: number,
+  tileEl: HTMLButtonElement | null,
+  boardEl: HTMLDivElement | null,
+): TilePopoverAnchor | null {
+  if (!tileEl || !boardEl) return null;
+  const bw = boardEl.clientWidth;
+  const bh = boardEl.clientHeight;
+  const cx = tileEl.offsetLeft + tileEl.offsetWidth / 2;
+  const cy = tileEl.offsetTop + tileEl.offsetHeight / 2;
+  const { row, col } = gridPosition(index);
+  const halfCard = 152;
+
+  if (row === 1) {
+    const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
+    return {
+      style: { left: x, top: tileEl.offsetTop + tileEl.offsetHeight + 10, transform: 'translate(-50%, 0)' },
+      caretSide: 'top',
+      caretPos: clamp(cx - x, -110, 110),
+    };
+  }
+  if (row === 11) {
+    const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
+    return {
+      style: { left: x, top: tileEl.offsetTop - 10, transform: 'translate(-50%, -100%)' },
+      caretSide: 'bottom',
+      caretPos: clamp(cx - x, -110, 110),
+    };
+  }
+  if (col === 1) {
+    const y = clamp(cy, halfCard, Math.max(halfCard, bh - halfCard));
+    return {
+      style: { left: tileEl.offsetLeft + tileEl.offsetWidth + 10, top: y, transform: 'translate(0, -50%)' },
+      caretSide: 'left',
+      caretPos: clamp(cy - y, -110, 110),
+    };
+  }
+  const y = clamp(cy, halfCard, Math.max(halfCard, bh - halfCard));
+  return {
+    style: { left: tileEl.offsetLeft - 10, top: y, transform: 'translate(-100%, -50%)' },
+    caretSide: 'right',
+    caretPos: clamp(cy - y, -110, 110),
+  };
 }
 
 interface TileCellProps {
+  refCallback: (el: HTMLButtonElement | null) => void;
   tile: Tile;
   view: ClientView;
-  teams: ClientView['teams'];
+  hasActiveToken: boolean;
   byIndex: Map<string, ClientView['teams'][number]>;
+  fullSide: boolean;
+  justLanded: boolean;
+  justPurchased: boolean;
+  inAuction: boolean;
+  inFocus: boolean;
   onSelect: (index: number) => void;
 }
 
-function TileCell({ tile, view, teams, byIndex, onSelect }: TileCellProps): JSX.Element {
+function edgeOf(row: number, col: number): 'corner' | 'top' | 'right' | 'bottom' | 'left' {
+  if ((row === 1 || row === 11) && (col === 1 || col === 11)) return 'corner';
+  if (row === 1) return 'top';
+  if (col === 11) return 'right';
+  if (row === 11) return 'bottom';
+  return 'left';
+}
+
+function TileCell({
+  refCallback,
+  tile,
+  view,
+  hasActiveToken,
+  byIndex,
+  fullSide,
+  justLanded,
+  justPurchased,
+  inAuction,
+  inFocus,
+  onSelect,
+}: TileCellProps): JSX.Element {
   const { row, col } = gridPosition(tile.index);
+  const edge = edgeOf(row, col);
   const property = view.properties[tile.index];
   const owner = property?.ownerId ? byIndex.get(property.ownerId) : undefined;
   const isComponent = tile.kind === 'component';
 
-  const classes = ['tile'];
-  if (tile.kind === 'corner') classes.push('corner');
-  if (isComponent) classes.push('has-band');
+  const classes = ['tile', `edge-${edge}`];
+  if (tile.kind === 'corner') classes.push('corner', `corner-${tile.corner}`);
+  if (tile.kind === 'mystery') classes.push('mystery');
+  if (isComponent) classes.push(`side-${tile.side}`);
+  if (isComponent && !owner) classes.push('unowned');
+  if (owner) classes.push('owned');
+  if (hasActiveToken) classes.push('current-spot');
+  if (inFocus) classes.push('in-focus');
+  if (inAuction) classes.push('in-auction');
+  if (justLanded) classes.push('just-landed');
+  if (justPurchased) classes.push('just-purchased');
   if (property?.mortgaged) classes.push('mortgaged');
   if (property?.locked) classes.push('locked');
 
+  const ownerColour = owner ? teamColour(owner.order, owner.id) : undefined;
+  const tileStyle: React.CSSProperties = {
+    gridRow: row,
+    gridColumn: col,
+    ...(ownerColour ? ({ '--owner-color': ownerColour } as React.CSSProperties) : {}),
+  };
+
   return (
     <button
+      ref={refCallback}
       type="button"
       className={classes.join(' ')}
-      style={{ gridRow: row, gridColumn: col }}
+      style={tileStyle}
       onClick={() => onSelect(tile.index)}
-      aria-label={`${tile.name}${owner ? `, owned by ${owner.name}` : ''}`}
+      aria-label={`${tile.name}${owner ? `, owned by ${owner.name}` : isComponent ? ', available for purchase' : ''}`}
     >
       {isComponent && (
-        <span className={`band ${tile.side}`}>
-          {tile.side} {stars(tile.weight)}
+        <span className="outer-strip" aria-hidden="true">
+          {owner
+            ? property?.mortgaged
+              ? `🔒 ${teamInitials(owner.name)}`
+              : `${teamInitials(owner.name)} · ${tile.rent}${fullSide ? ' × 2' : ''}`
+            : inAuction
+              ? 'AUCTION'
+              : `${tile.price} cr`}
         </span>
       )}
-      <span className="emoji" aria-hidden="true">
-        {tile.emoji}
-      </span>
-      <span className="name">{tile.name}</span>
-      {isComponent ? (
-        <span className="price">
-          {tile.price} &middot; rent {tile.rent}
-        </span>
-      ) : (
-        <span className="price">{subtitle(tile)}</span>
-      )}
-      {owner && <span className="owner-dot">{owner.name.slice(0, 2).toUpperCase()}</span>}
-      {teams.length > 0 && (
-        <span className="tokens">
-          {teams.map((t) => (
-            <span key={t.id} className="token" style={{ background: teamColour(t.order) }} title={t.name}>
-              {t.name.slice(0, 1).toUpperCase()}
+
+      <span className="tile-body">
+        {tile.kind === 'corner' ? (
+          tile.corner === 'start' ? (
+            <>
+              <span className="start-wordmark">START</span>
+              <CornerLogo corner="start" />
+            </>
+          ) : (
+            <>
+              <span className="corner-icon-wrap" aria-hidden="true">
+                <CornerLogo corner={tile.corner} />
+              </span>
+              <span className="name">{tile.name}</span>
+            </>
+          )
+        ) : tile.kind === 'component' ? (
+          <>
+            <span className="name">{tile.name}</span>
+            <span className="emoji" aria-hidden="true">
+              <ComponentLogo index={tile.index} size={42} />
             </span>
-          ))}
-        </span>
-      )}
+          </>
+        ) : (
+          <>
+            <span className={`name mystery-title mystery-${tile.mystery}`}>{tile.name}</span>
+            {MysteryLogo({ mystery: tile.mystery }) ? (
+              <span className="mystery-icon-wrap" aria-hidden="true">
+                <MysteryLogo mystery={tile.mystery} />
+              </span>
+            ) : (
+              <span className="emoji" aria-hidden="true">{tile.emoji}</span>
+            )}
+          </>
+        )}
+      </span>
     </button>
   );
 }

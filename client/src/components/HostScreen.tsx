@@ -6,7 +6,15 @@ import { nameOf } from './Panels.js';
 
 const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
 
-export function HostScreen({ view, role }: { view: ClientView; role: string }): JSX.Element {
+export function HostScreen({
+  view,
+  role,
+  onSignOut,
+}: {
+  view: ClientView;
+  role: string;
+  onSignOut: () => void;
+}): JSX.Element {
   const [teamId, setTeamId] = useState('');
   const [teamName, setTeamName] = useState('');
   const [teamPin, setTeamPin] = useState('');
@@ -21,7 +29,12 @@ export function HostScreen({ view, role }: { view: ClientView; role: string }): 
   return (
     <div>
       <div className="panel">
-        <h2>Room {view.room.id} &mdash; {view.room.stage}</h2>
+        <div className="row">
+          <h2 style={{ margin: 0 }}>Room {view.room.id} &mdash; {view.room.stage}</h2>
+          <button type="button" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
         <p className="muted">
           {playing} teams in the room. A room needs at least {MIN_TEAMS_TO_START} to start.
           Timers show the target; you advance each stage yourself.

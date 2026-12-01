@@ -465,7 +465,23 @@ function rollDice(rng: Rng): [number, number] {
 }
 
 function roll(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
-  const turn = requirePhase(s, teamId, 'ROLL');
+  let turn = s.turn;
+  if (
+    turn &&
+    turn.teamId === teamId &&
+    turn.phase === 'TURN_END' &&
+    turn.dice &&
+    turn.dice[0] === turn.dice[1] &&
+    !turn.bonusRollUsed
+  ) {
+    turn.bonusRollUsed = true;
+    turn.rerolled = false;
+    turn.resolve = null;
+    turn.pendingCard = null;
+    turn.phase = 'ROLL';
+  } else {
+    turn = requirePhase(s, teamId, 'ROLL');
+  }
   turn.dice = rollDice(rng);
   ev.push({ type: 'DICE_ROLLED', teamId, dice: turn.dice, rerolled: false });
   if (team(s, teamId).cards.includes('reroll')) {
@@ -959,6 +975,8 @@ function bid(s: RoomState, teamId: TeamId, amount: number, now: number, ev: Game
   if (amount > t.cash) fail('INSUFFICIENT_FUNDS', 'A bid may not exceed your cash');
   auction.highestBid = amount;
   auction.highestBidderId = teamId;
+  const minDeadline = now + PHASE_SECONDS.auctionExtend * 1000;
+  if (auction.deadline < minDeadline) auction.deadline = minDeadline;
   ev.push({ type: 'BID_PLACED', teamId, amount });
 }
 
@@ -1280,10 +1298,10 @@ function declareBankruptcy(s: RoomState, teamId: TeamId, now: number, ev: GameEv
 function hostAdjustCash(s: RoomState, teamId: TeamId, delta: number, detail: string, now: number, ev: GameEvent[]): void {
   const t = requireTeam(s, teamId);
   if (!Number.isInteger(delta)) fail('INVALID_INPUT', 'A correction must be a whole number of credits');
-  const applied = delta < 0 ? -Math.min(t.cash, -delta) : delta;
-  credit(s, teamId, applied, 'host_correction', detail, now);
-  ev.push({ type: 'HOST_CORRECTION', teamId, delta: applied, detail });
-  ev.push({ type: 'CASH_CHANGED', teamId, delta: applied, reason: 'host_correction', detail });
+  if (t.cash + delta < 0) fail('INSUFFICIENT_FUNDS', 'Cash cannot go below zero');
+  credit(s, teamId, delta, 'host_correction', detail, now);
+  ev.push({ type: 'HOST_CORRECTION', teamId, delta, detail });
+  ev.push({ type: 'CASH_CHANGED', teamId, delta, reason: 'host_correction', detail });
   autoSettleDebt(s, teamId, now, ev);
 }
 

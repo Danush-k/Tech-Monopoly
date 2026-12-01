@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { COMPONENTS, componentAt } from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientSubmission, ClientView } from '../useGame.js';
@@ -61,6 +61,16 @@ function SubmissionCard({
   const [testNormal, setTestNormal] = useState(submission?.testNormal ?? '');
   const [testFailure, setTestFailure] = useState(submission?.testFailure ?? '');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!submission) return;
+    setPlan((prev) => prev || submission.plan);
+    setDesign((prev) => prev || submission.design);
+    setBuildLink((prev) => prev || submission.buildLink);
+    setBuildPrompts((prev) => prev || submission.buildPrompts);
+    setTestNormal((prev) => prev || submission.testNormal);
+    setTestFailure((prev) => prev || submission.testFailure);
+  }, [submission?.approvedAt]);
 
   if (!component || !me) return null;
   const approved = status === 'APPROVED' || status === 'BUILD_SENT' || status === 'SCORED';

@@ -1,5 +1,7 @@
-import { jsx as _jsx } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { useEffect, useRef } from 'react';
 import { componentAt } from '@tm/shared';
+import { teamColour, teamInitials } from './Board.js';
 import { cardLabel, nameOf } from './Panels.js';
 /** Turns engine events into one plain sentence each. */
 export function describeEvent(event, view) {
@@ -41,10 +43,26 @@ export function describeEvent(event, view) {
     }
 }
 export function EventLog({ log, view }) {
-    const lines = log
-        .map((event) => describeEvent(event, view))
-        .filter((line) => line !== null)
-        .slice(-12);
-    return (_jsx("div", { className: "log", "aria-live": "polite", children: lines.map((line, i) => (_jsx("div", { children: line }, `${i}-${line}`))) }));
+    const ref = useRef(null);
+    const entries = log
+        .map((event) => {
+        const text = describeEvent(event, view);
+        if (!text)
+            return null;
+        const teamId = 'teamId' in event ? event.teamId : undefined;
+        return { text, teamId };
+    })
+        .filter((entry) => entry !== null)
+        .slice(-12)
+        .reverse();
+    useEffect(() => {
+        if (ref.current) {
+            ref.current.scrollTop = 0;
+        }
+    }, [entries.length]);
+    return (_jsx("div", { className: "log", ref: ref, "aria-live": "polite", children: entries.length === 0 ? (_jsx("span", { className: "muted", children: "Game events will appear here." })) : (entries.map((entry, i) => {
+            const team = entry.teamId ? view.teams.find((t) => t.id === entry.teamId) : undefined;
+            return (_jsxs("div", { className: `log-row${i === 0 ? ' log-latest' : ''}`, children: [team && (_jsx("span", { className: "log-badge", style: { background: teamColour(team.order, team.id) }, children: teamInitials(team.name) })), _jsx("span", { children: entry.text })] }, `${i}-${entry.text}`));
+        })) }));
 }
 //# sourceMappingURL=EventLog.js.map
