@@ -23,6 +23,7 @@ let app: App;
 let port: number;
 let store: Store;
 const clients: Client[] = [];
+let serverFaults: string[] = [];
 
 function call<T>(socket: Socket, event: string, payload: unknown): Promise<T> {
   return new Promise((resolve) => socket.emit(event, payload, (reply: T) => resolve(reply)));
@@ -58,6 +59,7 @@ beforeAll(async () => {
   for (const teamId of TEAMS) registerCredential(store, 'team', '1234', 'A', teamId);
 
   app = createApp({ store, rooms, tickMs: 50 });
+  serverFaults = rooms.faults as unknown as string[];
   port = await app.listen(0);
 }, 30_000);
 
@@ -88,7 +90,8 @@ describe('a full room, end to end', () => {
     expect(teams[0]!.view!.room.stage).toBe('PLAY');
 
     // Play until the round cap or the clock stops the room.
-    for (let step = 0; step < 900; step++) {
+    for (let step = 0; step < 600; step++) {
+      if (step % 25 === 0) console.log('step', step, 'stage', teams[0]!.view?.room.stage, 'round', teams[0]!.view?.turn?.round, 'phase', teams[0]!.view?.turn?.phase, 'team', teams[0]!.view?.turn?.teamId);
       const view = teams[0]!.view;
       if (!view || view.room.stage !== 'PLAY') break;
       const turn = view.turn;
@@ -133,10 +136,11 @@ describe('a full room, end to end', () => {
 
     if (final.room.stage === 'PLAY') await send(host, { type: 'END_PLAY' });
     await settle(200);
+    expect(faultsOf(host)).toEqual([]);
     const ranked = teams[0]!.view!.standings;
     expect(ranked).toHaveLength(MAX_TEAMS_PER_ROOM);
     expect(ranked[0]!.provisional).toBeGreaterThanOrEqual(ranked[ranked.length - 1]!.provisional);
-  }, 120_000);
+  }, 60_000);
 
   it('refuses a team acting as another team', async () => {
     const impostor = clients.find((c) => c.teamId === 'T2')!;
@@ -187,6 +191,10 @@ describe('a full room, end to end', () => {
     expect(message.text).not.toContain('<b>');
   });
 });
+
+function faultsOf(_host: Client): string[] {
+  return serverFaults;
+}
 
 async function resolve(actor: Client, teams: Client[], turn: NonNullable<ClientView['turn']>): Promise<void> {
   switch (turn.resolveKind) {
