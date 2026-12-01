@@ -1,0 +1,1560 @@
+import { BOARD, COMPONENTS, componentAt, tileAt } from '../board.js';
+import {
+  AUCTION_BID_INCREMENT,
+  BLACK_MARKET_COST,
+  BOARD_SIZE,
+  BUG_BOUNTY_REWARD,
+  CHANCE_DECK,
+  DEBUG_JAIL_PENALTY,
+  DICE_FACES,
+  HACKATHON_REWARD,
+  HACKATHON_SECONDS,
+  HACKER_ATTACK_PENALTY,
+  MAX_CARDS_PER_TEAM,
+  MAX_TWISTS_PER_TEAM,
+  MIN_TEAMS_TO_START,
+  MYSTERY_BOX_CASH_LARGE,
+  MYSTERY_BOX_CASH_SMALL,
+  MYSTERY_BOX_COST,
+  MYSTERY_BOX_ODDS,
+  PASS_START_BONUS,
+  PHASE_SECONDS,
+  POWER_CARDS,
+  TAX_AUDIT_AMOUNT,
+  TRADE_OFFER_SECONDS,
+  auctionOpeningBid,
+  licencePrice,
+  redeemCost,
+} from '../config.js';
+import type {
+  LedgerReason,
+  MissionId,
+  PowerCard,
+  RoomState,
+  TeamId,
+  TileIndex,
+  TradeSide,
+} from '../types.js';
+import { CLIENT_TWISTS, MISSIONS } from './content.js';
+import {
+  EngineError,
+  type ApplyResult,
+  type Command,
+  type EngineErrorCode,
+  type GameEvent,
+} from './commands.js';
+import {
+  autoSettleDebt,
+  canRaiseFunds,
+  charge,
+  forceSettleDebt,
+  isInDebt,
+  markBankrupt,
+  mortgage,
+} from './payments.js';
+import { drawQuestion, findQuestion, isCorrect, wrongPositions } from './questions.js';
+import { computeRent } from './rent.js';
+import { createRng, weightedPick, type Rng } from './rng.js';
+import {
+  activeTeams,
+  availableCash,
+  createTeam,
+  credit,
+  grantLicence,
+  hasBuildRight,
+  netWorth,
+  ownedBy,
+  property,
+  refillChanceDeck,
+  removeLicence,
+  setOwner,
+  sidesOwned,
+  sidesWithBuildRight,
+  team,
+} from './state.js';
+import { emptySide, executeTrade, validateTrade } from './trading.js';
+import {
+  applyMarketShift,
+  beginTurn,
+  canStartRound,
+  nextTeamInRound,
+  playElapsedMs,
+  setPhase,
+} from './turn.js';
+
+function fail(code: EngineErrorCode, message: string): never {
+  throw new EngineError(code, message);
+}
+
+/**
+ * The single entry point into the game rules.
+ * Pure: it clones the state, never performs I/O, and takes its clock and
+ * randomness from the caller so a seed replays a game exactly.
+ */
+export function apply(state: RoomState, command: Command, now: number, rng?: Rng): ApplyResult {
+  const next: RoomState = structuredClone(state);
+  const random = rng ?? createRng(next.seed, next.rngCalls);
+  const events: GameEvent[] = [];
+  try {
+    handle(next, command, now, random, events);
+  } catch (error) {
+    if (error instanceof EngineError) return { ok: false, error };
+    throw error;
+  }
+  next.rngCalls = state.rngCalls + random.calls;
+  return { ok: true, state: next, events };
+}
+
+// ---------------------------------------------------------------------------
+// Dispatcher
+// ---------------------------------------------------------------------------
+
+function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]): void {
+  if (s.paused && c.type !== 'RESUME' && c.type !== 'PAUSE') {
+    fail('PAUSED', 'The room is paused');
+  }
+
+  switch (c.type) {
+    case 'ADD_TEAM':
+      return addTeam(s, c.teamId, c.name, c.members ?? [], ev);
+    case 'REMOVE_TEAM':
+      return removeTeam(s, c.teamId, now, rng, ev);
+    case 'READMIT_TEAM':
+      return readmitTeam(s, c.teamId, ev);
+    case 'SET_CONNECTED':
+      requireTeam(s, c.teamId).connected = c.connected;
+      return;
+    case 'START_PLAY':
+      return startPlay(s, now, rng, ev);
+    case 'END_PLAY':
+      return endPlay(s, now, ev);
+    case 'SET_STAGE':
+      s.stage = c.stage;
+      ev.push({ type: 'STAGE_CHANGED', stage: c.stage });
+      return;
+    case 'PAUSE':
+      if (s.paused) return;
+      s.paused = true;
+      s.pausedAt = now;
+      ev.push({ type: 'PAUSED' });
+      return;
+    case 'RESUME':
+      return resume(s, now, ev);
+    case 'ROLL':
+      return roll(s, c.teamId, now, rng, ev);
+    case 'USE_REROLL':
+      return useReroll(s, c.teamId, now, rng, ev);
+    case 'KEEP_ROLL':
+      requirePhase(s, c.teamId, 'REROLL_PROMPT');
+      return moveAndResolve(s, now, rng, ev);
+    case 'USE_HINT':
+      return useHint(s, c.teamId, ev);
+    case 'ANSWER':
+      return answer(s, c.teamId, c.option, now, rng, ev);
+    case 'BUY':
+      return buy(s, c.teamId, now, rng, ev);
+    case 'PASS_BUY': {
+      const r = requireResolve(s, c.teamId, 'buy_or_pass');
+      return startAuction(s, r.index, c.teamId, now, rng, ev);
+    }
+    case 'BID':
+      return bid(s, c.teamId, c.amount, now, ev);
+    case 'RENT_CHOICE':
+      return rentChoice(s, c.teamId, c.choice, now, rng, ev);
+    case 'MYSTERY_CHOICE':
+      return mysteryChoice(s, c.teamId, c.accept, now, rng, ev);
+    case 'DISCARD_CARD':
+      return discardCard(s, c.teamId, c.card, now, rng, ev);
+    case 'USE_JAIL_PASS':
+      return useJailPass(s, c.teamId, now, rng, ev);
+    case 'HACKATHON_ANSWER':
+      return hackathonAnswer(s, c.teamId, c.option, now, ev);
+    case 'END_TURN':
+      requirePhase(s, c.teamId, 'TURN_END');
+      return endTurn(s, now, rng, ev);
+    case 'BUY_LICENCE':
+      return buyLicence(s, c.teamId, c.index, now, ev);
+    case 'MORTGAGE':
+      return mortgageCommand(s, c.teamId, c.index, now, ev);
+    case 'REDEEM':
+      return redeem(s, c.teamId, c.index, now, ev);
+    case 'ARM_DOUBLE_RENT':
+      return armDoubleRent(s, c.teamId, ev);
+    case 'DECLARE_BANKRUPTCY':
+      return declareBankruptcy(s, c.teamId, now, ev);
+    case 'SEND_TRADE':
+      return sendTrade(s, c.teamId, c.toTeamId, c.from, c.to, c.note ?? '', now, rng, ev);
+    case 'CANCEL_TRADE':
+      return cancelTrade(s, c.teamId, c.threadId, ev);
+    case 'ACCEPT_TRADE':
+      return acceptTrade(s, c.teamId, c.threadId, now, ev);
+    case 'REJECT_TRADE':
+      return rejectTrade(s, c.teamId, c.threadId, ev);
+    case 'COUNTER_TRADE':
+      return counterTrade(s, c.teamId, c.threadId, c.from, c.to, c.note ?? '', now, ev);
+    case 'BROADCAST_OFFER':
+      return broadcastOffer(s, c.teamId, c.items, c.askingCash, c.note ?? '', now, rng, ev);
+    case 'BROADCAST_RESPOND':
+      return broadcastRespond(s, c.teamId, c.threadId, c.cash, c.accepted, now, ev);
+    case 'BROADCAST_PICK':
+      return broadcastPick(s, c.teamId, c.threadId, c.responderId, now, ev);
+    case 'HOST_ADJUST_CASH':
+      return hostAdjustCash(s, c.teamId, c.delta, c.detail, now, ev);
+    case 'TICK':
+      return tick(s, now, rng, ev);
+    default: {
+      const never: never = c;
+      throw new Error(`Unhandled command ${JSON.stringify(never)}`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Guards
+// ---------------------------------------------------------------------------
+
+function requireTeam(s: RoomState, teamId: TeamId) {
+  const t = s.teams[teamId];
+  if (!t) fail('UNKNOWN_TEAM', `No team ${teamId} in this room`);
+  if (t.status === 'removed') fail('TEAM_REMOVED', `${t.name} has been removed`);
+  return t;
+}
+
+function requireTurn(s: RoomState, teamId: TeamId) {
+  requireTeam(s, teamId);
+  if (s.stage !== 'PLAY') fail('WRONG_STAGE', 'The board is only live during PLAY');
+  if (!s.turn) fail('WRONG_PHASE', 'No turn is active');
+  if (s.turn.teamId !== teamId) fail('NOT_YOUR_TURN', 'It is not your turn');
+  return s.turn;
+}
+
+function requirePhase(s: RoomState, teamId: TeamId, phase: RoomState['turn'] extends null ? never : NonNullable<RoomState['turn']>['phase']) {
+  const turn = requireTurn(s, teamId);
+  if (turn.phase !== phase) fail('WRONG_PHASE', `Expected ${phase}, the turn is at ${turn.phase}`);
+  return turn;
+}
+
+function requireResolve(s: RoomState, teamId: TeamId, kind: NonNullable<NonNullable<RoomState['turn']>['resolve']>['kind']) {
+  const turn = requireTurn(s, teamId);
+  if (turn.phase !== 'RESOLVE' || !turn.resolve || turn.resolve.kind !== kind) {
+    fail('WRONG_PHASE', `Expected ${kind}, the turn is at ${turn.resolve?.kind ?? turn.phase}`);
+  }
+  return turn.resolve;
+}
+
+function requireNotInDebt(s: RoomState, teamId: TeamId): void {
+  if (isInDebt(s, teamId)) fail('IN_DEBT', 'A team with an open debt may not spend cash');
+}
+
+// ---------------------------------------------------------------------------
+// Lobby and stages
+// ---------------------------------------------------------------------------
+
+function addTeam(s: RoomState, teamId: TeamId, name: string, members: string[], ev: GameEvent[]): void {
+  if (s.stage !== 'LOBBY') fail('WRONG_STAGE', 'Teams may only join in the lobby');
+  if (s.teams[teamId]) fail('DUPLICATE_TEAM', 'That team already exists');
+  if (Object.keys(s.teams).length >= s.settings.maxTeams) fail('ROOM_FULL', 'The room is full');
+  const t = createTeam(teamId, name, s.settings.startingCash);
+  t.members = members;
+  t.order = Object.keys(s.teams).length;
+  s.teams[teamId] = t;
+  s.turnOrder.push(teamId);
+  ev.push({ type: 'TEAM_ADDED', teamId, name });
+}
+
+/**
+ * Removing a team returns its components to the bank and drops everything it
+ * held. Money it owed is not paid.
+ */
+function removeTeam(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const t = s.teams[teamId];
+  if (!t) fail('UNKNOWN_TEAM', `No team ${teamId} in this room`);
+  for (const p of ownedBy(s, teamId)) {
+    p.ownerId = null;
+    p.mortgaged = false;
+    p.locked = false;
+  }
+  s.licences = s.licences.filter((l) => l.teamId !== teamId);
+  t.cards = [];
+  t.armedDouble = false;
+  t.status = 'removed';
+  delete s.debts[teamId];
+  s.trades = s.trades.filter((tr) => tr.fromTeamId !== teamId && tr.toTeamId !== teamId);
+  if (s.auction?.highestBidderId === teamId) {
+    s.auction.highestBid = null;
+    s.auction.highestBidderId = null;
+  }
+  ev.push({ type: 'TEAM_REMOVED', teamId });
+  if (s.turn?.teamId === teamId) endTurn(s, now, rng, ev);
+}
+
+function readmitTeam(s: RoomState, teamId: TeamId, ev: GameEvent[]): void {
+  const t = s.teams[teamId];
+  if (!t) fail('UNKNOWN_TEAM', `No team ${teamId} in this room`);
+  t.status = t.cash > 0 ? 'active' : 'bankrupt';
+  ev.push({ type: 'TEAM_READMITTED', teamId });
+}
+
+function startPlay(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  if (s.stage === 'PLAY') fail('WRONG_STAGE', 'Play has already started');
+  const teams = Object.values(s.teams).filter((t) => t.status !== 'removed');
+  if (teams.length < MIN_TEAMS_TO_START) {
+    fail('NOT_ENOUGH_TEAMS', `A room needs at least ${MIN_TEAMS_TO_START} teams`);
+  }
+  s.stage = 'PLAY';
+  s.playStartedAt = now;
+  s.turnOrder = rng.shuffle(teams.map((t) => t.id));
+  s.turnOrder.forEach((id, i) => {
+    const t = s.teams[id];
+    if (t) t.order = i;
+  });
+  refillChanceDeck(s, rng);
+  ev.push({ type: 'PLAY_STARTED', order: [...s.turnOrder] });
+  ev.push({ type: 'ROUND_STARTED', round: 1 });
+  const first = s.turnOrder[0];
+  if (first) beginTurn(s, first, 1, now, ev);
+}
+
+function resume(s: RoomState, now: number, ev: GameEvent[]): void {
+  if (!s.paused) return;
+  const pausedFor = s.pausedAt === null ? 0 : now - s.pausedAt;
+  s.pausedMs += pausedFor;
+  s.paused = false;
+  s.pausedAt = null;
+  // Every timer continues with the time it had left.
+  if (s.turn) s.turn.deadline += pausedFor;
+  if (s.auction) s.auction.deadline += pausedFor;
+  for (const debt of Object.values(s.debts)) debt.deadline += pausedFor;
+  for (const trade of s.trades) trade.deadline += pausedFor;
+  if (s.hackathon) s.hackathon.deadline += pausedFor;
+  ev.push({ type: 'RESUMED' });
+}
+
+/** End of PLAY, in the order the specification gives. */
+function endPlay(s: RoomState, now: number, ev: GameEvent[]): void {
+  if (s.stage !== 'PLAY') return;
+  if (s.auction) closeAuction(s, now, ev);
+  for (const teamId of Object.keys(s.debts)) forceSettleDebt(s, teamId, now, ev);
+  for (const trade of s.trades) {
+    if (trade.status === 'open' || trade.status === 'countered') {
+      trade.status = 'cancelled';
+      ev.push({ type: 'TRADE_CANCELLED', threadId: trade.id, reason: 'PLAY ended' });
+    }
+  }
+  const frozen: Record<TeamId, number> = {};
+  for (const t of Object.values(s.teams)) frozen[t.id] = netWorth(s, t.id);
+  s.netWorthFrozen = frozen;
+  ev.push({ type: 'NET_WORTH_FROZEN', values: frozen });
+  for (const t of Object.values(s.teams)) {
+    if (!t.mission) continue;
+    const achieved = checkMission(s, t.id, t.mission);
+    if (achieved !== null) {
+      t.missionAchieved = achieved;
+      ev.push({ type: 'MISSION_CHECKED', teamId: t.id, achieved });
+    }
+  }
+  s.turn = null;
+  s.stage = 'CHANGE';
+  ev.push({ type: 'PLAY_ENDED' });
+}
+
+/** Missions 1-5 resolve now; mission 6 waits for judging to close. */
+export function checkMission(s: RoomState, teamId: TeamId, mission: MissionId): boolean | null {
+  switch (mission) {
+    case 'own_three_sides':
+      return sidesOwned(s, teamId).length >= 3;
+    case 'build_rights_all_sides':
+      return sidesWithBuildRight(s, teamId).length === 4;
+    case 'cash_500':
+      return team(s, teamId).cash >= 500;
+    case 'completed_trade':
+      return team(s, teamId).tradesCompleted > 0;
+    case 'won_two_duels':
+      return team(s, teamId).duelsWon >= 2;
+    case 'two_passed_features':
+      return null;
+    default:
+      return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Rolling and movement
+// ---------------------------------------------------------------------------
+
+function rollDice(rng: Rng): [number, number] {
+  return [rng.int(1, DICE_FACES), rng.int(1, DICE_FACES)];
+}
+
+function roll(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = requirePhase(s, teamId, 'ROLL');
+  turn.dice = rollDice(rng);
+  ev.push({ type: 'DICE_ROLLED', teamId, dice: turn.dice, rerolled: false });
+  if (team(s, teamId).cards.includes('reroll')) {
+    setPhase(s, 'REROLL_PROMPT', PHASE_SECONDS.rerollPrompt, now);
+    return;
+  }
+  moveAndResolve(s, now, rng, ev);
+}
+
+function useReroll(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = requirePhase(s, teamId, 'REROLL_PROMPT');
+  const t = team(s, teamId);
+  const at = t.cards.indexOf('reroll');
+  if (at === -1) fail('NO_SUCH_CARD', 'You do not hold a Re-roll card');
+  t.cards.splice(at, 1);
+  turn.rerolled = true;
+  turn.dice = rollDice(rng);
+  ev.push({ type: 'CARD_USED', teamId, card: 'reroll' });
+  ev.push({ type: 'DICE_ROLLED', teamId, dice: turn.dice, rerolled: true });
+  moveAndResolve(s, now, rng, ev);
+}
+
+function moveAndResolve(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn || !turn.dice) throw new Error('Cannot move without a roll');
+  const t = team(s, turn.teamId);
+  const from = t.position;
+  const sum = turn.dice[0] + turn.dice[1];
+  const to = (from + sum) % BOARD_SIZE;
+  const passedStart = from + sum >= BOARD_SIZE;
+  t.position = to;
+  turn.phase = 'MOVE';
+  ev.push({ type: 'MOVED', teamId: t.id, from, to, passedStart });
+  if (passedStart) {
+    credit(s, t.id, PASS_START_BONUS, 'start_bonus', 'passed Start', now);
+    ev.push({
+      type: 'CASH_CHANGED',
+      teamId: t.id,
+      delta: PASS_START_BONUS,
+      reason: 'start_bonus',
+      detail: 'passed Start',
+    });
+    autoSettleDebt(s, t.id, now, ev);
+  }
+  resolveTile(s, to, now, rng, ev);
+}
+
+// ---------------------------------------------------------------------------
+// Landing
+// ---------------------------------------------------------------------------
+
+function resolveTile(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  turn.phase = 'RESOLVE';
+  const tile = tileAt(index);
+  const teamId = turn.teamId;
+
+  if (tile.kind === 'component') {
+    const p = property(s, index);
+    if (p.ownerId === null) return askBuyQuestion(s, index, now, rng, ev);
+    if (p.ownerId === teamId) return openTurnEnd(s, now, rng, ev);
+    if (p.mortgaged) return openTurnEnd(s, now, rng, ev);
+    return askRentChoice(s, index, p.ownerId, now, ev);
+  }
+
+  if (tile.kind === 'corner') {
+    switch (tile.corner) {
+      case 'start':
+        return openTurnEnd(s, now, rng, ev);
+      case 'tax_audit':
+        payPenalty(s, teamId, TAX_AUDIT_AMOUNT, 'tax_audit', 'Tax Audit', now, rng, ev);
+        return;
+      case 'debug_jail':
+        return askPenaltyQuestion(s, index, 'bug', DEBUG_JAIL_PENALTY, 'debug_jail', now, rng, ev);
+      case 'hackathon':
+        return startHackathon(s, now, rng, ev);
+      default:
+        return openTurnEnd(s, now, rng, ev);
+    }
+  }
+
+  return resolveMystery(s, tile.mystery, index, now, rng, ev);
+}
+
+function askBuyQuestion(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  const drawn = drawQuestion(s, rng, 'buy', index);
+  if (!drawn) {
+    // No question available: fall back to an auction rather than a free buy.
+    return startAuction(s, index, turn.teamId, now, rng, ev);
+  }
+  turn.resolve = {
+    kind: 'buy_question',
+    index,
+    questionId: drawn.question.id,
+    optionOrder: drawn.optionOrder,
+    hiddenOptions: [],
+    hintUsed: false,
+  };
+  setPhase(s, 'RESOLVE', PHASE_SECONDS.buyQuestion, now);
+  ev.push({ type: 'QUESTION_ASKED', teamId: turn.teamId, kind: 'buy', index });
+}
+
+function askRentChoice(s: RoomState, index: TileIndex, ownerId: TeamId, now: number, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  property(s, index).locked = true;
+  const amount = computeRent(s, index, { applyArmedDouble: true }).amount;
+  turn.resolve = { kind: 'rent_choice', index, creditorId: ownerId, rentAmount: amount };
+  setPhase(s, 'RESOLVE', PHASE_SECONDS.rentChoice, now);
+  ev.push({ type: 'RENT_DUE', teamId: turn.teamId, creditorId: ownerId, index, amount });
+}
+
+function askPenaltyQuestion(
+  s: RoomState,
+  index: TileIndex,
+  type: 'bug' | 'security',
+  penalty: number,
+  reason: LedgerReason,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
+  const turn = s.turn;
+  if (!turn) return;
+  const drawn = drawQuestion(s, rng, type);
+  if (!drawn) return openTurnEnd(s, now, rng, ev);
+  turn.resolve = {
+    kind: 'penalty_question',
+    index,
+    questionId: drawn.question.id,
+    optionOrder: drawn.optionOrder,
+    hiddenOptions: [],
+    penaltyAmount: penalty,
+    penaltyReason: reason,
+  };
+  setPhase(s, 'RESOLVE', PHASE_SECONDS.penaltyQuestion, now);
+  ev.push({ type: 'QUESTION_ASKED', teamId: turn.teamId, kind: type, index });
+}
+
+// ---------------------------------------------------------------------------
+// Mystery tiles
+// ---------------------------------------------------------------------------
+
+function resolveMystery(
+  s: RoomState,
+  mystery: string,
+  index: TileIndex,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
+  const turn = s.turn;
+  if (!turn) return;
+  const teamId = turn.teamId;
+  const t = team(s, teamId);
+
+  switch (mystery) {
+    case 'chance': {
+      const cardId = drawChanceCard(s, rng);
+      ev.push({ type: 'CHANCE_DRAWN', teamId, cardId });
+      const card = CHANCE_DECK.find((x) => x.id === cardId);
+      if (!card) return openTurnEnd(s, now, rng, ev);
+      if (cardId === 'bug_bounty') {
+        return askBountyQuestion(s, index, now, rng, ev);
+      }
+      if (card.amount > 0) {
+        credit(s, teamId, card.amount, 'chance', card.label, now);
+        ev.push({ type: 'CASH_CHANGED', teamId, delta: card.amount, reason: 'chance', detail: card.label });
+        autoSettleDebt(s, teamId, now, ev);
+        return openTurnEnd(s, now, rng, ev);
+      }
+      payPenalty(s, teamId, -card.amount, 'chance', card.label, now, rng, ev);
+      return;
+    }
+
+    case 'treasure': {
+      giveCard(s, teamId, randomCard(rng), now, rng, ev);
+      return;
+    }
+
+    case 'mystery_box':
+      if (t.cash < MYSTERY_BOX_COST) return openTurnEnd(s, now, rng, ev);
+      turn.resolve = { kind: 'mystery_choice', index, mystery: 'mystery_box', cost: MYSTERY_BOX_COST };
+      setPhase(s, 'RESOLVE', PHASE_SECONDS.mysteryChoice, now);
+      return;
+
+    case 'black_market':
+      if (t.cash < BLACK_MARKET_COST) return openTurnEnd(s, now, rng, ev);
+      turn.resolve = { kind: 'mystery_choice', index, mystery: 'black_market', cost: BLACK_MARKET_COST };
+      setPhase(s, 'RESOLVE', PHASE_SECONDS.mysteryChoice, now);
+      return;
+
+    case 'client_twist': {
+      if (t.twists.length >= MAX_TWISTS_PER_TEAM) return openTurnEnd(s, now, rng, ev);
+      const unseen = CLIENT_TWISTS.filter((x) => !t.twists.includes(x));
+      const twist = rng.pick(unseen.length > 0 ? unseen : CLIENT_TWISTS);
+      if (twist) {
+        t.twists.push(twist);
+        ev.push({ type: 'TWIST_RECEIVED', teamId, twist });
+      }
+      return openTurnEnd(s, now, rng, ev);
+    }
+
+    case 'hacker_attack':
+      return askPenaltyQuestion(s, index, 'security', HACKER_ATTACK_PENALTY, 'hacker_attack', now, rng, ev);
+
+    case 'server_glitch': {
+      const targets = BOARD.map((x) => x.index).filter((i) => i !== index);
+      const to = rng.pick(targets) ?? 0;
+      t.position = to;
+      ev.push({ type: 'GLITCH_JUMP', teamId, to });
+      ev.push({ type: 'MOVED', teamId, from: index, to, passedStart: false });
+      return resolveTile(s, to, now, rng, ev);
+    }
+
+    case 'secret_mission': {
+      if (t.mission === null) {
+        const mission = rng.pick(MISSIONS);
+        if (mission) {
+          t.mission = mission;
+          ev.push({ type: 'MISSION_ASSIGNED', teamId });
+        }
+      }
+      return openTurnEnd(s, now, rng, ev);
+    }
+
+    default:
+      return openTurnEnd(s, now, rng, ev);
+  }
+}
+
+function drawChanceCard(s: RoomState, rng: Rng): string {
+  if (s.chanceDeck.length === 0) refillChanceDeck(s, rng);
+  return s.chanceDeck.shift() ?? CHANCE_DECK[0].id;
+}
+
+function askBountyQuestion(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  const drawn = drawQuestion(s, rng, 'bug');
+  if (!drawn) return openTurnEnd(s, now, rng, ev);
+  turn.resolve = {
+    kind: 'penalty_question',
+    index,
+    questionId: drawn.question.id,
+    optionOrder: drawn.optionOrder,
+    hiddenOptions: [],
+    penaltyAmount: 0,
+    penaltyReason: 'bug_bounty',
+  };
+  setPhase(s, 'RESOLVE', PHASE_SECONDS.penaltyQuestion, now);
+  ev.push({ type: 'QUESTION_ASKED', teamId: turn.teamId, kind: 'bug_bounty', index });
+}
+
+function mysteryChoice(s: RoomState, teamId: TeamId, accept: boolean, now: number, rng: Rng, ev: GameEvent[]): void {
+  const r = requireResolve(s, teamId, 'mystery_choice');
+  if (!accept) return openTurnEnd(s, now, rng, ev);
+  requireNotInDebt(s, teamId);
+  const cost = r.cost ?? 0;
+  const t = team(s, teamId);
+  if (availableCash(s, teamId) < cost) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
+
+  if (r.mystery === 'black_market') {
+    credit(s, teamId, -cost, 'black_market', 'Black Market', now);
+    ev.push({ type: 'CASH_CHANGED', teamId, delta: -cost, reason: 'black_market', detail: 'Black Market' });
+    return giveCard(s, teamId, randomCard(rng), now, rng, ev);
+  }
+
+  credit(s, teamId, -cost, 'mystery_box', 'Mystery Box', now);
+  ev.push({ type: 'CASH_CHANGED', teamId, delta: -cost, reason: 'mystery_box', detail: 'Mystery Box' });
+  const outcome = weightedPick(rng, { ...MYSTERY_BOX_ODDS });
+  switch (outcome) {
+    case 'nothing':
+      ev.push({ type: 'MYSTERY_RESULT', teamId, mystery: 'mystery_box', detail: 'nothing' });
+      return openTurnEnd(s, now, rng, ev);
+    case 'cash150':
+    case 'cash300': {
+      const amount = outcome === 'cash150' ? MYSTERY_BOX_CASH_SMALL : MYSTERY_BOX_CASH_LARGE;
+      credit(s, teamId, amount, 'mystery_box', 'Mystery Box prize', now);
+      ev.push({ type: 'CASH_CHANGED', teamId, delta: amount, reason: 'mystery_box', detail: 'prize' });
+      ev.push({ type: 'MYSTERY_RESULT', teamId, mystery: 'mystery_box', detail: `+${amount}` });
+      autoSettleDebt(s, teamId, now, ev);
+      return openTurnEnd(s, now, rng, ev);
+    }
+    case 'card':
+      ev.push({ type: 'MYSTERY_RESULT', teamId, mystery: 'mystery_box', detail: 'power card' });
+      return giveCard(s, teamId, randomCard(rng), now, rng, ev);
+    default:
+      void t;
+      return openTurnEnd(s, now, rng, ev);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Power cards
+// ---------------------------------------------------------------------------
+
+function randomCard(rng: Rng): PowerCard {
+  return rng.pick(POWER_CARDS) ?? 'shield';
+}
+
+/** A third card forces a discard choice before the turn can end. */
+function giveCard(s: RoomState, teamId: TeamId, card: PowerCard, now: number, rng: Rng, ev: GameEvent[]): void {
+  const t = team(s, teamId);
+  ev.push({ type: 'CARD_DRAWN', teamId, card });
+  if (t.cards.length < MAX_CARDS_PER_TEAM) {
+    t.cards.push(card);
+    return openTurnEnd(s, now, rng, ev);
+  }
+  if (!s.turn) {
+    // Outside a turn there is no discard window: the card is simply lost.
+    return;
+  }
+  s.turn.pendingCard = card;
+  t.cards.push(card);
+  setPhase(s, 'CARD_DISCARD', PHASE_SECONDS.cardDiscard, now);
+}
+
+function discardCard(s: RoomState, teamId: TeamId, card: PowerCard, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = requirePhase(s, teamId, 'CARD_DISCARD');
+  const t = team(s, teamId);
+  const at = t.cards.indexOf(card);
+  if (at === -1) fail('NO_SUCH_CARD', 'You do not hold that card');
+  t.cards.splice(at, 1);
+  if (card === 'double_rent' && t.cards.every((x) => x !== 'double_rent')) t.armedDouble = t.armedDouble;
+  turn.pendingCard = null;
+  ev.push({ type: 'CARD_DISCARDED', teamId, card });
+  openTurnEnd(s, now, rng, ev);
+}
+
+function armDoubleRent(s: RoomState, teamId: TeamId, ev: GameEvent[]): void {
+  const t = requireTeam(s, teamId);
+  if (s.stage !== 'PLAY') fail('WRONG_STAGE', 'Cards may only be used during PLAY');
+  if (t.armedDouble) fail('ALREADY_ARMED', 'A Double Rent card is already armed');
+  const at = t.cards.indexOf('double_rent');
+  if (at === -1) fail('NO_SUCH_CARD', 'You do not hold a Double Rent card');
+  t.cards.splice(at, 1);
+  t.armedDouble = true;
+  ev.push({ type: 'CARD_USED', teamId, card: 'double_rent' });
+  ev.push({ type: 'DOUBLE_RENT_ARMED', teamId });
+}
+
+function useJailPass(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const r = requireResolve(s, teamId, 'penalty_question');
+  if (r.penaltyReason !== 'debug_jail') fail('WRONG_PHASE', 'A Jail Pass only works at Debug Jail');
+  const t = team(s, teamId);
+  const at = t.cards.indexOf('jail_pass');
+  if (at === -1) fail('NO_SUCH_CARD', 'You do not hold a Jail Pass');
+  t.cards.splice(at, 1);
+  ev.push({ type: 'CARD_USED', teamId, card: 'jail_pass' });
+  openTurnEnd(s, now, rng, ev);
+}
+
+function useHint(s: RoomState, teamId: TeamId, ev: GameEvent[]): void {
+  const r = requireResolve(s, teamId, 'buy_question');
+  if (r.hintUsed) fail('WRONG_PHASE', 'A Hint has already been used on this question');
+  const t = team(s, teamId);
+  const at = t.cards.indexOf('hint');
+  if (at === -1) fail('NO_SUCH_CARD', 'You do not hold a Hint card');
+  const question = r.questionId ? findQuestion(s, r.questionId) : null;
+  if (!question || !r.optionOrder) fail('WRONG_PHASE', 'No question is open');
+  const candidates = wrongPositions(question, r.optionOrder, r.hiddenOptions ?? []);
+  const removed = candidates[0];
+  if (removed === undefined) fail('WRONG_PHASE', 'Nothing left to remove');
+  t.cards.splice(at, 1);
+  r.hiddenOptions = [...(r.hiddenOptions ?? []), removed];
+  r.hintUsed = true;
+  ev.push({ type: 'CARD_USED', teamId, card: 'hint' });
+  ev.push({ type: 'HINT_USED', teamId, removed });
+}
+
+// ---------------------------------------------------------------------------
+// Answering
+// ---------------------------------------------------------------------------
+
+function answer(s: RoomState, teamId: TeamId, option: number, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = requireTurn(s, teamId);
+  const r = turn.resolve;
+  if (turn.phase !== 'RESOLVE' || !r) fail('WRONG_PHASE', 'No question is open');
+  if (r.kind !== 'buy_question' && r.kind !== 'duel_question' && r.kind !== 'penalty_question') {
+    fail('WRONG_PHASE', 'No question is open');
+  }
+  const question = r.questionId ? findQuestion(s, r.questionId) : null;
+  if (!question || !r.optionOrder) fail('WRONG_PHASE', 'No question is open');
+  const correct = isCorrect(question, r.optionOrder, option);
+  if (correct) team(s, teamId).correctAnswers += 1;
+  ev.push({ type: 'ANSWERED', teamId, correct });
+  settleQuestion(s, teamId, correct, now, rng, ev);
+}
+
+function settleQuestion(s: RoomState, teamId: TeamId, correct: boolean, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  const r = turn?.resolve;
+  if (!turn || !r) return;
+
+  if (r.kind === 'buy_question') {
+    const c = componentAt(r.index);
+    if (!c) return openTurnEnd(s, now, rng, ev);
+    if (!correct) return startAuction(s, r.index, teamId, now, rng, ev);
+    if (availableCash(s, teamId) < c.price || isInDebt(s, teamId)) {
+      return startAuction(s, r.index, teamId, now, rng, ev);
+    }
+    turn.resolve = { kind: 'buy_or_pass', index: r.index };
+    setPhase(s, 'RESOLVE', PHASE_SECONDS.buyOrPass, now);
+    return;
+  }
+
+  if (r.kind === 'duel_question') {
+    ev.push({ type: 'DUEL_RESULT', teamId, won: correct });
+    const index = r.index;
+    const creditorId = r.creditorId ?? null;
+    if (correct) {
+      team(s, teamId).duelsWon += 1;
+      property(s, index).locked = false;
+      return openTurnEnd(s, now, rng, ev);
+    }
+    const amount = computeRent(s, index, { duelFailed: true, applyArmedDouble: true }).amount;
+    return payRent(s, teamId, index, creditorId, amount, now, rng, ev);
+  }
+
+  // penalty_question
+  if (r.penaltyReason === 'bug_bounty') {
+    if (correct) {
+      credit(s, teamId, BUG_BOUNTY_REWARD, 'bug_bounty', 'Bug Bounty', now);
+      ev.push({ type: 'CASH_CHANGED', teamId, delta: BUG_BOUNTY_REWARD, reason: 'bug_bounty', detail: 'Bug Bounty' });
+      autoSettleDebt(s, teamId, now, ev);
+    }
+    return openTurnEnd(s, now, rng, ev);
+  }
+  if (correct) return openTurnEnd(s, now, rng, ev);
+  const amount = r.penaltyAmount ?? 0;
+  const reason = r.penaltyReason ?? 'tax_audit';
+  payPenalty(s, teamId, amount, reason, reason, now, rng, ev);
+}
+
+// ---------------------------------------------------------------------------
+// Buying, auctions, rent
+// ---------------------------------------------------------------------------
+
+function buy(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const r = requireResolve(s, teamId, 'buy_or_pass');
+  requireNotInDebt(s, teamId);
+  const c = componentAt(r.index);
+  if (!c) fail('NOT_A_COMPONENT', 'That tile cannot be bought');
+  if (property(s, r.index).ownerId !== null) fail('ALREADY_OWNED', 'That component already has an owner');
+  if (availableCash(s, teamId) < c.price) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
+  credit(s, teamId, -c.price, 'buy', `bought ${c.name}`, now);
+  setOwner(s, r.index, teamId);
+  ev.push({ type: 'BOUGHT', teamId, index: r.index, price: c.price });
+  ev.push({ type: 'CASH_CHANGED', teamId, delta: -c.price, reason: 'buy', detail: c.name });
+  openTurnEnd(s, now, rng, ev);
+}
+
+function startAuction(s: RoomState, index: TileIndex, excluded: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const c = componentAt(index);
+  if (!c) return openTurnEnd(s, now, rng, ev);
+  const bidders = activeTeams(s).filter((t) => t.id !== excluded);
+  if (bidders.length === 0) {
+    ev.push({ type: 'AUCTION_PASSED', index });
+    return openTurnEnd(s, now, rng, ev);
+  }
+  const openingBid = auctionOpeningBid(c.price);
+  s.auction = {
+    index,
+    excludedTeamId: excluded,
+    openingBid,
+    highestBid: null,
+    highestBidderId: null,
+    deadline: now + PHASE_SECONDS.auction * 1000,
+  };
+  if (s.turn) {
+    s.turn.resolve = { kind: 'auction', index };
+    setPhase(s, 'RESOLVE', PHASE_SECONDS.auction, now);
+  }
+  ev.push({ type: 'AUCTION_STARTED', index, openingBid, excluded });
+}
+
+function bid(s: RoomState, teamId: TeamId, amount: number, now: number, ev: GameEvent[]): void {
+  const auction = s.auction;
+  if (!auction) fail('NO_AUCTION', 'No auction is running');
+  const t = requireTeam(s, teamId);
+  if (teamId === auction.excludedTeamId) fail('CANNOT_BID', 'The landing team cannot bid');
+  requireNotInDebt(s, teamId);
+  if (!Number.isInteger(amount) || amount <= 0) fail('INVALID_INPUT', 'A bid must be a whole number of credits');
+  const minimum = auction.highestBid === null ? auction.openingBid : auction.highestBid + AUCTION_BID_INCREMENT;
+  if (amount < minimum) fail('BID_TOO_LOW', `The next bid must be at least ${minimum}`);
+  if (amount > t.cash) fail('INSUFFICIENT_FUNDS', 'A bid may not exceed your cash');
+  auction.highestBid = amount;
+  auction.highestBidderId = teamId;
+  ev.push({ type: 'BID_PLACED', teamId, amount });
+}
+
+function closeAuction(s: RoomState, now: number, ev: GameEvent[]): void {
+  const auction = s.auction;
+  if (!auction) return;
+  s.auction = null;
+  const { index, highestBid, highestBidderId } = auction;
+  if (highestBidderId === null || highestBid === null) {
+    ev.push({ type: 'AUCTION_PASSED', index });
+    return;
+  }
+  const c = componentAt(index);
+  credit(s, highestBidderId, -highestBid, 'auction_win', `won ${c?.name ?? index}`, now);
+  setOwner(s, index, highestBidderId);
+  ev.push({ type: 'AUCTION_WON', teamId: highestBidderId, index, amount: highestBid });
+  ev.push({
+    type: 'CASH_CHANGED',
+    teamId: highestBidderId,
+    delta: -highestBid,
+    reason: 'auction_win',
+    detail: c?.name ?? String(index),
+  });
+}
+
+function rentChoice(
+  s: RoomState,
+  teamId: TeamId,
+  choice: 'pay' | 'duel' | 'shield',
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
+  const r = requireResolve(s, teamId, 'rent_choice');
+  const index = r.index;
+  const creditorId = r.creditorId ?? null;
+  const t = team(s, teamId);
+
+  if (choice === 'shield') {
+    const at = t.cards.indexOf('shield');
+    if (at === -1) fail('NO_SUCH_CARD', 'You do not hold a Shield card');
+    t.cards.splice(at, 1);
+    property(s, index).locked = false;
+    ev.push({ type: 'CARD_USED', teamId, card: 'shield' });
+    ev.push({ type: 'SHIELD_USED', teamId });
+    return openTurnEnd(s, now, rng, ev);
+  }
+
+  if (choice === 'duel') {
+    const drawn = drawQuestion(s, rng, 'buy', index);
+    if (!drawn) {
+      const amount = computeRent(s, index, { applyArmedDouble: true }).amount;
+      return payRent(s, teamId, index, creditorId, amount, now, rng, ev);
+    }
+    if (!s.turn) return;
+    s.turn.resolve = {
+      kind: 'duel_question',
+      index,
+      creditorId: creditorId ?? undefined,
+      questionId: drawn.question.id,
+      optionOrder: drawn.optionOrder,
+      hiddenOptions: [],
+    };
+    setPhase(s, 'RESOLVE', PHASE_SECONDS.duelQuestion, now);
+    ev.push({ type: 'QUESTION_ASKED', teamId, kind: 'duel', index });
+    return;
+  }
+
+  const amount = computeRent(s, index, { applyArmedDouble: true }).amount;
+  payRent(s, teamId, index, creditorId, amount, now, rng, ev);
+}
+
+/** Rent is paid; a licence follows only when the full amount lands. */
+function payRent(
+  s: RoomState,
+  teamId: TeamId,
+  index: TileIndex,
+  creditorId: TeamId | null,
+  amount: number,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
+  const c = componentAt(index);
+  const owner = creditorId ? s.teams[creditorId] : undefined;
+  // An armed Double Rent card is consumed only when rent is actually charged.
+  if (owner?.armedDouble) owner.armedDouble = false;
+
+  const outcome = charge(s, teamId, amount, 'rent', `rent for ${c?.name ?? index}`, now, creditorId, ev);
+
+  if (outcome.kind === 'paid') {
+    property(s, index).locked = false;
+    grantLicence(s, teamId, index);
+    ev.push({ type: 'LICENCE_GRANTED', teamId, index });
+    ev.push({ type: 'RENT_PAID', teamId, creditorId: creditorId ?? teamId, amount, licenceGranted: true });
+    return openTurnEnd(s, now, rng, ev);
+  }
+
+  if (outcome.kind === 'debt') {
+    const debt = s.debts[teamId];
+    if (debt) {
+      debt.lockedIndex = index;
+      debt.licenceIndex = index;
+    }
+    // The turn moves on while the debt window runs.
+    return endTurn(s, now, rng, ev);
+  }
+
+  property(s, index).locked = false;
+  ev.push({ type: 'RENT_PAID', teamId, creditorId: creditorId ?? teamId, amount: outcome.paid, licenceGranted: false });
+  return endTurn(s, now, rng, ev);
+}
+
+function payPenalty(
+  s: RoomState,
+  teamId: TeamId,
+  amount: number,
+  reason: LedgerReason,
+  detail: string,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
+  const outcome = charge(s, teamId, amount, reason, detail, now, null, ev);
+  if (outcome.kind === 'debt') return endTurn(s, now, rng, ev);
+  openTurnEnd(s, now, rng, ev);
+}
+
+// ---------------------------------------------------------------------------
+// Hackathon
+// ---------------------------------------------------------------------------
+
+function startHackathon(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  const drawn = drawQuestion(s, rng, 'hackathon');
+  if (!drawn) return openTurnEnd(s, now, rng, ev);
+  s.hackathon = {
+    questionId: drawn.question.id,
+    deadline: now + HACKATHON_SECONDS * 1000,
+    attempted: [],
+    winnerId: null,
+  };
+  if (s.turn) {
+    s.turn.resolve = { kind: 'hackathon', index: 20, questionId: drawn.question.id, optionOrder: drawn.optionOrder };
+    setPhase(s, 'RESOLVE', HACKATHON_SECONDS, now);
+  }
+  ev.push({ type: 'HACKATHON_STARTED', questionId: drawn.question.id });
+}
+
+function hackathonAnswer(s: RoomState, teamId: TeamId, option: number, now: number, ev: GameEvent[]): void {
+  const h = s.hackathon;
+  if (!h) fail('WRONG_PHASE', 'No hackathon is running');
+  requireTeam(s, teamId);
+  if (h.attempted.includes(teamId)) fail('ALREADY_ATTEMPTED', 'One attempt per team');
+  h.attempted.push(teamId);
+  if (h.winnerId !== null) return;
+  const question = findQuestion(s, h.questionId);
+  const order = s.turn?.resolve?.optionOrder;
+  if (!question || !order) return;
+  if (!isCorrect(question, order, option)) return;
+  h.winnerId = teamId;
+  team(s, teamId).correctAnswers += 1;
+  credit(s, teamId, HACKATHON_REWARD, 'hackathon_reward', 'first correct hackathon answer', now);
+  ev.push({ type: 'HACKATHON_WON', teamId, amount: HACKATHON_REWARD });
+  ev.push({
+    type: 'CASH_CHANGED',
+    teamId,
+    delta: HACKATHON_REWARD,
+    reason: 'hackathon_reward',
+    detail: 'hackathon',
+  });
+  autoSettleDebt(s, teamId, now, ev);
+}
+
+function closeHackathon(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  if (!s.hackathon) return;
+  const winnerId = s.hackathon.winnerId;
+  s.hackathon = null;
+  ev.push({ type: 'HACKATHON_ENDED', winnerId });
+  openTurnEnd(s, now, rng, ev);
+}
+
+// ---------------------------------------------------------------------------
+// Turn end
+// ---------------------------------------------------------------------------
+
+/** Opens the short window for licences, mortgages and redemptions. */
+function openTurnEnd(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  turn.resolve = null;
+  if (isInDebt(s, turn.teamId)) return endTurn(s, now, rng, ev);
+  setPhase(s, 'TURN_END', PHASE_SECONDS.turnEnd, now);
+}
+
+function endTurn(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  const finished = turn.teamId;
+  ev.push({ type: 'TURN_ENDED', teamId: finished });
+
+  const nextId = nextTeamInRound(s, finished);
+  if (nextId !== null) {
+    return startTurnFor(s, nextId, turn.round, now, rng, ev);
+  }
+
+  const nextRound = turn.round + 1;
+  if (!canStartRound(s, nextRound, now)) {
+    s.turn = null;
+    return endPlay(s, now, ev);
+  }
+  applyMarketShift(s, nextRound, rng, ev);
+  ev.push({ type: 'ROUND_STARTED', round: nextRound });
+  const first = activeTeams(s)[0];
+  if (!first) {
+    s.turn = null;
+    return endPlay(s, now, ev);
+  }
+  startTurnFor(s, first.id, nextRound, now, rng, ev);
+}
+
+/** A debtor whose own turn arrives must settle first. */
+function startTurnFor(s: RoomState, teamId: TeamId, round: number, now: number, rng: Rng, ev: GameEvent[]): void {
+  if (isInDebt(s, teamId)) resolveDebtNow(s, teamId, now, ev);
+  beginTurn(s, teamId, round, now, ev);
+  void rng;
+}
+
+// ---------------------------------------------------------------------------
+// Property management
+// ---------------------------------------------------------------------------
+
+function buyLicence(s: RoomState, teamId: TeamId, index: TileIndex, now: number, ev: GameEvent[]): void {
+  const turn = requireTurn(s, teamId);
+  if (turn.phase === 'RESOLVE' && turn.resolve) {
+    fail('WRONG_PHASE', 'A licence cannot be bought while your question is open');
+  }
+  requireNotInDebt(s, teamId);
+  const c = componentAt(index);
+  if (!c) fail('NOT_A_COMPONENT', 'That tile has no licence');
+  if (hasBuildRight(s, teamId, index)) fail('HAS_BUILD_RIGHT', 'You already have the right to build this');
+  const price = licencePrice(c.price);
+  if (availableCash(s, teamId) < price) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
+  credit(s, teamId, -price, 'licence', `licence for ${c.name}`, now);
+  grantLicence(s, teamId, index);
+  ev.push({ type: 'LICENCE_BOUGHT', teamId, index, price });
+  ev.push({ type: 'CASH_CHANGED', teamId, delta: -price, reason: 'licence', detail: c.name });
+}
+
+function mortgageCommand(s: RoomState, teamId: TeamId, index: TileIndex, now: number, ev: GameEvent[]): void {
+  const t = requireTeam(s, teamId);
+  const ownTurn = s.turn?.teamId === teamId;
+  const inDebt = isInDebt(s, teamId);
+  if (!ownTurn && !inDebt) fail('WRONG_PHASE', 'Mortgage during your own turn or your debt window');
+  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve) {
+    fail('WRONG_PHASE', 'A component cannot be mortgaged while your question is open');
+  }
+  const p = property(s, index);
+  if (p.ownerId !== teamId) fail('NOT_YOURS', 'You do not own that component');
+  if (p.mortgaged) fail('ALREADY_MORTGAGED', 'That component is already mortgaged');
+  if (p.locked) fail('LOCKED', 'That component is locked while rent is being resolved');
+  mortgage(s, teamId, index, now, ev);
+  void t;
+  autoSettleDebt(s, teamId, now, ev);
+}
+
+function redeem(s: RoomState, teamId: TeamId, index: TileIndex, now: number, ev: GameEvent[]): void {
+  requireTurn(s, teamId);
+  requireNotInDebt(s, teamId);
+  if (s.turn?.phase === 'RESOLVE' && s.turn.resolve) {
+    fail('WRONG_PHASE', 'A component cannot be redeemed while your question is open');
+  }
+  const p = property(s, index);
+  const c = componentAt(index);
+  if (!c) fail('NOT_A_COMPONENT', 'That tile cannot be redeemed');
+  if (p.ownerId !== teamId) fail('NOT_YOURS', 'You do not own that component');
+  if (!p.mortgaged) fail('NOT_MORTGAGED', 'That component is not mortgaged');
+  const cost = redeemCost(c.price);
+  if (availableCash(s, teamId) < cost) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
+  credit(s, teamId, -cost, 'redeem', `redeemed ${c.name}`, now);
+  p.mortgaged = false;
+  ev.push({ type: 'REDEEMED', teamId, index, cost });
+  ev.push({ type: 'CASH_CHANGED', teamId, delta: -cost, reason: 'redeem', detail: c.name });
+}
+
+function declareBankruptcy(s: RoomState, teamId: TeamId, now: number, ev: GameEvent[]): void {
+  const t = requireTeam(s, teamId);
+  if (s.auction?.highestBidderId === teamId) {
+    fail('HOLDS_HIGHEST_BID', 'You cannot declare bankruptcy while holding the highest bid');
+  }
+  for (const trade of s.trades) {
+    if (trade.fromTeamId === teamId && (trade.status === 'open' || trade.status === 'countered')) {
+      trade.status = 'cancelled';
+      ev.push({ type: 'TRADE_CANCELLED', threadId: trade.id, reason: 'bankruptcy declared' });
+    }
+  }
+  for (const p of ownedBy(s, teamId)) {
+    if (!p.mortgaged && !p.locked) mortgage(s, teamId, p.index, now, ev);
+  }
+  const debt = s.debts[teamId];
+  if (debt) {
+    const paid = Math.min(t.cash, debt.amount);
+    if (paid > 0) {
+      credit(s, teamId, -paid, 'debt_settlement', 'bankruptcy settlement', now);
+      if (debt.creditorId && s.teams[debt.creditorId]) {
+        credit(s, debt.creditorId, paid, 'debt_settlement', 'bankruptcy settlement', now);
+      }
+    }
+    if (debt.lockedIndex !== undefined) property(s, debt.lockedIndex).locked = false;
+    delete s.debts[teamId];
+    ev.push({ type: 'DEBT_SETTLED', teamId, paid, shortfall: debt.amount - paid });
+  }
+  if (t.cash > 0) {
+    credit(s, teamId, -t.cash, 'bankruptcy', 'declared bankruptcy', now);
+  }
+  markBankrupt(s, teamId, ev);
+}
+
+function hostAdjustCash(s: RoomState, teamId: TeamId, delta: number, detail: string, now: number, ev: GameEvent[]): void {
+  const t = requireTeam(s, teamId);
+  if (!Number.isInteger(delta)) fail('INVALID_INPUT', 'A correction must be a whole number of credits');
+  const applied = delta < 0 ? -Math.min(t.cash, -delta) : delta;
+  credit(s, teamId, applied, 'host_correction', detail, now);
+  ev.push({ type: 'HOST_CORRECTION', teamId, delta: applied, detail });
+  ev.push({ type: 'CASH_CHANGED', teamId, delta: applied, reason: 'host_correction', detail });
+  autoSettleDebt(s, teamId, now, ev);
+}
+
+// ---------------------------------------------------------------------------
+// Trading
+// ---------------------------------------------------------------------------
+
+let threadCounter = 0;
+function newThreadId(s: RoomState): string {
+  threadCounter += 1;
+  return `${s.id}-t${s.trades.length}-${threadCounter}`;
+}
+
+function liveOutgoing(s: RoomState, teamId: TeamId) {
+  return s.trades.find(
+    (t) => t.fromTeamId === teamId && (t.status === 'open' || t.status === 'countered'),
+  );
+}
+
+function findThread(s: RoomState, threadId: string) {
+  const thread = s.trades.find((t) => t.id === threadId);
+  if (!thread) fail('TRADE_NOT_FOUND', 'That offer no longer exists');
+  return thread;
+}
+
+function sendTrade(
+  s: RoomState,
+  teamId: TeamId,
+  toTeamId: TeamId,
+  from: TradeSide,
+  to: TradeSide,
+  note: string,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
+  requireTeam(s, teamId);
+  if (s.stage !== 'PLAY') fail('WRONG_STAGE', 'Trading is only open during PLAY');
+  if (liveOutgoing(s, teamId)) fail('TRADE_SLOT_TAKEN', 'You already have an open offer');
+  if (isInDebt(s, teamId) && from.cash > 0) fail('IN_DEBT', 'A team in debt may not offer cash');
+  const problem = validateTrade(s, teamId, toTeamId, from, to, note);
+  if (problem) fail('TRADE_INVALID', problem);
+  const id = newThreadId(s);
+  s.trades.push({
+    id,
+    fromTeamId: teamId,
+    toTeamId,
+    from,
+    to,
+    note,
+    status: 'open',
+    deadline: now + TRADE_OFFER_SECONDS * 1000,
+    counters: 0,
+    broadcast: false,
+    responses: [],
+  });
+  ev.push({ type: 'TRADE_SENT', threadId: id, fromTeamId: teamId, toTeamId });
+  void rng;
+}
+
+function cancelTrade(s: RoomState, teamId: TeamId, threadId: string, ev: GameEvent[]): void {
+  const thread = findThread(s, threadId);
+  if (thread.fromTeamId !== teamId) fail('NOT_YOURS', 'Only the sender may cancel an offer');
+  if (thread.status !== 'open' && thread.status !== 'countered') {
+    fail('TRADE_NOT_FOUND', 'That offer is already closed');
+  }
+  thread.status = 'cancelled';
+  ev.push({ type: 'TRADE_CANCELLED', threadId, reason: 'cancelled by sender' });
+}
+
+function acceptTrade(s: RoomState, teamId: TeamId, threadId: string, now: number, ev: GameEvent[]): void {
+  const thread = findThread(s, threadId);
+  if (thread.status !== 'open' && thread.status !== 'countered') {
+    fail('TRADE_NOT_FOUND', 'That offer is already closed');
+  }
+  if (thread.broadcast) fail('TRADE_INVALID', 'Respond to a broadcast with a response, not an accept');
+  const responder = thread.status === 'countered' ? thread.fromTeamId : thread.toTeamId;
+  if (teamId !== responder) fail('NOT_YOURS', 'That offer is not yours to accept');
+
+  // Re-check atomically: ownership, cash and card limits may have changed.
+  const problem = validateTrade(s, thread.fromTeamId, thread.toTeamId as TeamId, thread.from, thread.to, thread.note);
+  if (problem) {
+    thread.status = 'cancelled';
+    ev.push({ type: 'TRADE_CANCELLED', threadId, reason: problem });
+    fail('TRADE_INVALID', problem);
+  }
+  executeTrade(s, thread.fromTeamId, thread.toTeamId as TeamId, thread.from, thread.to, now, ev);
+  thread.status = 'accepted';
+  ev.push({ type: 'TRADE_ACCEPTED', threadId });
+  autoSettleDebt(s, thread.fromTeamId, now, ev);
+  autoSettleDebt(s, thread.toTeamId as TeamId, now, ev);
+}
+
+function rejectTrade(s: RoomState, teamId: TeamId, threadId: string, ev: GameEvent[]): void {
+  const thread = findThread(s, threadId);
+  if (thread.status !== 'open' && thread.status !== 'countered') {
+    fail('TRADE_NOT_FOUND', 'That offer is already closed');
+  }
+  const responder = thread.status === 'countered' ? thread.fromTeamId : thread.toTeamId;
+  if (teamId !== responder) fail('NOT_YOURS', 'That offer is not yours to reject');
+  thread.status = 'rejected';
+  ev.push({ type: 'TRADE_REJECTED', threadId });
+}
+
+function counterTrade(
+  s: RoomState,
+  teamId: TeamId,
+  threadId: string,
+  from: TradeSide,
+  to: TradeSide,
+  note: string,
+  now: number,
+  ev: GameEvent[],
+): void {
+  const thread = findThread(s, threadId);
+  if (thread.status !== 'open') fail('TRADE_NOT_FOUND', 'That offer cannot be countered');
+  if (thread.broadcast) fail('TRADE_INVALID', 'Use a broadcast response instead');
+  if (teamId !== thread.toTeamId) fail('NOT_YOURS', 'Only the receiver may counter');
+  if (thread.counters >= 1) fail('ALREADY_COUNTERED', 'An offer may be countered once');
+  const problem = validateTrade(s, thread.fromTeamId, teamId, from, to, note);
+  if (problem) fail('TRADE_INVALID', problem);
+  thread.from = from;
+  thread.to = to;
+  thread.note = note;
+  thread.counters += 1;
+  thread.status = 'countered';
+  thread.deadline = now + TRADE_OFFER_SECONDS * 1000;
+  ev.push({ type: 'TRADE_COUNTERED', threadId, teamId });
+}
+
+/** A debtor's one offer to every team at once. */
+function broadcastOffer(
+  s: RoomState,
+  teamId: TeamId,
+  items: TradeSide,
+  askingCash: number,
+  note: string,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
+  requireTeam(s, teamId);
+  const debt = s.debts[teamId];
+  if (!debt) fail('NO_DEBT', 'Only a team in debt may broadcast an offer');
+  if (liveOutgoing(s, teamId)) fail('TRADE_SLOT_TAKEN', 'You already have an open offer');
+  if (items.cash > 0) fail('TRADE_INVALID', 'A broadcast offers items for cash, not cash for cash');
+  const others = activeTeams(s).filter((t) => t.id !== teamId);
+  const sample = others[0];
+  if (!sample) fail('TRADE_INVALID', 'There is nobody to offer to');
+  const problem = validateTrade(s, teamId, sample.id, items, { ...emptySide(), cash: askingCash }, note);
+  if (problem) fail('TRADE_INVALID', problem);
+  const id = newThreadId(s);
+  s.trades.push({
+    id,
+    fromTeamId: teamId,
+    toTeamId: 'ALL',
+    from: items,
+    to: { ...emptySide(), cash: askingCash },
+    note,
+    status: 'open',
+    deadline: debt.deadline,
+    counters: 0,
+    broadcast: true,
+    responses: [],
+  });
+  ev.push({ type: 'TRADE_SENT', threadId: id, fromTeamId: teamId, toTeamId: 'ALL' });
+  void rng;
+}
+
+function broadcastRespond(
+  s: RoomState,
+  teamId: TeamId,
+  threadId: string,
+  cash: number,
+  accepted: boolean,
+  now: number,
+  ev: GameEvent[],
+): void {
+  const thread = findThread(s, threadId);
+  if (!thread.broadcast || thread.status !== 'open') fail('TRADE_NOT_FOUND', 'That broadcast is closed');
+  requireTeam(s, teamId);
+  if (teamId === thread.fromTeamId) fail('NOT_YOURS', 'You cannot respond to your own broadcast');
+  if (thread.responses.some((r) => r.teamId === teamId)) fail('ALREADY_RESPONDED', 'One response per team');
+  const amount = accepted ? thread.to.cash : cash;
+  if (!Number.isInteger(amount) || amount <= 0) fail('INVALID_INPUT', 'Offer a whole number of credits');
+  if (amount > availableCash(s, teamId)) fail('INSUFFICIENT_FUNDS', 'You do not have that much free cash');
+  const problem = validateTrade(s, thread.fromTeamId, teamId, thread.from, { ...emptySide(), cash: amount }, thread.note);
+  if (problem) fail('TRADE_INVALID', problem);
+  thread.responses.push({ teamId, cash: amount, accepted, at: now });
+  ev.push({ type: 'BROADCAST_RESPONDED', threadId, teamId, cash: amount });
+}
+
+function broadcastPick(
+  s: RoomState,
+  teamId: TeamId,
+  threadId: string,
+  responderId: TeamId,
+  now: number,
+  ev: GameEvent[],
+): void {
+  const thread = findThread(s, threadId);
+  if (!thread.broadcast || thread.status !== 'open') fail('TRADE_NOT_FOUND', 'That broadcast is closed');
+  if (teamId !== thread.fromTeamId) fail('NOT_YOURS', 'Only the debtor picks a response');
+  const response = thread.responses.find((r) => r.teamId === responderId);
+  if (!response) fail('TRADE_NOT_FOUND', 'That team has not responded');
+  settleBroadcast(s, thread.id, response.teamId, response.cash, now, ev);
+}
+
+function settleBroadcast(
+  s: RoomState,
+  threadId: string,
+  buyerId: TeamId,
+  cash: number,
+  now: number,
+  ev: GameEvent[],
+): void {
+  const thread = s.trades.find((t) => t.id === threadId);
+  if (!thread) return;
+  const to: TradeSide = { ...emptySide(), cash };
+  const problem = validateTrade(s, thread.fromTeamId, buyerId, thread.from, to, thread.note);
+  if (problem) {
+    thread.status = 'cancelled';
+    ev.push({ type: 'TRADE_CANCELLED', threadId, reason: problem });
+    return;
+  }
+  executeTrade(s, thread.fromTeamId, buyerId, thread.from, to, now, ev);
+  thread.status = 'accepted';
+  ev.push({ type: 'TRADE_ACCEPTED', threadId });
+  autoSettleDebt(s, thread.fromTeamId, now, ev);
+}
+
+// ---------------------------------------------------------------------------
+// Debt resolution
+// ---------------------------------------------------------------------------
+
+/**
+ * Closes a debt window: resolve any emergency broadcast, cancel the debtor's
+ * other offers, then auto-mortgage cheapest first.
+ */
+function resolveDebtNow(s: RoomState, teamId: TeamId, now: number, ev: GameEvent[]): void {
+  const debt = s.debts[teamId];
+  if (!debt) return;
+
+  const broadcast = s.trades.find((t) => t.fromTeamId === teamId && t.broadcast && t.status === 'open');
+  if (broadcast) {
+    const best = [...broadcast.responses].sort((a, b) => b.cash - a.cash || a.at - b.at)[0];
+    if (best) {
+      settleBroadcast(s, broadcast.id, best.teamId, best.cash, now, ev);
+    } else {
+      broadcast.status = 'expired';
+      ev.push({ type: 'TRADE_EXPIRED', threadId: broadcast.id });
+    }
+  }
+
+  for (const trade of s.trades) {
+    if (trade.fromTeamId === teamId && (trade.status === 'open' || trade.status === 'countered')) {
+      trade.status = 'cancelled';
+      ev.push({ type: 'TRADE_CANCELLED', threadId: trade.id, reason: 'debt window closed' });
+    }
+  }
+
+  if (!s.debts[teamId]) return;
+  const lockedIndex = debt.lockedIndex;
+  const licenceIndex = debt.licenceIndex;
+  const outcome = forceSettleDebt(s, teamId, now, ev);
+  if (lockedIndex !== undefined) property(s, lockedIndex).locked = false;
+  if (outcome.kind === 'paid' && licenceIndex !== undefined) {
+    grantLicence(s, teamId, licenceIndex);
+    ev.push({ type: 'LICENCE_GRANTED', teamId, index: licenceIndex });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Time
+// ---------------------------------------------------------------------------
+
+/** Applies every timeout default. Called by the server on a timer. */
+function tick(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  for (const trade of s.trades) {
+    if ((trade.status === 'open' || trade.status === 'countered') && !trade.broadcast && now >= trade.deadline) {
+      trade.status = 'expired';
+      ev.push({ type: 'TRADE_EXPIRED', threadId: trade.id });
+    }
+  }
+
+  for (const [teamId, debt] of Object.entries(s.debts)) {
+    if (now >= debt.deadline) resolveDebtNow(s, teamId, now, ev);
+  }
+
+  if (s.auction && now >= s.auction.deadline) {
+    closeAuction(s, now, ev);
+    if (s.turn?.resolve?.kind === 'auction') openTurnEnd(s, now, rng, ev);
+  }
+
+  if (s.hackathon && now >= s.hackathon.deadline) {
+    closeHackathon(s, now, rng, ev);
+  }
+
+  const turn = s.turn;
+  if (!turn || s.stage !== 'PLAY' || now < turn.deadline) return;
+
+  switch (turn.phase) {
+    case 'ROLL':
+      return roll(s, turn.teamId, now, rng, ev);
+    case 'REROLL_PROMPT':
+      return moveAndResolve(s, now, rng, ev);
+    case 'CARD_DISCARD': {
+      const card = turn.pendingCard;
+      if (card) {
+        const t = team(s, turn.teamId);
+        const at = t.cards.lastIndexOf(card);
+        if (at !== -1) t.cards.splice(at, 1);
+        turn.pendingCard = null;
+        ev.push({ type: 'CARD_DISCARDED', teamId: turn.teamId, card });
+      }
+      return openTurnEnd(s, now, rng, ev);
+    }
+    case 'TURN_END':
+      return endTurn(s, now, rng, ev);
+    case 'RESOLVE':
+      return resolveTimeout(s, now, rng, ev);
+    default:
+      return;
+  }
+}
+
+function resolveTimeout(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  const r = turn?.resolve;
+  if (!turn || !r) return;
+  switch (r.kind) {
+    case 'buy_question':
+    case 'duel_question':
+    case 'penalty_question':
+      ev.push({ type: 'ANSWERED', teamId: turn.teamId, correct: false });
+      return settleQuestion(s, turn.teamId, false, now, rng, ev);
+    case 'buy_or_pass':
+      return startAuction(s, r.index, turn.teamId, now, rng, ev);
+    case 'rent_choice':
+      return rentChoice(s, turn.teamId, 'pay', now, rng, ev);
+    case 'mystery_choice':
+      return openTurnEnd(s, now, rng, ev);
+    case 'auction':
+      closeAuction(s, now, ev);
+      return openTurnEnd(s, now, rng, ev);
+    case 'hackathon':
+      return closeHackathon(s, now, rng, ev);
+    default:
+      return openTurnEnd(s, now, rng, ev);
+  }
+}
+
+export { playElapsedMs };
+export const __internals = { closeAuction, resolveDebtNow, COMPONENTS };
