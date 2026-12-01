@@ -91,6 +91,7 @@ export function createRoom(options: {
     marketShifted: false,
     chanceDeck: [],
     submissions: {},
+    scoring: {},
     chat: [],
     ledger: [],
     playStartedAt: null,

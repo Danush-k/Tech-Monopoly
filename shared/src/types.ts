@@ -336,6 +336,14 @@ export interface Score {
   passedFeatures: number;
 }
 
+/** Marks a judge awards outside a single feature. */
+export interface TeamScoring {
+  changeMarks: number;
+  twistsVerified: number;
+  combosConfirmed: string[];
+  demoMarks: number;
+}
+
 export interface Combo {
   id: string;
   name: string;
@@ -451,6 +459,7 @@ export interface RoomState {
   marketShifted: boolean;
   chanceDeck: string[];
   submissions: Record<string, Submission>;
+  scoring: Record<TeamId, TeamScoring>;
   chat: ChatMessage[];
   ledger: LedgerEntry[];
   /** Epoch ms when PLAY started, or null. */
