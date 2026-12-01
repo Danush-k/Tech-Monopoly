@@ -9,3 +9,5 @@ export * from './content.js';
 export * from './commands.js';
 export * from './invariants.js';
 export * from './apply.js';
+export * from './testing.js';
+export * from './simulation.js';
