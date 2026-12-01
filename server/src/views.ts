@@ -7,8 +7,11 @@ import {
   type PublicQuestion,
   type Role,
   type RoomState,
+  type Submission,
   type TeamId,
   findQuestion,
+  rank,
+  round2,
 } from '@tm/shared';
 
 export interface PublicTeam {
@@ -57,6 +60,11 @@ export interface ClientView {
   /** Only present for the viewing team. */
   me: MeView | null;
   ledgerTail: RoomState['ledger'];
+  /** A team sees only its own submissions; judges, hosts and organisers see all. */
+  submissions: Submission[];
+  scoring: RoomState['scoring'];
+  /** Live standings, so every screen shows the same numbers. */
+  standings: { teamId: TeamId; provisional: number; final: number; passedFeatures: number; netWorth: number; tied: boolean }[];
 }
 
 export interface PublicTurn {
@@ -187,7 +195,25 @@ export function viewFor(state: RoomState, role: Role, teamId: TeamId | undefined
         }
       : null,
     ledgerTail: state.ledger.slice(-LEDGER_TAIL),
+    submissions: submissionsFor(state, role, teamId),
+    scoring: state.scoring,
+    standings: rank([state]).map((row) => ({
+      teamId: row.score.teamId,
+      provisional: round2(row.score.provisional),
+      final: round2(row.score.final),
+      passedFeatures: row.score.passedFeatures,
+      netWorth: row.score.netWorth,
+      tied: row.tied,
+    })),
   };
+}
+
+/** A team never sees another team's work. */
+function submissionsFor(state: RoomState, role: Role, teamId: TeamId | undefined): Submission[] {
+  const all = Object.values(state.submissions);
+  if (role === 'judge' || role === 'host' || role === 'organiser') return all;
+  if (!teamId) return [];
+  return all.filter((submission) => submission.teamId === teamId);
 }
 
 /** A hard guarantee, asserted in tests: no payload ever carries an answer. */

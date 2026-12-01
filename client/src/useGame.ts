@@ -51,6 +51,30 @@ export interface ClientView {
   } | null;
   me: { id: string; cards: string[]; mission: string | null; twists: string[]; correctAnswers: number } | null;
   ledgerTail: { seq: number; teamId: string; delta: number; reason: string; detail: string; at: number }[];
+  submissions: ClientSubmission[];
+  scoring: Record<string, { changeMarks: number; twistsVerified: number; combosConfirmed: string[]; demoMarks: number }>;
+  standings: { teamId: string; provisional: number; final: number; passedFeatures: number; netWorth: number; tied: boolean }[];
+}
+
+export interface ClientSubmission {
+  teamId: string;
+  index: number;
+  status: string;
+  plan: string;
+  design: string;
+  buildLink: string;
+  buildPrompts: string;
+  testNormal: string;
+  testFailure: string;
+  explainMemberId: string | null;
+  submittedAt: number | null;
+  approvedAt: number | null;
+  autoApproved: boolean;
+  judgeComment: string;
+  marks: Record<string, number>;
+  passTestYes: boolean;
+  scoredByJudgeId: string | null;
+  history: { at: number; judgeId: string; action: string; detail: string }[];
 }
 
 const MAX_LOG = 60;
