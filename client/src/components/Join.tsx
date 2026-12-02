@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 import { Die } from './DieSvg.js';
 
 type Role = 'team' | 'spectator' | 'judge' | 'host' | 'organiser';
@@ -31,6 +32,15 @@ export function Join({
 
   return (
     <div className="join-page">
+      <div className="join-floaters" aria-hidden="true">
+        <div className="join-floater f1"><ComponentLogo index={6} size={46} /></div>
+        <div className="join-floater f2"><MysteryLogo mystery="treasure" /></div>
+        <div className="join-floater f3"><ComponentLogo index={29} size={44} /></div>
+        <div className="join-floater f4"><MysteryLogo mystery="chance" /></div>
+        <div className="join-floater f5"><ComponentLogo index={37} size={46} /></div>
+        <div className="join-floater f6"><CornerLogo corner="hackathon" /></div>
+      </div>
+
       <div className="join-hero">
         <div className="join-die-float" aria-hidden="true">
           <Die value={5} />
@@ -117,12 +127,11 @@ export function Join({
       </form>
 
       <div className="join-ambient" aria-hidden="true">
-        <span>🚀</span>
-        <span>🎁</span>
-        <span>❓</span>
-        <span>⚡</span>
-        <span>💳</span>
-        <span>🛡️</span>
+        <MysteryLogo mystery="treasure" />
+        <MysteryLogo mystery="chance" />
+        <MysteryLogo mystery="server_glitch" />
+        <ComponentLogo index={29} size={22} />
+        <ComponentLogo index={8} size={22} />
       </div>
     </div>
   );

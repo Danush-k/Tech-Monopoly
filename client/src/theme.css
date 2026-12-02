@@ -2470,6 +2470,69 @@ button:not(:disabled):active {
 
 .join-page {
   animation: screen-fade-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--glow) 80%, transparent) 0%, transparent 56%),
+    radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.08) 0%, transparent 42%),
+    radial-gradient(circle at 82% 78%, rgba(242, 180, 65, 0.07) 0%, transparent 45%),
+    var(--bg);
+}
+
+.join-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='1.1' opacity='0.055'%3E%3Cpath d='M0 50h70l25 25h75M260 95h-80l-25-25h-45M35 260v-80l25-25v-50M215 0v70l-25 25v65'/%3E%3Ccircle cx='95' cy='75' r='3.5' fill='%23ffffff'/%3E%3Ccircle cx='170' cy='75' r='3.5' fill='%23ffffff'/%3E%3Ccircle cx='60' cy='155' r='3.5' fill='%23ffffff'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 84px 84px, 84px 84px, 260px 260px;
+  mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.95) 20%, transparent 86%);
+}
+
+.join-floaters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.join-floater {
+  position: absolute;
+  opacity: 0.16;
+  filter: blur(0.4px);
+  animation: floater-drift 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.join-floater.f1 { top: 14%; left: 12%; animation-delay: 0s; }
+.join-floater.f2 { top: 22%; right: 13%; animation-delay: -1.4s; }
+.join-floater.f3 { bottom: 20%; left: 16%; animation-delay: -2.8s; }
+.join-floater.f4 { bottom: 18%; right: 15%; animation-delay: -4.2s; }
+.join-floater.f5 { top: 52%; left: 8%; animation-delay: -5.1s; }
+.join-floater.f6 { top: 50%; right: 8%; animation-delay: -3.3s; }
+
+@keyframes floater-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+  50% { transform: translate3d(0, -10px, 0) rotate(4deg); }
+}
+
+.join-ambient {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 18px;
+  opacity: 0.55;
+}
+
+.join-ambient svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (max-width: 720px) {
+  .join-floaters { display: none; }
 }
 
 .join-hero {
