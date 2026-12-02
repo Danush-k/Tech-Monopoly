@@ -56,14 +56,23 @@ export function TradeComposer({
   const liveIssue = valueProblem(mine, theirs);
 
   const submit = async (): Promise<void> => {
-    const ack = await send({
-      type: 'SEND_TRADE',
-      teamId: me.id,
-      toTeamId: partner,
-      from: mine,
-      to: theirs,
-      note,
-    });
+    const ack = existing
+      ? await send({
+          type: 'COUNTER_TRADE',
+          teamId: me.id,
+          threadId: existing.id,
+          from: mine,
+          to: theirs,
+          note,
+        })
+      : await send({
+          type: 'SEND_TRADE',
+          teamId: me.id,
+          toTeamId: partner,
+          from: mine,
+          to: theirs,
+          note,
+        });
     if (ack.ok) onClose();
     else setError(ack.error?.message ?? 'The server refused that offer');
   };
@@ -74,7 +83,9 @@ export function TradeComposer({
         <button type="button" className="trade-close" aria-label="Close" onClick={onClose}>
           &times;
         </button>
-        <h3 style={{ textAlign: 'center', margin: '0 0 18px' }}>Create a trade</h3>
+        <h3 style={{ textAlign: 'center', margin: '0 0 18px' }}>
+          {existing ? 'Counter trade offer' : 'Create a trade'}
+        </h3>
 
         <div className="trade-grid">
           <SideEditor
@@ -278,7 +289,15 @@ function SideEditor({
   );
 }
 
-export function TradeInbox({ view, onClose }: { view: ClientView; onClose: () => void }): JSX.Element | null {
+export function TradeInbox({
+  view,
+  onCounter,
+  onClose,
+}: {
+  view: ClientView;
+  onCounter?: (threadId: string) => void;
+  onClose: () => void;
+}): JSX.Element | null {
   const me = view.me;
   const modalRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(modalRef);
@@ -288,7 +307,14 @@ export function TradeInbox({ view, onClose }: { view: ClientView; onClose: () =>
 
   return (
     <div className="backdrop" onClick={onClose}>
-      <div className="modal" style={{ width: 'min(680px, 100%)' }} onClick={(event) => event.stopPropagation()}>
+      <div
+        ref={modalRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        style={{ width: 'min(680px, 100%)' }}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="row">
           <h3 style={{ margin: 0 }}>Open trades</h3>
           <button type="button" onClick={onClose}>Close</button>
@@ -298,23 +324,52 @@ export function TradeInbox({ view, onClose }: { view: ClientView; onClose: () =>
           const iRespond =
             (trade.status === 'open' && trade.toTeamId === me.id) ||
             (trade.status === 'countered' && trade.fromTeamId === me.id);
+          const fromTeam = view.teams.find((t) => t.id === trade.fromTeamId);
+          const toTeam = trade.toTeamId === 'ALL' ? undefined : view.teams.find((t) => t.id === trade.toTeamId);
           return (
             <div key={trade.id} className="trade-col" style={{ marginTop: 10 }}>
               <div className="row">
-                <strong>
-                  {nameOf(view, trade.fromTeamId)} &rarr;{' '}
-                  {trade.toTeamId === 'ALL' ? 'everyone' : nameOf(view, trade.toTeamId)}
-                </strong>
+                <span className="row" style={{ gap: 6 }}>
+                  {fromTeam && (
+                    <span className="team-badge" style={{ background: teamColour(fromTeam.order, fromTeam.id), width: 20, height: 20, fontSize: 10 }}>
+                      {teamInitials(fromTeam.name)}
+                    </span>
+                  )}
+                  <strong>{nameOf(view, trade.fromTeamId)}</strong>
+                  <span className="muted">&rarr;</span>
+                  {toTeam && (
+                    <span className="team-badge" style={{ background: teamColour(toTeam.order, toTeam.id), width: 20, height: 20, fontSize: 10 }}>
+                      {teamInitials(toTeam.name)}
+                    </span>
+                  )}
+                  <strong>{trade.toTeamId === 'ALL' ? 'Everyone' : nameOf(view, trade.toTeamId)}</strong>
+                </span>
                 <span className="tag">{trade.status}</span>
               </div>
-              <p className="muted">{describe(trade.from)} for {describe(trade.to)}</p>
-              {trade.note && <p className="muted">&ldquo;{trade.note}&rdquo;</p>}
-              <div className="row">
+
+              <div className="trade-inbox-sides">
+                <TradeSideChips label="Offers" side={trade.from} />
+                <TradeSideChips label="For" side={trade.to} />
+              </div>
+
+              {trade.note && <p className="muted" style={{ margin: '4px 0' }}>&ldquo;{trade.note}&rdquo;</p>}
+              <div className="row" style={{ justifyContent: 'flex-start', gap: 8, marginTop: 6 }}>
                 {iRespond && !trade.broadcast && (
                   <>
                     <button type="button" className="primary" onClick={() => void send({ type: 'ACCEPT_TRADE', teamId: me.id, threadId: trade.id })}>
                       Accept
                     </button>
+                    {onCounter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onCounter(trade.id);
+                        }}
+                      >
+                        Counter
+                      </button>
+                    )}
                     <button type="button" onClick={() => void send({ type: 'REJECT_TRADE', teamId: me.id, threadId: trade.id })}>
                       Reject
                     </button>
@@ -358,10 +413,33 @@ export function TradeInbox({ view, onClose }: { view: ClientView; onClose: () =>
   );
 }
 
-function describe(side: { cash: number; components: number[]; cards: string[] }): string {
-  const parts: string[] = [];
-  if (side.cash > 0) parts.push(`${side.cash} cr`);
-  for (const index of side.components) parts.push(componentAt(index)?.name ?? `tile ${index}`);
-  for (const card of side.cards) parts.push(cardLabel(card));
-  return parts.length > 0 ? parts.join(', ') : 'nothing';
+function TradeSideChips({
+  label,
+  side,
+}: {
+  label: string;
+  side: { cash: number; components: number[]; cards: string[] };
+}): JSX.Element {
+  const isEmpty = side.cash <= 0 && side.components.length === 0 && side.cards.length === 0;
+  return (
+    <div className="trade-chips-row">
+      <span className="muted" style={{ fontSize: 11, minWidth: 42 }}>{label}:</span>
+      {isEmpty ? (
+        <span className="muted" style={{ fontSize: 12 }}>Nothing</span>
+      ) : (
+        <div className="trade-chips">
+          {side.cash > 0 && <span className="trade-chip cash">{side.cash} cr</span>}
+          {side.components.map((idx) => (
+            <span key={idx} className="trade-chip">
+              <ComponentLogo index={idx} size={15} />
+              <span>{componentAt(idx)?.name ?? `Tile ${idx}`}</span>
+            </span>
+          ))}
+          {side.cards.map((c, i) => (
+            <span key={`${c}-${i}`} className="trade-chip">{cardLabel(c)}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

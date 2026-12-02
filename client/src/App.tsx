@@ -39,11 +39,27 @@ export function App(): JSX.Element {
     for (const t of view.teams) {
       if (t.colour) saveAppearance(t.id, t.colour);
     }
-  }, [view]);
+    if (session?.teamId) {
+      const mine = view.teams.find((t) => t.id === session.teamId);
+      if (mine?.colour) {
+        setMyColour(mine.colour);
+        setColourConfirmed(true);
+      } else if (mine && !mine.colour) {
+        try {
+          if (localStorage.getItem(`tm.colourConfirmed.${session.roomId}.${session.teamId}`) !== '1') {
+            setColourConfirmed(false);
+          }
+        } catch {
+          setColourConfirmed(false);
+        }
+      }
+    }
+  }, [view, session?.roomId, session?.teamId]);
 
   const [tab, setTab] = useState<'game' | 'build' | 'judge' | 'host' | 'results'>('game');
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
   const [showComposer, setShowComposer] = useState(false);
+  const [counterThreadId, setCounterThreadId] = useState<string | undefined>(undefined);
   const [showInbox, setShowInbox] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -54,7 +70,7 @@ export function App(): JSX.Element {
   const [colourConfirmed, setColourConfirmed] = useState<boolean>(() => {
     if (!session?.teamId) return true;
     try {
-      return localStorage.getItem(`tm.colourConfirmed.${session.teamId}`) === '1';
+      return localStorage.getItem(`tm.colourConfirmed.${session.roomId}.${session.teamId}`) === '1';
     } catch {
       return false;
     }
@@ -496,7 +512,7 @@ export function App(): JSX.Element {
                       setColourConfirmed(true);
                       void runAction({ type: 'SET_TEAM_COLOUR', teamId: me.id, colour: current });
                       try {
-                        localStorage.setItem(`tm.colourConfirmed.${me.id}`, '1');
+                        localStorage.setItem(`tm.colourConfirmed.${session.roomId}.${me.id}`, '1');
                       } catch {
                         // ignore
                       }
@@ -516,7 +532,7 @@ export function App(): JSX.Element {
                   onClick={() => {
                     setColourConfirmed(false);
                     try {
-                      localStorage.removeItem(`tm.colourConfirmed.${me.id}`);
+                      localStorage.removeItem(`tm.colourConfirmed.${session.roomId}.${me.id}`);
                     } catch {
                       // ignore
                     }
@@ -546,8 +562,26 @@ export function App(): JSX.Element {
       />
 
       {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} />}
-      {showComposer && <TradeComposer view={view} onClose={() => setShowComposer(false)} />}
-      {showInbox && <TradeInbox view={view} onClose={() => setShowInbox(false)} />}
+      {showComposer && (
+        <TradeComposer
+          view={view}
+          threadId={counterThreadId}
+          onClose={() => {
+            setShowComposer(false);
+            setCounterThreadId(undefined);
+          }}
+        />
+      )}
+      {showInbox && (
+        <TradeInbox
+          view={view}
+          onCounter={(threadId) => {
+            setCounterThreadId(threadId);
+            setShowComposer(true);
+          }}
+          onClose={() => setShowInbox(false)}
+        />
+      )}
       </div>
     </>
   );
