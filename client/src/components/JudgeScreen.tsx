@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { COMBOS, STEP_MARKS, componentAt } from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientSubmission, ClientView } from '../useGame.js';
+import { ComponentLogo } from './ComponentLogo.js';
 import { nameOf } from './Panels.js';
 
 const STEPS = Object.keys(STEP_MARKS) as (keyof typeof STEP_MARKS)[];
@@ -55,9 +56,13 @@ function ApprovalRow({
   const component = componentAt(submission.index);
   return (
     <div className="trade-col" style={{ marginTop: 8 }}>
-      <strong>
-        {nameOf(view, submission.teamId)} &mdash; {component?.name}
-      </strong>
+      <div className="row" style={{ justifyContent: 'flex-start', gap: 8 }}>
+        {component && <ComponentLogo index={component.index} size={20} />}
+        <strong>
+          {nameOf(view, submission.teamId)} &mdash; {component?.name}
+        </strong>
+        {component && <span className={`pill pill-${component.side}`}>{component.side}</span>}
+      </div>
       <p className="muted">Pass test: {component?.passTest}</p>
       <p><strong>Plan:</strong> {submission.plan}</p>
       <p><strong>Design:</strong> {submission.design}</p>
@@ -105,7 +110,11 @@ function ScoreCard({
   return (
     <div className="trade-col">
       <div className="row">
-        <strong>{nameOf(view, submission.teamId)} &mdash; {component?.name}</strong>
+        <span className="row" style={{ gap: 8 }}>
+          {component && <ComponentLogo index={component.index} size={20} />}
+          <strong>{nameOf(view, submission.teamId)} &mdash; {component?.name}</strong>
+          {component && <span className={`pill pill-${component.side}`}>{component.side}</span>}
+        </span>
         <span className={`status ${submission.status}`}>{submission.status.toLowerCase()}</span>
       </div>
       <p className="muted">Pass test: {component?.passTest}</p>

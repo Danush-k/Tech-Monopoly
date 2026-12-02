@@ -9,7 +9,7 @@ import {
 import { send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
-import { ComponentLogo } from './ComponentLogo.js';
+import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 import { cardLabel, nameOf } from './Panels.js';
 
 function secondsLeft(deadline: number, now: number): number {
@@ -408,13 +408,24 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
   if (!me || !turn || turn.resolveIndex === null) return null;
   const tile = tileAt(turn.resolveIndex);
   const isBlackMarket = tile.kind === 'mystery' && tile.mystery === 'black_market';
+  const mysteryKind = tile.kind === 'mystery' ? tile.mystery : 'mystery_box';
   const cost = isBlackMarket ? 100 : 50;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
 
   return (
     <div className="backdrop">
-      <div className="modal">
-        <h3>{isBlackMarket ? 'Black Market' : 'Mystery Box'}</h3>
+      <div className="modal property-modal">
+        <div className="property-modal-head">
+          <span className="property-modal-icon" aria-hidden="true">
+            <MysteryLogo mystery={mysteryKind} />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span className="pill" style={{ background: 'rgba(226, 200, 140, 0.14)', color: 'var(--accent)' }}>
+              SPECIAL TILE
+            </span>
+            <h3 style={{ marginTop: 4 }}>{isBlackMarket ? 'Black Market' : 'Mystery Box'}</h3>
+          </div>
+        </div>
         <p className="muted">
           {isBlackMarket
             ? `Pay ${cost} cr for one power card, hidden until you buy it.`
@@ -450,8 +461,18 @@ function DiscardModal({ view, now }: ModalProps): JSX.Element | null {
   if (!me || !turn) return null;
   return (
     <div className="backdrop">
-      <div className="modal">
-        <h3>Choose a card to discard</h3>
+      <div className="modal property-modal">
+        <div className="property-modal-head">
+          <span className="property-modal-icon" aria-hidden="true">
+            <MysteryLogo mystery="treasure" />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span className="pill" style={{ background: 'rgba(232, 112, 90, 0.16)', color: 'var(--danger)' }}>
+              CARD LIMIT
+            </span>
+            <h3 style={{ marginTop: 4 }}>Choose a card to discard</h3>
+          </div>
+        </div>
         <p className="muted">A team may hold two power cards. Pick the one to let go.</p>
         <div className="options">
           {me.cards.map((card, i) => (
@@ -478,8 +499,18 @@ function RerollModal({ view, now }: ModalProps): JSX.Element | null {
   if (!me || !turn) return null;
   return (
     <div className="backdrop">
-      <div className="modal">
-        <h3>Roll again?</h3>
+      <div className="modal property-modal">
+        <div className="property-modal-head">
+          <span className="property-modal-icon" aria-hidden="true">
+            <MysteryLogo mystery="client_twist" />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span className="pill" style={{ background: 'rgba(108, 200, 240, 0.16)', color: 'var(--access)' }}>
+              POWER CARD
+            </span>
+            <h3 style={{ marginTop: 4 }}>Roll again?</h3>
+          </div>
+        </div>
         <p className="muted">
           You rolled {turn.dice?.[0]} and {turn.dice?.[1]}. A Re-roll replaces it, and the second result is final.
         </p>
@@ -506,8 +537,18 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
 
   return (
     <div className="backdrop">
-      <div className="modal">
-        <h3>Hackathon: every team plays</h3>
+      <div className="modal property-modal">
+        <div className="property-modal-head">
+          <span className="property-modal-icon" aria-hidden="true">
+            <CornerLogo corner="hackathon" />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span className="pill" style={{ background: 'rgba(56, 189, 248, 0.16)', color: '#38bdf8' }}>
+              ALL TEAMS PLAY
+            </span>
+            <h3 style={{ marginTop: 4 }}>Hackathon Challenge</h3>
+          </div>
+        </div>
         <p className="muted">
           First correct answer wins 200 cr. One attempt each.
           {hackathon.winnerId && ` ${nameOf(view, hackathon.winnerId)} got there first.`}
