@@ -19,21 +19,26 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
     licenceCounts.set(lic.teamId, (licenceCounts.get(lic.teamId) ?? 0) + 1);
   }
 
+  const podiumOrder = [standings[1], standings[0], standings[2]].filter(
+    (s): s is NonNullable<typeof s> => Boolean(s),
+  );
+  const rankMap = new Map(standings.map((s, idx) => [s.teamId, idx + 1]));
+
   return (
-    <div className="stack">
+    <div className="stack results-view">
       {leader && leaderTeam && (
         <div className="panel winner-banner">
           <div className="row">
             <div className="row" style={{ gap: 10 }}>
               <span
                 className="team-badge"
-                style={{ background: teamColour(leaderTeam.order, leaderTeam.id), width: 32, height: 32, fontSize: 14 }}
+                style={{ background: teamColour(leaderTeam.order, leaderTeam.id), width: 34, height: 34, fontSize: 14 }}
               >
                 {teamInitials(leaderTeam.name)}
               </span>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 16 }}>
-                  🏆 Leading: {leaderTeam.name}
+                  Leading: {leaderTeam.name}
                 </div>
                 <div className="muted">
                   Final score {leader.final.toFixed(2)} &middot; {leader.passedFeatures} passed features &middot; {leader.netWorth} cr net worth
@@ -43,6 +48,39 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
             <span className="tag" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>
               {view.room.stage}
             </span>
+          </div>
+        </div>
+      )}
+
+      {podiumOrder.length >= 2 && (
+        <div className="panel podium-panel">
+          <div className="podium-grid">
+            {podiumOrder.map((entry) => {
+              const rank = rankMap.get(entry.teamId) ?? 1;
+              const team = view.teams.find((t) => t.id === entry.teamId);
+              const colour = team ? teamColour(team.order, team.id) : 'var(--accent)';
+              return (
+                <div key={entry.teamId} className={`podium-slot rank-${rank}`}>
+                  <div className="podium-card" style={{ borderColor: colour }}>
+                    <span className="podium-rank">#{rank}</span>
+                    <span
+                      className="team-badge podium-avatar"
+                      style={{ background: colour }}
+                    >
+                      {team ? teamInitials(team.name) : '?'}
+                    </span>
+                    <strong className="podium-name">{nameOf(view, entry.teamId)}</strong>
+                    <span className="podium-score">{entry.final.toFixed(2)} pts</span>
+                    <span className="muted" style={{ fontSize: 11 }}>
+                      {entry.passedFeatures} built &middot; {entry.netWorth} cr
+                    </span>
+                  </div>
+                  <div className="podium-pedestal" style={{ '--pedestal-color': colour } as React.CSSProperties}>
+                    {rank === 1 ? '1ST' : rank === 2 ? '2ND' : '3RD'}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
