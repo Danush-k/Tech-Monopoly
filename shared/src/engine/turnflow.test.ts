@@ -147,4 +147,14 @@ describe('mid-turn team removal and host cash corrections', () => {
     });
     expect(err).toBe('INSUFFICIENT_FUNDS');
   });
+
+  it('syncs unique team colors on the server and rejects duplicates or invalid hex', () => {
+    const h = new Harness(['A', 'B']);
+    h.run({ type: 'SET_TEAM_COLOUR', teamId: 'A', colour: '#60A5FA' });
+    expect(h.state.teams['A']!.colour).toBe('#60a5fa');
+    expect(h.tryRun({ type: 'SET_TEAM_COLOUR', teamId: 'B', colour: '#60a5fa' })).toBe('COLOUR_TAKEN');
+    expect(h.tryRun({ type: 'SET_TEAM_COLOUR', teamId: 'B', colour: 'red' })).toBe('INVALID_COLOUR');
+    h.run({ type: 'SET_TEAM_COLOUR', teamId: 'B', colour: '#4ade80' });
+    expect(h.state.teams['B']!.colour).toBe('#4ade80');
+  });
 });
