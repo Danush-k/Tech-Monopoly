@@ -37,7 +37,8 @@ export function saveAppearance(teamId: string, colour: string): void {
   }
 }
 
-export function teamColour(order: number, teamId?: string): string {
+export function teamColour(order: number, teamId?: string, serverColour?: string): string {
+  if (serverColour) return serverColour;
   if (teamId) {
     const saved = getSavedAppearance(teamId);
     if (saved) return saved;

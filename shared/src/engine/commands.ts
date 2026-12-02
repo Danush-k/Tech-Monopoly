@@ -43,6 +43,7 @@ export type Command =
   | { type: 'ARM_DOUBLE_RENT'; teamId: TeamId }
   | { type: 'USE_JAIL_PASS'; teamId: TeamId }
   | { type: 'DECLARE_BANKRUPTCY'; teamId: TeamId }
+  | { type: 'SET_TEAM_COLOUR'; teamId: TeamId; colour: string }
   // Trading
   | { type: 'SEND_TRADE'; teamId: TeamId; toTeamId: TeamId; from: TradeSide; to: TradeSide; note?: string }
   | { type: 'CANCEL_TRADE'; teamId: TeamId; threadId: ThreadId }
@@ -189,6 +190,8 @@ export type EngineErrorCode =
   | 'NO_BUILD_RIGHT'
   | 'SUBMISSIONS_LOCKED'
   | 'NEEDS_APPROVAL'
+  | 'INVALID_COLOUR'
+  | 'COLOUR_TAKEN'
   | 'NOT_FOUND';
 
 export class EngineError extends Error {

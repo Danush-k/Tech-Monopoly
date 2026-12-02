@@ -139,6 +139,8 @@ export interface Team {
   status: TeamStatus;
   /** Turn order index, fixed once the room starts. */
   order: number;
+  /** Optional custom hex color chosen by the team in the lobby. */
+  colour?: string;
   connected: boolean;
   /** Counters used by secret missions and tie-breaks. */
   duelsWon: number;

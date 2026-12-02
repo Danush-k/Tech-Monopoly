@@ -33,6 +33,14 @@ export function App(): JSX.Element {
     applyBgTheme(getSavedBgTheme());
   }, []);
 
+  // Sync server-authoritative team colors into local cache so every client sees updates.
+  useEffect(() => {
+    if (!view) return;
+    for (const t of view.teams) {
+      if (t.colour) saveAppearance(t.id, t.colour);
+    }
+  }, [view]);
+
   const [tab, setTab] = useState<'game' | 'build' | 'judge' | 'host' | 'results'>('game');
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
   const [showComposer, setShowComposer] = useState(false);
@@ -265,6 +273,11 @@ export function App(): JSX.Element {
             )}
           </div>
         </div>
+        {!connected && (
+          <div className="reconnect-banner" role="status" aria-live="polite">
+            Connection lost &mdash; reconnecting to room&hellip;
+          </div>
+        )}
         {toast && (
           <div className="game-toast" role="status" aria-live="polite">
             {toast}
@@ -477,6 +490,7 @@ export function App(): JSX.Element {
                       saveAppearance(me.id, current);
                       setMyColour(current);
                       setColourConfirmed(true);
+                      void runAction({ type: 'SET_TEAM_COLOUR', teamId: me.id, colour: current });
                       try {
                         localStorage.setItem(`tm.colourConfirmed.${me.id}`, '1');
                       } catch {

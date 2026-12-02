@@ -22,6 +22,7 @@ export interface PublicTeam {
   position: number;
   status: string;
   order: number;
+  colour?: string;
   connected: boolean;
   cardCount: number;
   armedDouble: boolean;
@@ -98,6 +99,7 @@ function publicTeam(team: RoomState['teams'][string]): PublicTeam {
     position: team.position,
     status: team.status,
     order: team.order,
+    ...(team.colour ? { colour: team.colour } : {}),
     connected: team.connected,
     cardCount: team.cards.length,
     armedDouble: team.armedDouble,

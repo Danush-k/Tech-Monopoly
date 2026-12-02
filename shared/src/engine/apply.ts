@@ -226,6 +226,8 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return armDoubleRent(s, c.teamId, ev);
     case 'DECLARE_BANKRUPTCY':
       return declareBankruptcy(s, c.teamId, now, ev);
+    case 'SET_TEAM_COLOUR':
+      return setTeamColour(s, c.teamId, c.colour);
     case 'SEND_TRADE':
       return sendTrade(s, c.teamId, c.toTeamId, c.from, c.to, c.note ?? '', now, rng, ev);
     case 'CANCEL_TRADE':
@@ -371,6 +373,22 @@ function readmitTeam(s: RoomState, teamId: TeamId, ev: GameEvent[]): void {
   if (!t) fail('UNKNOWN_TEAM', `No team ${teamId} in this room`);
   t.status = t.cash > 0 ? 'active' : 'bankrupt';
   ev.push({ type: 'TEAM_READMITTED', teamId });
+}
+
+function setTeamColour(s: RoomState, teamId: TeamId, colour: string): void {
+  const t = s.teams[teamId];
+  if (!t) fail('UNKNOWN_TEAM', `No team ${teamId} in this room`);
+  const normalized = colour.trim().toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(normalized)) {
+    fail('INVALID_COLOUR', 'Color must be a 6-digit hex value');
+  }
+  const taken = Object.values(s.teams).some(
+    (other) => other.id !== teamId && other.status !== 'removed' && other.colour?.toLowerCase() === normalized,
+  );
+  if (taken) {
+    fail('COLOUR_TAKEN', 'Another team already chose that color');
+  }
+  t.colour = normalized;
 }
 
 function startPlay(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {

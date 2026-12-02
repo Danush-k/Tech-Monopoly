@@ -757,6 +757,17 @@ a {
   animation: modal-pop 0.18s ease-out;
 }
 
+.reconnect-banner {
+  background: rgba(232, 112, 90, 0.16);
+  border: 1px solid rgba(232, 112, 90, 0.55);
+  color: #ffd5cd;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 14px;
+  border-radius: 999px;
+  text-align: center;
+}
+
 .centre-topbar {
   position: absolute;
   top: 8px;
