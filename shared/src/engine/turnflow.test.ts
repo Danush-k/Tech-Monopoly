@@ -149,7 +149,7 @@ describe('mid-turn team removal and host cash corrections', () => {
   });
 
   it('syncs unique team colors on the server and rejects duplicates or invalid hex', () => {
-    const h = new Harness(['A', 'B']);
+    const h = harness({ teams: ['A', 'B'] });
     h.run({ type: 'SET_TEAM_COLOUR', teamId: 'A', colour: '#60A5FA' });
     expect(h.state.teams['A']!.colour).toBe('#60a5fa');
     expect(h.tryRun({ type: 'SET_TEAM_COLOUR', teamId: 'B', colour: '#60a5fa' })).toBe('COLOUR_TAKEN');
