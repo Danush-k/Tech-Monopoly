@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { MIN_TEAMS_TO_START, PHASE_SECONDS, TURN_BUDGET_SECONDS, componentAt } from '@tm/shared';
 import {
   APPEARANCE_PALETTE,
@@ -8,17 +8,18 @@ import {
   teamColour,
   teamInitials,
 } from './components/Board.js';
-import { BuildScreen } from './components/BuildScreen.js';
-import { HostScreen } from './components/HostScreen.js';
-import { JudgeScreen } from './components/JudgeScreen.js';
-import { Results } from './components/Results.js';
-import { Dice } from './components/Dice.js';
 import { describeEvent, EventLog } from './components/EventLog.js';
 import { playPurchase, playRentPaid, playTurnStart } from './sound.js';
 import { Join } from './components/Join.js';
 import { ActiveModal, Countdown, DebtBanner } from './components/Modals.js';
 import { LeftPanel, RightPanel, nameOf } from './components/Panels.js';
 import { TradeComposer, TradeInbox } from './components/Trade.js';
+
+const Dice = lazy(() => import('./components/Dice.js').then((m) => ({ default: m.Dice })));
+const BuildScreen = lazy(() => import('./components/BuildScreen.js').then((m) => ({ default: m.BuildScreen })));
+const HostScreen = lazy(() => import('./components/HostScreen.js').then((m) => ({ default: m.HostScreen })));
+const JudgeScreen = lazy(() => import('./components/JudgeScreen.js').then((m) => ({ default: m.JudgeScreen })));
+const Results = lazy(() => import('./components/Results.js').then((m) => ({ default: m.Results })));
 import { send } from './socket.js';
 import { applyBgTheme, getSavedBgTheme } from './themes.js';
 import { useGame, useTicker } from './useGame.js';
@@ -217,9 +218,11 @@ export function App(): JSX.Element {
     return (
       <div style={{ padding: 12, height: '100%', overflowY: 'auto' }}>
         <Tabs tabs={tabs} current={tab} onChange={setTab} onSignOut={signOut} />
-        {tab === 'judge' && <JudgeScreen view={view} judgeId={session.token.slice(0, 8)} />}
-        {tab === 'host' && <HostScreen view={view} role={role} onSignOut={signOut} />}
-        {tab === 'results' && <Results view={view} />}
+        <Suspense fallback={<div className="panel muted">Loading view...</div>}>
+          {tab === 'judge' && <JudgeScreen view={view} judgeId={session.token.slice(0, 8)} />}
+          {tab === 'host' && <HostScreen view={view} role={role} onSignOut={signOut} />}
+          {tab === 'results' && <Results view={view} />}
+        </Suspense>
       </div>
     );
   }
@@ -229,7 +232,9 @@ export function App(): JSX.Element {
       {role === 'team' && (
         <div style={{ display: tab === 'build' ? 'block' : 'none', padding: 12, height: '100%', overflowY: 'auto' }}>
           <Tabs tabs={tabs} current={tab} onChange={setTab} onSignOut={signOut} />
-          <BuildScreen view={view} />
+          <Suspense fallback={<div className="panel muted">Loading build view...</div>}>
+            <BuildScreen view={view} />
+          </Suspense>
         </div>
       )}
       <div className="app" style={{ display: tab === 'game' ? undefined : 'none' }}>
@@ -289,11 +294,13 @@ export function App(): JSX.Element {
         </div>
         {turn ? (
           <>
-            <Dice
-              dice={turn.dice}
-              rollKey={`${turn.round}-${turn.teamId}-${turn.bonusRollUsed ? 1 : 0}-${rollSeq}-${turn.dice?.[0] ?? 0}-${turn.dice?.[1] ?? 0}`}
-              isMine={myTurn}
-            />
+            <Suspense fallback={<div className="dice-stage-placeholder" aria-hidden="true" />}>
+              <Dice
+                dice={turn.dice}
+                rollKey={`${turn.round}-${turn.teamId}-${turn.bonusRollUsed ? 1 : 0}-${rollSeq}-${turn.dice?.[0] ?? 0}-${turn.dice?.[1] ?? 0}`}
+                isMine={myTurn}
+              />
+            </Suspense>
             {(() => {
               const s = Math.max(0, Math.ceil((turn.deadline - effectiveNow) / 1000));
               const mins = Math.floor(s / 60);
@@ -410,7 +417,9 @@ export function App(): JSX.Element {
           </>
         ) : (
           <>
-            <Dice dice={[1, 6]} />
+            <Suspense fallback={<div className="dice-stage-placeholder" aria-hidden="true" />}>
+              <Dice dice={[1, 6]} />
+            </Suspense>
             {(role === 'host' || role === 'organiser') && (
               <button
                 type="button"
