@@ -2314,6 +2314,29 @@ a {
   .left-rail, .app > .scroll { max-width: none; height: auto; max-height: none; overflow: visible; }
 }
 
+@media (max-width: 720px) {
+  .board-wrap { padding: 3px; }
+  .board { width: 98vw; height: 98vw; gap: 2px; }
+  .board-centre { padding: 28px 6px 6px; gap: 4px; }
+  .centre-title { font-size: 16px; }
+  .centre-sub { font-size: 8px; }
+  .dice-3d canvas { max-width: 190px; height: auto !important; }
+  .outer-strip { font-size: 7.5px; }
+  .edge-top .outer-strip, .edge-bottom .outer-strip { height: 14px; }
+  .edge-left .outer-strip, .edge-right .outer-strip { width: 14px; }
+  .tile:not(.corner):not(.mystery) .emoji { width: 22px; height: 22px; }
+  .tile:not(.corner):not(.mystery) .emoji svg { width: 20px; height: 20px; }
+  .tile.edge-left:not(.corner):not(.mystery) .emoji,
+  .tile.edge-right:not(.corner):not(.mystery) .emoji { width: 18px; height: 18px; }
+  .tile.edge-left:not(.corner):not(.mystery) .emoji svg,
+  .tile.edge-right:not(.corner):not(.mystery) .emoji svg { width: 17px; height: 17px; }
+  .tile .name { font-size: 7.5px; }
+  .start-wordmark { font-size: 13px; }
+  .podium-grid { grid-template-columns: 1fr; }
+  .podium-pedestal { height: 32px !important; }
+  .trade-grid { grid-template-columns: 1fr; }
+}
+
 @media (max-height: 820px), (max-width: 1380px) {
   .app {
     grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(235px, 280px);
