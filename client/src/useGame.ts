@@ -16,7 +16,7 @@ export interface ClientView {
   };
   teams: {
     id: string; name: string; members: string[]; cash: number; position: number;
-    status: string; order: number; connected: boolean; cardCount: number;
+    status: string; order: number; colour?: string; connected: boolean; cardCount: number;
     armedDouble: boolean; twistCount: number; hasMission: boolean;
     duelsWon: number; tradesCompleted: number;
   }[];

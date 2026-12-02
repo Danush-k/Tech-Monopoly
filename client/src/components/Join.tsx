@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Die } from './Dice.js';
+import { Die } from './DieSvg.js';
 
 type Role = 'team' | 'spectator' | 'judge' | 'host' | 'organiser';
 
