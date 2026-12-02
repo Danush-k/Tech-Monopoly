@@ -3,6 +3,7 @@ import { DEFAULT_CHANGE_REQUEST, MIN_TEAMS_TO_START, STAGE_MINUTES } from '@tm/s
 import { emit, send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
 import { nameOf } from './Panels.js';
+import { ConfirmModal } from './ConfirmModal.js';
 
 const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
 
@@ -23,6 +24,12 @@ export function HostScreen({
   const [target, setTarget] = useState('');
   const [detail, setDetail] = useState('');
   const [changeText, setChangeText] = useState(view.room.changeRequest ?? DEFAULT_CHANGE_REQUEST);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    run: () => void;
+  } | null>(null);
   const isOrganiser = role === 'organiser';
   const playing = view.teams.filter((t) => t.status !== 'removed').length;
 
@@ -57,11 +64,14 @@ export function HostScreen({
             type="button"
             className="danger"
             disabled={view.room.stage !== 'PLAY'}
-            onClick={() => {
-              if (window.confirm('End PLAY now? Debts settle, trades cancel and net worth freezes.')) {
-                void send({ type: 'END_PLAY' });
-              }
-            }}
+            onClick={() =>
+              setPendingConfirm({
+                title: 'End PLAY now?',
+                message: 'Debts settle, open trades cancel, and net worth freezes.',
+                confirmLabel: 'End play',
+                run: () => void send({ type: 'END_PLAY' }),
+              })
+            }
           >
             End play
           </button>
@@ -140,11 +150,14 @@ export function HostScreen({
               <button
                 type="button"
                 className="danger"
-                onClick={() => {
-                  if (window.confirm(`Remove ${team.name}? Its components return to the bank and its turns are skipped.`)) {
-                    void send({ type: 'REMOVE_TEAM', teamId: team.id });
-                  }
-                }}
+                onClick={() =>
+                  setPendingConfirm({
+                    title: `Remove ${team.name}?`,
+                    message: 'Its components return to the bank and its turns are skipped.',
+                    confirmLabel: 'Remove team',
+                    run: () => void send({ type: 'REMOVE_TEAM', teamId: team.id }),
+                  })
+                }
               >
                 Remove
               </button>
@@ -192,6 +205,20 @@ export function HostScreen({
           </div>
         ))}
       </div>
+
+      {pendingConfirm && (
+        <ConfirmModal
+          title={pendingConfirm.title}
+          message={pendingConfirm.message}
+          confirmLabel={pendingConfirm.confirmLabel}
+          danger
+          onConfirm={() => {
+            pendingConfirm.run();
+            setPendingConfirm(null);
+          }}
+          onCancel={() => setPendingConfirm(null)}
+        />
+      )}
     </div>
   );
 }

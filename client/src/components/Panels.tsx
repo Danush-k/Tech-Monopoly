@@ -6,6 +6,7 @@ import { BG_THEMES, applyBgTheme, getSavedBgTheme } from '../themes.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
 import { ComponentLogo } from './ComponentLogo.js';
+import { ConfirmModal } from './ConfirmModal.js';
 
 export function LeftPanel({ view, onOpenTrades }: { view: ClientView; onOpenTrades: () => void }): JSX.Element {
   const inviteLink = `${window.location.origin}/?room=${view.room.id}`;
@@ -135,6 +136,14 @@ export function RightPanel({
   const [bgTheme, setBgTheme] = useState(getSavedBgTheme);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bankruptOpen, setBankruptOpen] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    note?: string;
+    confirmLabel: string;
+    danger?: boolean;
+    run: () => void;
+  } | null>(null);
 
   const ownedCounts = new Map<string, number>();
   for (const prop of Object.values(view.properties)) {
@@ -320,11 +329,15 @@ export function RightPanel({
                         type="button"
                         className="prop-action-btn"
                         disabled={(!canManage && !view.debts[me.id]) || property.locked}
-                        onClick={() => {
-                          if (window.confirm(`Mortgage ${component.name} for ${mVal} cr? Rent is paused until redeemed for ${rCost} cr.`)) {
-                            void send({ type: 'MORTGAGE', teamId: me.id, index: property.index });
-                          }
-                        }}
+                        onClick={() =>
+                          setPendingConfirm({
+                            title: `Mortgage ${component.name}?`,
+                            message: `Receive +${mVal} cr immediately.`,
+                            note: `Rent is paused until you redeem it for ${rCost} cr.`,
+                            confirmLabel: `Mortgage +${mVal} cr`,
+                            run: () => void send({ type: 'MORTGAGE', teamId: me.id, index: property.index }),
+                          })
+                        }
                         title={`Mortgage for +${mVal} cr`}
                       >
                         +{mVal}
@@ -359,11 +372,14 @@ export function RightPanel({
                       type="button"
                       className="prop-action-btn redeem"
                       disabled={myTeam?.armedDouble}
-                      onClick={() => {
-                        if (window.confirm('Arm Double Rent for your next opponent rent collection?')) {
-                          void send({ type: 'ARM_DOUBLE_RENT', teamId: me.id });
-                        }
-                      }}
+                      onClick={() =>
+                        setPendingConfirm({
+                          title: 'Arm Double Rent?',
+                          message: 'Your next opponent rent collection will be doubled.',
+                          confirmLabel: 'Arm Double Rent',
+                          run: () => void send({ type: 'ARM_DOUBLE_RENT', teamId: me.id }),
+                        })
+                      }
                     >
                       {myTeam?.armedDouble ? 'Armed' : 'Arm'}
                     </button>
@@ -468,6 +484,20 @@ export function RightPanel({
           </div>
         )}
       </div>
+      {pendingConfirm && (
+        <ConfirmModal
+          title={pendingConfirm.title}
+          message={pendingConfirm.message}
+          note={pendingConfirm.note}
+          confirmLabel={pendingConfirm.confirmLabel}
+          danger={pendingConfirm.danger}
+          onConfirm={() => {
+            pendingConfirm.run();
+            setPendingConfirm(null);
+          }}
+          onCancel={() => setPendingConfirm(null)}
+        />
+      )}
     </div>
   );
 }
