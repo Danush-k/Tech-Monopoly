@@ -301,20 +301,77 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
   if (!auction || !me) return null;
   const component = componentAt(auction.index);
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
+  const leaderTeam = auction.highestBidderId
+    ? view.teams.find((t) => t.id === auction.highestBidderId)
+    : undefined;
+  const leaderColour = leaderTeam ? teamColour(leaderTeam.order, leaderTeam.id) : 'var(--accent)';
 
   return (
     <div className="backdrop">
-      <div className="modal">
-        <h3>Auction: {component?.name}</h3>
-        <p className="muted">
-          Opening bid {auction.openingBid} cr &middot; each bid rises by at least {AUCTION_BID_INCREMENT} cr
-        </p>
-        <p>
-          {auction.highestBidderId
-            ? `Highest: ${auction.highestBid} cr from ${nameOf(view, auction.highestBidderId)}`
-            : 'No bids yet'}
-        </p>
-        <div className="row" style={{ marginTop: 10 }}>
+      <div className="modal property-modal">
+        {component && (
+          <div className="property-modal-head">
+            <span className={`property-modal-icon side-${component.side}`} aria-hidden="true">
+              <ComponentLogo index={component.index} size={26} />
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+                <span className={`pill pill-${component.side}`}>{component.side}</span>
+                <span className="pill" style={{ background: 'rgba(242, 180, 65, 0.16)', color: 'var(--accent)', border: '1px solid rgba(242, 180, 65, 0.35)' }}>
+                  AUCTION
+                </span>
+              </div>
+              <h3 style={{ marginTop: 4 }}>{component.name}</h3>
+            </div>
+          </div>
+        )}
+
+        <div className="property-stats-grid" style={{ marginBottom: 12 }}>
+          <div className="prop-stat">
+            <span className="muted">Opening bid</span>
+            <strong>{auction.openingBid} cr</strong>
+          </div>
+          <div className="prop-stat">
+            <span className="muted">Highest bid</span>
+            {leaderTeam ? (
+              <strong className="row" style={{ gap: 6, justifyContent: 'flex-start' }}>
+                <span className="team-badge" style={{ background: leaderColour, width: 18, height: 18, fontSize: 9 }}>
+                  {teamInitials(leaderTeam.name)}
+                </span>
+                {auction.highestBid} cr
+              </strong>
+            ) : (
+              <strong className="muted">No bids yet</strong>
+            )}
+          </div>
+        </div>
+
+        <div className="row" style={{ gap: 6, marginBottom: 10, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+          {[10, 50, 100].map((step) => {
+            const nextVal = Math.max(minimum, amount + step);
+            return (
+              <button
+                key={step}
+                type="button"
+                className="compact-btn"
+                disabled={nextVal > myCash}
+                onClick={() => setAmount(nextVal)}
+              >
+                +{step} cr
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="compact-btn"
+            disabled={myCash < minimum}
+            onClick={() => setAmount(minimum)}
+          >
+            Min ({minimum})
+          </button>
+        </div>
+
+        <div className="row" style={{ gap: 8 }}>
           <input
             type="number"
             min={minimum}
@@ -325,10 +382,11 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
           <button
             type="button"
             className="primary"
+            style={{ flexShrink: 0, padding: '8px 18px' }}
             disabled={!Number.isFinite(amount) || amount < minimum || amount > myCash}
             onClick={() => void send({ type: 'BID', teamId: me.id, amount })}
           >
-            Bid
+            Bid {Number.isFinite(amount) ? amount : ''} cr
           </button>
         </div>
         {myCash < minimum ? (

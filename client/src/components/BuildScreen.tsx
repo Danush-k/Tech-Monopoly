@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { COMPONENTS, componentAt } from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientSubmission, ClientView } from '../useGame.js';
+import { ComponentLogo } from './ComponentLogo.js';
 
 /** The team's own build tab: one card per component it may build. */
 export function BuildScreen({ view }: { view: ClientView }): JSX.Element {
@@ -96,7 +97,11 @@ function SubmissionCard({
   return (
     <div className="trade-col">
       <div className="row">
-        <strong>{component.name}</strong>
+        <span className="row" style={{ gap: 8 }}>
+          <ComponentLogo index={component.index} size={22} />
+          <strong>{component.name}</strong>
+          <span className={`pill pill-${component.side}`}>{component.side}</span>
+        </span>
         <span className={`status ${status}`}>{status.replace(/_/g, ' ').toLowerCase()}</span>
       </div>
       <p className="muted">Pass test: {component.passTest}</p>

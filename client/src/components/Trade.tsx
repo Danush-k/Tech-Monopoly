@@ -9,6 +9,7 @@ import {
 import { send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
+import { ComponentLogo } from './ComponentLogo.js';
 import { cardLabel, nameOf } from './Panels.js';
 
 const empty = (): TradeSide => ({ cash: 0, components: [], cards: [] });
@@ -244,7 +245,10 @@ function SideEditor({
               className={`trade-item-pill${selected ? ' selected' : ''}`}
               onClick={() => toggle(index)}
             >
-              <span>{comp?.emoji} {comp?.name}</span>
+              <span className="row" style={{ gap: 6, justifyContent: 'flex-start' }}>
+                <ComponentLogo index={index} size={18} />
+                <span>{comp?.name}</span>
+              </span>
               <span>{comp?.price} cr</span>
             </button>
           );
