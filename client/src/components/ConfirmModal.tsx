@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFocusTrap } from '../useFocusTrap.js';
 
 interface ConfirmModalProps {
   title: string;
@@ -20,6 +21,9 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps): JSX.Element {
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(modalRef);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onCancel();
@@ -31,6 +35,7 @@ export function ConfirmModal({
   return (
     <div className="backdrop" onClick={onCancel}>
       <div
+        ref={modalRef}
         className="modal bankrupt-modal"
         role="dialog"
         aria-modal="true"

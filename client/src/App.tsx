@@ -328,7 +328,7 @@ export function App(): JSX.Element {
                     className={`turn-card${myTurn ? ' mine' : ''}`}
                     style={{ borderColor: activeColour }}
                   >
-                    <div className="row">
+                    <div className="row" aria-live="polite">
                       <span className="row" style={{ gap: 8 }}>
                         {active && (
                           <span
@@ -426,7 +426,11 @@ export function App(): JSX.Element {
                 </div>
               );
             })()}
-            {actionError && <p className="muted" style={{ color: 'var(--danger)', margin: 0 }}>{actionError}</p>}
+            {actionError && (
+              <p className="muted" role="alert" style={{ color: 'var(--danger)', margin: 0 }}>
+                {actionError}
+              </p>
+            )}
           </>
         ) : (
           <>

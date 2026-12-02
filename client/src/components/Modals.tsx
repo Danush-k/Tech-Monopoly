@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AUCTION_BID_INCREMENT,
   PHASE_SECONDS,
@@ -7,6 +7,7 @@ import {
   type PowerCard,
 } from '@tm/shared';
 import { send } from '../socket.js';
+import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
 import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
@@ -39,6 +40,14 @@ interface ModalProps {
 
 /** Picks whichever modal the current state calls for, if any. */
 export function ActiveModal({ view, now }: ModalProps): JSX.Element | null {
+  const trapRef = useRef<HTMLDivElement | null>(null);
+  const modal = pickActiveModal(view, now);
+  useFocusTrap(trapRef);
+  if (!modal) return null;
+  return <div ref={trapRef}>{modal}</div>;
+}
+
+function pickActiveModal(view: ClientView, now: number): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
 

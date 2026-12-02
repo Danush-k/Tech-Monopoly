@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   TRADE_NOTE_MAX_LENGTH,
   componentAt,
@@ -7,6 +7,7 @@ import {
   type TradeSide,
 } from '@tm/shared';
 import { send } from '../socket.js';
+import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
 import { ComponentLogo } from './ComponentLogo.js';
@@ -47,6 +48,9 @@ export function TradeComposer({
     [view.properties, partner],
   );
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(modalRef);
+
   if (!me) return null;
 
   const liveIssue = valueProblem(mine, theirs);
@@ -66,7 +70,7 @@ export function TradeComposer({
 
   return (
     <div className="backdrop" onClick={onClose}>
-      <div className="modal trade-modal" onClick={(event) => event.stopPropagation()}>
+      <div ref={modalRef} className="modal trade-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
         <button type="button" className="trade-close" aria-label="Close" onClick={onClose}>
           &times;
         </button>
@@ -276,6 +280,9 @@ function SideEditor({
 
 export function TradeInbox({ view, onClose }: { view: ClientView; onClose: () => void }): JSX.Element | null {
   const me = view.me;
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(modalRef);
+
   if (!me) return null;
   const live = view.trades.filter((t) => t.status === 'open' || t.status === 'countered');
 
