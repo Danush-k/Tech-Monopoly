@@ -2303,6 +2303,97 @@ a {
   .left-rail, .app > .scroll { max-width: none; height: auto; max-height: none; overflow: visible; }
 }
 
+@media (max-height: 820px), (max-width: 1380px) {
+  .app {
+    grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(235px, 280px);
+    gap: 8px;
+    padding: 6px;
+  }
+  .board-centre {
+    padding: 36px 12px 10px;
+    gap: 8px;
+  }
+  .dice-3d canvas {
+    max-width: 265px;
+    height: auto !important;
+  }
+  .tile:not(.corner):not(.mystery) .emoji {
+    width: 32px;
+    height: 32px;
+  }
+  .tile:not(.corner):not(.mystery) .emoji svg {
+    width: 28px;
+    height: 28px;
+  }
+  .tile.edge-left:not(.corner):not(.mystery) .emoji,
+  .tile.edge-right:not(.corner):not(.mystery) .emoji {
+    width: 28px;
+    height: 28px;
+  }
+  .tile.edge-left:not(.corner):not(.mystery) .emoji svg,
+  .tile.edge-right:not(.corner):not(.mystery) .emoji svg {
+    width: 25px;
+    height: 25px;
+  }
+  .tile .name {
+    font-size: 9.5px;
+  }
+  .start-wordmark {
+    font-size: 16px;
+  }
+}
+
+/* ---------- smooth GPU micro-animations & UX ---------- */
+
+button {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    filter 0.15s ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.dice-stage-placeholder {
+  width: 330px;
+  height: 196px;
+}
+
+.panel {
+  animation: panel-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.turn-card.mine {
+  animation: turn-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes turn-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(242, 180, 65, 0.25), 0 8px 20px rgba(0, 0, 0, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.55), 0 8px 24px rgba(242, 180, 65, 0.16);
+  }
+}
+
+.tile-popover {
+  animation: modal-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
