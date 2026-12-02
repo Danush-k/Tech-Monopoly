@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { componentAt, mortgageReceive, redeemCost } from '@tm/shared';
 import { emit, send } from '../socket.js';
 import { getVolume, isSoundEnabled, setSoundEnabled, setVolume } from '../sound.js';
 import { BG_THEMES, applyBgTheme, getSavedBgTheme } from '../themes.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
-import { Coins } from './CoinIcon.js';
+import { CoinIcon, Coins } from './CoinIcon.js';
 import { ComponentLogo } from './ComponentLogo.js';
 import { ConfirmModal } from './ConfirmModal.js';
 
@@ -157,33 +157,7 @@ export function RightPanel({
 
   return (
     <div className="scroll">
-      <div className="panel">
-        <h2>Teams</h2>
-        <div className="stack" style={{ gap: 2 }}>
-          {[...view.teams]
-            .filter((t) => t.status !== 'removed')
-            .sort((a, b) => a.order - b.order)
-            .map((team) => (
-              <div key={team.id} className={`team-row${view.turn?.teamId === team.id ? ' active' : ''}`}>
-                <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
-                  {teamInitials(team.name)}
-                </span>
-                <span className="team-name">{team.name}</span>
-                <span
-                  className={team.connected ? 'online-dot' : 'offline-dot'}
-                  title={team.connected ? 'Online' : 'Offline'}
-                  aria-label={team.connected ? 'Online' : 'Offline'}
-                />
-                {team.status === 'bankrupt' && <span className="tag bankrupt">bankrupt</span>}
-                {view.debts[team.id] && <span className="tag debt">debt</span>}
-                <span className="team-props-pill" title="Properties owned">
-                  {ownedCounts.get(team.id) ?? 0}p
-                </span>
-                <span className="cash"><Coins value={<AnimatedCash value={team.cash} />} size={13} /></span>
-              </div>
-            ))}
-        </div>
-      </div>
+      <TeamsPanel view={view} ownedCounts={ownedCounts} />
 
       {me && (
         <div className="bankrupt-bar">
@@ -503,6 +477,220 @@ export function RightPanel({
   );
 }
 
+const BURST_VECTORS = [
+  { tx: '-16px', ty: '-18px', delay: '0ms' },
+  { tx: '12px', ty: '-22px', delay: '50ms' },
+  { tx: '-8px', ty: '-28px', delay: '95ms' },
+  { tx: '18px', ty: '-12px', delay: '130ms' },
+];
+
+const STREAM_DELAYS = ['0ms', '85ms', '170ms', '255ms'];
+
+/** Teams list with real-time +/- coin deltas, smooth counting, and coin flow particles. */
+function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<string, number> }): JSX.Element {
+  const prevCashRef = useRef<Map<string, number>>(new Map());
+  const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const deltaTimersRef = useRef<Map<string, number>>(new Map());
+  const burstTimersRef = useRef<Map<string, number>>(new Map());
+  const flowTimersRef = useRef<Set<number>>(new Set());
+  const seqRef = useRef(0);
+
+  const [deltas, setDeltas] = useState<Record<string, { id: number; amount: number }>>({});
+  const [bursts, setBursts] = useState<Record<string, { id: number; positive: boolean }>>({});
+  const [flows, setFlows] = useState<Array<{ id: number; fromY: number; toY: number }>>([]);
+
+  useEffect(() => {
+    const changes: Array<{ teamId: string; diff: number }> = [];
+    for (const team of view.teams) {
+      if (team.status === 'removed') continue;
+      const prev = prevCashRef.current.get(team.id);
+      if (prev === undefined) {
+        prevCashRef.current.set(team.id, team.cash);
+        continue;
+      }
+      const diff = team.cash - prev;
+      if (diff !== 0) {
+        prevCashRef.current.set(team.id, team.cash);
+        changes.push({ teamId: team.id, diff });
+      }
+    }
+    if (changes.length === 0) return;
+
+    setDeltas((cur) => {
+      const next = { ...cur };
+      for (const { teamId, diff } of changes) {
+        next[teamId] = { id: ++seqRef.current, amount: diff };
+      }
+      return next;
+    });
+    setBursts((cur) => {
+      const next = { ...cur };
+      for (const { teamId, diff } of changes) {
+        next[teamId] = { id: seqRef.current, positive: diff > 0 };
+      }
+      return next;
+    });
+
+    for (const { teamId } of changes) {
+      const prevDeltaTimer = deltaTimersRef.current.get(teamId);
+      if (prevDeltaTimer) window.clearTimeout(prevDeltaTimer);
+      deltaTimersRef.current.set(
+        teamId,
+        window.setTimeout(() => {
+          deltaTimersRef.current.delete(teamId);
+          setDeltas((cur) => {
+            if (!(teamId in cur)) return cur;
+            const next = { ...cur };
+            delete next[teamId];
+            return next;
+          });
+        }, 2600),
+      );
+
+      const prevBurstTimer = burstTimersRef.current.get(teamId);
+      if (prevBurstTimer) window.clearTimeout(prevBurstTimer);
+      burstTimersRef.current.set(
+        teamId,
+        window.setTimeout(() => {
+          burstTimersRef.current.delete(teamId);
+          setBursts((cur) => {
+            if (!(teamId in cur)) return cur;
+            const next = { ...cur };
+            delete next[teamId];
+            return next;
+          });
+        }, 850),
+      );
+    }
+
+    const payers = changes.filter((c) => c.diff < 0);
+    const receivers = changes.filter((c) => c.diff > 0);
+    if (payers.length > 0 && receivers.length > 0) {
+      const spawned: Array<{ id: number; fromY: number; toY: number }> = [];
+      for (const payer of payers) {
+        const fromEl = rowRefs.current.get(payer.teamId);
+        if (!fromEl) continue;
+        const fromY = fromEl.offsetTop + fromEl.offsetHeight / 2;
+        for (const receiver of receivers) {
+          const toEl = rowRefs.current.get(receiver.teamId);
+          if (!toEl) continue;
+          const toY = toEl.offsetTop + toEl.offsetHeight / 2;
+          const flowId = ++seqRef.current;
+          spawned.push({ id: flowId, fromY, toY });
+          const timer = window.setTimeout(() => {
+            flowTimersRef.current.delete(timer);
+            setFlows((cur) => cur.filter((f) => f.id !== flowId));
+          }, 920);
+          flowTimersRef.current.add(timer);
+        }
+      }
+      if (spawned.length > 0) {
+        setFlows((cur) => [...cur, ...spawned]);
+      }
+    }
+  }, [view.teams]);
+
+  useEffect(() => {
+    const dTimers = deltaTimersRef.current;
+    const bTimers = burstTimersRef.current;
+    const fTimers = flowTimersRef.current;
+    return () => {
+      dTimers.forEach((t) => window.clearTimeout(t));
+      bTimers.forEach((t) => window.clearTimeout(t));
+      fTimers.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
+
+  const activeTeams = [...view.teams]
+    .filter((t) => t.status !== 'removed')
+    .sort((a, b) => a.order - b.order);
+
+  return (
+    <div className="panel">
+      <h2>Teams</h2>
+      <div className="stack teams-stack" style={{ gap: 2 }}>
+        {activeTeams.map((team) => {
+          const delta = deltas[team.id];
+          const burst = bursts[team.id];
+          const flashClass = burst ? (burst.positive ? ' cash-gain' : ' cash-loss') : '';
+          return (
+            <div
+              key={team.id}
+              ref={(el) => {
+                if (el) rowRefs.current.set(team.id, el);
+                else rowRefs.current.delete(team.id);
+              }}
+              className={`team-row${view.turn?.teamId === team.id ? ' active' : ''}${flashClass}`}
+            >
+              <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
+                {teamInitials(team.name)}
+              </span>
+              <span className="team-name">{team.name}</span>
+              <span
+                className={team.connected ? 'online-dot' : 'offline-dot'}
+                title={team.connected ? 'Online' : 'Offline'}
+                aria-label={team.connected ? 'Online' : 'Offline'}
+              />
+              {team.status === 'bankrupt' && <span className="tag bankrupt">bankrupt</span>}
+              {view.debts[team.id] && <span className="tag debt">debt</span>}
+              <span className="team-props-pill" title="Properties owned">
+                {ownedCounts.get(team.id) ?? 0}p
+              </span>
+              <div className="team-cash-col">
+                <span className={`cash${burst ? (burst.positive ? ' bump-up' : ' bump-down') : ''}`}>
+                  <Coins value={<AnimatedCash value={team.cash} />} size={13} />
+                </span>
+                {delta && (
+                  <span
+                    key={delta.id}
+                    className={`cash-delta ${delta.amount > 0 ? 'gain' : 'loss'}`}
+                    aria-live="polite"
+                  >
+                    {delta.amount > 0 ? `+${delta.amount}` : delta.amount}
+                  </span>
+                )}
+                {burst && (
+                  <span key={burst.id} className="coin-burst-anchor" aria-hidden="true">
+                    {BURST_VECTORS.map((v, idx) => (
+                      <span
+                        key={idx}
+                        className={`coin-burst-dot ${burst.positive ? 'in' : 'out'}`}
+                        style={{ '--tx': v.tx, '--ty': v.ty, '--delay': v.delay } as CSSProperties}
+                      >
+                        <CoinIcon size={10} />
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {flows.map((flow) => (
+          <div key={flow.id} className="coin-flow-stream" aria-hidden="true">
+            {STREAM_DELAYS.map((delay, idx) => (
+              <span
+                key={idx}
+                className="coin-flow-dot"
+                style={
+                  {
+                    '--from-y': `${flow.fromY}px`,
+                    '--to-y': `${flow.toY}px`,
+                    '--delay': delay,
+                  } as CSSProperties
+                }
+              >
+                <CoinIcon size={11} />
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function AnimatedCash({ value }: { value: number }): JSX.Element {
   const [shown, setShown] = useState(value);
   const shownRef = useRef(value);
@@ -512,11 +700,11 @@ function AnimatedCash({ value }: { value: number }): JSX.Element {
     const diff = value - start;
     if (diff === 0) return;
     const startTime = performance.now();
-    const duration = 380;
+    const duration = 450;
     let raf = 0;
     const tick = (now: number): void => {
       const t = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - (1 - t) * (1 - t);
+      const eased = 1 - Math.pow(1 - t, 3);
       const next = Math.round(start + diff * eased);
       shownRef.current = next;
       setShown(next);

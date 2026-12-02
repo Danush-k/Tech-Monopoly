@@ -1141,6 +1141,9 @@ a {
 
 /* ---------- teams ---------- */
 
+.teams-stack {
+  position: relative;
+}
 .team-row {
   display: flex;
   align-items: center;
@@ -1149,6 +1152,13 @@ a {
   border-radius: 8px;
   border-left: 3px solid transparent;
   min-width: 0;
+  transition: background-color 0.35s ease, border-color 0.25s ease;
+}
+.team-row.cash-gain {
+  background: rgba(74, 222, 128, 0.12);
+}
+.team-row.cash-loss {
+  background: rgba(248, 113, 113, 0.12);
 }
 .team-name {
   font-weight: 600;
@@ -1164,13 +1174,155 @@ a {
   flex-shrink: 0;
   margin-left: auto;
 }
+.team-cash-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 58px;
+}
 .team-row .cash {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
-  min-width: 58px;
   text-align: right;
+  transform-origin: right center;
+}
+.team-row .cash.bump-up {
+  animation: cashBumpUp 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.team-row .cash.bump-down {
+  animation: cashBumpDown 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cash-delta {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  margin-top: 1px;
+  letter-spacing: 0.01em;
+  animation: cashDeltaLife 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+.cash-delta.gain {
+  color: #4ade80;
+}
+.cash-delta.loss {
+  color: #f87171;
+}
+.coin-burst-anchor {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.coin-burst-dot {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.coin-burst-dot.out {
+  animation: coinBurstOut 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) forwards;
+}
+.coin-burst-dot.in {
+  animation: coinBurstIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) forwards;
+}
+.coin-flow-stream {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  overflow: visible;
+}
+.coin-flow-dot {
+  position: absolute;
+  right: 22px;
+  top: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: coinStreamTravel 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes cashBumpUp {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.1); color: #4ade80; }
+  100% { transform: scale(1); }
+}
+@keyframes cashBumpDown {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.93); color: #f87171; }
+  100% { transform: scale(1); }
+}
+@keyframes cashDeltaLife {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.88);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.95);
+  }
+}
+@keyframes coinBurstOut {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(calc(var(--tx) * 0.35), calc(var(--ty) * 0.35), 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx), var(--ty), 0) scale(0.7);
+  }
+}
+@keyframes coinBurstIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--tx), var(--ty), 0) scale(0.75);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.55);
+  }
+}
+@keyframes coinStreamTravel {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--from-y), 0) scale(0.75);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(-16px, calc(var(--from-y) * 0.8 + var(--to-y) * 0.2), 0) scale(1.08);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(-24px, calc(var(--from-y) * 0.4 + var(--to-y) * 0.6), 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, var(--to-y), 0) scale(0.65);
+  }
 }
 .offline-dot {
   width: 7px;
@@ -1219,12 +1371,6 @@ a {
   font-size: 11px;
   color: #0e1b1f;
   flex-shrink: 0;
-}
-
-.team-row .cash {
-  margin-left: auto;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .team-row.active {
