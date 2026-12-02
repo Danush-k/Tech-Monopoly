@@ -5,6 +5,7 @@ import { getVolume, isSoundEnabled, setSoundEnabled, setVolume } from '../sound.
 import { BG_THEMES, applyBgTheme, getSavedBgTheme } from '../themes.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
+import { Coins } from './CoinIcon.js';
 import { ComponentLogo } from './ComponentLogo.js';
 import { ConfirmModal } from './ConfirmModal.js';
 
@@ -178,7 +179,7 @@ export function RightPanel({
                 <span className="team-props-pill" title="Properties owned">
                   {ownedCounts.get(team.id) ?? 0}p
                 </span>
-                <span className="cash"><AnimatedCash value={team.cash} /> cr</span>
+                <span className="cash"><Coins value={<AnimatedCash value={team.cash} />} size={13} /></span>
               </div>
             ))}
         </div>
@@ -311,7 +312,7 @@ export function RightPanel({
                     <div className="prop-row-info">
                       <span className="prop-row-name">{component.name}</span>
                       <span className="prop-row-meta">
-                        {property.mortgaged ? 'Mortgaged' : `Rent ${component.rent} cr`}
+                        {property.mortgaged ? 'Mortgaged' : <Coins value={`${component.rent} rent`} size={11} />}
                       </span>
                     </div>
                     {property.mortgaged ? (
@@ -320,7 +321,7 @@ export function RightPanel({
                         className="prop-action-btn redeem"
                         disabled={!canManage || (myTeam?.cash ?? 0) < rCost}
                         onClick={() => void send({ type: 'REDEEM', teamId: me.id, index: property.index })}
-                        title={`Redeem for ${rCost} cr`}
+                        title={`Redeem for ${rCost} coins`}
                       >
                         Redeem {rCost}
                       </button>
@@ -332,13 +333,13 @@ export function RightPanel({
                         onClick={() =>
                           setPendingConfirm({
                             title: `Mortgage ${component.name}?`,
-                            message: `Receive +${mVal} cr immediately.`,
-                            note: `Rent is paused until you redeem it for ${rCost} cr.`,
-                            confirmLabel: `Mortgage +${mVal} cr`,
+                            message: `Receive +${mVal} coins immediately.`,
+                            note: `Rent is paused until you redeem it for ${rCost} coins.`,
+                            confirmLabel: `Mortgage +${mVal}`,
                             run: () => void send({ type: 'MORTGAGE', teamId: me.id, index: property.index }),
                           })
                         }
-                        title={`Mortgage for +${mVal} cr`}
+                        title={`Mortgage for +${mVal} coins`}
                       >
                         +{mVal}
                       </button>
@@ -426,7 +427,7 @@ export function RightPanel({
             <div className="row"><span className="muted">Maximum teams</span><span>{view.room.settings.maxTeams}</span></div>
             <div className="row"><span className="muted">Private room</span><span>{view.room.settings.privateRoom ? 'On' : 'Off'}</span></div>
             <div className="row"><span className="muted">Turn limit</span><span>{view.room.settings.turnLimitSeconds} sec</span></div>
-            <div className="row"><span className="muted">Starting cash</span><span>{view.room.settings.startingCash} cr</span></div>
+            <div className="row"><span className="muted">Starting coins</span><Coins value={view.room.settings.startingCash} size={12} /></div>
             <div className="row"><span className="muted">Market shift</span><span>{view.marketShifted ? 'Applied' : 'Round 7'}</span></div>
             <div className="row" style={{ marginTop: 4 }}>
               <span className="muted">Board theme</span>

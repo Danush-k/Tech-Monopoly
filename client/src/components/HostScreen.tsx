@@ -3,6 +3,7 @@ import { DEFAULT_CHANGE_REQUEST, MIN_TEAMS_TO_START, STAGE_MINUTES } from '@tm/s
 import { emit, send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
 import { nameOf } from './Panels.js';
+import { Coins } from './CoinIcon.js';
 import { ConfirmModal } from './ConfirmModal.js';
 
 const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
@@ -139,7 +140,7 @@ export function HostScreen({
         {view.teams.map((team) => (
           <div key={team.id} className="row" style={{ marginTop: 6 }}>
             <span>
-              {team.name} &middot; {team.cash} cr
+              {team.name} &middot; <Coins value={team.cash} size={12} />
               {team.status !== 'active' && <span className="tag" style={{ marginLeft: 6 }}>{team.status}</span>}
             </span>
             {team.status === 'removed' ? (

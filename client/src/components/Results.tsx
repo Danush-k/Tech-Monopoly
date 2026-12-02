@@ -1,6 +1,7 @@
 import { DEMO_FINALISTS } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
+import { Coins } from './CoinIcon.js';
 import { nameOf } from './Panels.js';
 
 /** Standings, shown to two decimals and compared unrounded on the server. */
@@ -41,7 +42,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                   Leading: {leaderTeam.name}
                 </div>
                 <div className="muted">
-                  Final score {leader.final.toFixed(2)} &middot; {leader.passedFeatures} passed features &middot; {leader.netWorth} cr net worth
+                  Final score {leader.final.toFixed(2)} &middot; {leader.passedFeatures} passed features &middot; <Coins value={leader.netWorth} size={12} /> net worth
                 </div>
               </div>
             </div>
@@ -72,7 +73,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                     <strong className="podium-name">{nameOf(view, entry.teamId)}</strong>
                     <span className="podium-score">{entry.final.toFixed(2)} pts</span>
                     <span className="muted" style={{ fontSize: 11 }}>
-                      {entry.passedFeatures} built &middot; {entry.netWorth} cr
+                      {entry.passedFeatures} built &middot; <Coins value={entry.netWorth} size={11} />
                     </span>
                   </div>
                   <div className="podium-pedestal" style={{ '--pedestal-color': colour } as React.CSSProperties}>
@@ -127,7 +128,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                   <td>{propCounts.get(row.teamId) ?? 0}</td>
                   <td>{licenceCounts.get(row.teamId) ?? 0}</td>
                   <td>{row.passedFeatures}</td>
-                  <td>{row.netWorth} cr</td>
+                  <td><Coins value={row.netWorth} size={12} /></td>
                 </tr>
               );
             })}

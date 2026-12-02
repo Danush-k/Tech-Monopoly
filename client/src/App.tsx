@@ -12,6 +12,7 @@ import { describeEvent, EventLog } from './components/EventLog.js';
 import { playPurchase, playRentPaid, playTurnStart } from './sound.js';
 import { Join } from './components/Join.js';
 import { ActiveModal, Countdown, DebtBanner } from './components/Modals.js';
+import { Coins } from './components/CoinIcon.js';
 import { LeftPanel, RightPanel, nameOf } from './components/Panels.js';
 import { TradeComposer, TradeInbox } from './components/Trade.js';
 
@@ -310,8 +311,8 @@ export function App(): JSX.Element {
             <strong>Auction: {componentAt(view.auction.index)?.name}</strong>
             {' · '}
             {view.auction.highestBidderId
-              ? `${view.auction.highestBid} cr by ${nameOf(view, view.auction.highestBidderId)}`
-              : `Opening bid ${view.auction.openingBid} cr`}
+              ? <><Coins value={view.auction.highestBid} size={12} /> by {nameOf(view, view.auction.highestBidderId)}</>
+              : <>Opening bid <Coins value={view.auction.openingBid} size={12} /></>}
           </div>
         )}
 
@@ -401,7 +402,7 @@ export function App(): JSX.Element {
                       disabled={actionBusy || myCash < comp.price}
                       onClick={() => void runAction({ type: 'BUY', teamId: me!.id })}
                     >
-                      🛒 Buy for {comp.price} cr
+                      Buy for <Coins value={comp.price} size={13} />
                     </button>
                     <button
                       type="button"
@@ -438,7 +439,7 @@ export function App(): JSX.Element {
                     <strong>{landedComp.name}</strong>
                     <span className={`pill pill-${landedComp.side}`}>{landedComp.side}</span>
                   </div>
-                  <span className="muted" style={{ fontSize: 11 }}>No rent charged &middot; Rent value {landedComp.rent} cr</span>
+                  <span className="muted" style={{ fontSize: 11 }}>No rent charged &middot; Rent value <Coins value={landedComp.rent} size={11} /></span>
                 </div>
               );
             })()}

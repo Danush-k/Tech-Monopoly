@@ -3,6 +3,7 @@ import { BOARD, BOARD_SIZE, gridPosition, type Tile } from '@tm/shared';
 import { playTokenLand, playTokenStep } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { TileCard, type TilePopoverAnchor } from './TileCard.js';
+import { CoinIcon } from './CoinIcon.js';
 import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 
 const TEAM_COLOURS = ['#6cc8f0', '#f2b441', '#7fd99a', '#f59a72', '#c9a7f0', '#f08ca0'];
@@ -541,7 +542,12 @@ function TileCell({
               : `${teamInitials(owner.name)} · ${tile.rent}${fullSide ? ' × 2' : ''}`
             : inAuction
               ? 'AUCTION'
-              : `${tile.price} cr`}
+              : (
+                <span className="coins-amount">
+                  <CoinIcon size={10} />
+                  <span>{tile.price}</span>
+                </span>
+              )}
         </span>
       )}
 

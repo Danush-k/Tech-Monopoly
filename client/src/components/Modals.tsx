@@ -10,6 +10,7 @@ import { send } from '../socket.js';
 import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
+import { Coins } from './CoinIcon.js';
 import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 import { cardLabel, nameOf } from './Panels.js';
 
@@ -188,19 +189,19 @@ function BuyModal({ view, now }: ModalProps): JSX.Element | null {
         <div className="property-stats-grid">
           <div className="prop-stat">
             <span className="muted">Purchase price</span>
-            <strong>{component.price} cr</strong>
+            <strong><Coins value={component.price} size={13} /></strong>
           </div>
           <div className="prop-stat">
             <span className="muted">Base rent</span>
-            <strong>{component.rent} cr <span className="muted" style={{ fontSize: 11 }}>({component.rent * 2} full side)</span></strong>
+            <strong><Coins value={component.rent} size={13} /> <span className="muted" style={{ fontSize: 11 }}>({component.rent * 2} full side)</span></strong>
           </div>
           <div className="prop-stat">
             <span className="muted">Your balance</span>
-            <strong style={{ color: canAfford ? 'var(--ok)' : 'var(--danger)' }}>{myCash} cr</strong>
+            <strong style={{ color: canAfford ? 'var(--ok)' : 'var(--danger)' }}><Coins value={myCash} size={13} /></strong>
           </div>
           <div className="prop-stat">
             <span className="muted">After purchase</span>
-            <strong>{canAfford ? `${myCash - component.price} cr` : 'Insufficient funds'}</strong>
+            <strong>{canAfford ? <Coins value={myCash - component.price} size={13} /> : 'Insufficient coins'}</strong>
           </div>
         </div>
 
@@ -214,7 +215,7 @@ function BuyModal({ view, now }: ModalProps): JSX.Element | null {
             disabled={!canAfford}
             onClick={() => void send({ type: 'BUY', teamId: me.id })}
           >
-            {canAfford ? `Buy Property · ${component.price} cr` : `Need ${component.price} cr`}
+            {canAfford ? <>Buy Property &middot; <Coins value={component.price} size={13} /></> : <>Need <Coins value={component.price} size={13} /></>}
           </button>
           <button
             type="button"
@@ -267,12 +268,12 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
         </div>
 
         <p className="muted" style={{ marginBottom: 10 }}>
-          Transfer <strong style={{ color: '#fff' }}>{amount} cr</strong> rent to {ownerId ? nameOf(view, ownerId) : 'the owner'}.
+          Transfer <strong style={{ color: '#fff' }}><Coins value={amount} size={13} /></strong> rent to {ownerId ? nameOf(view, ownerId) : 'the owner'}.
         </p>
 
         <div className="options">
           <button type="button" className="option primary" onClick={() => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'pay' })}>
-            Pay {amount} cr &mdash; transfer rent &amp; receive a build licence
+            Pay <Coins value={amount} size={13} /> &mdash; transfer rent &amp; receive a build licence
           </button>
           <button type="button" className="option" onClick={() => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'duel' })}>
             Duel &mdash; answer a question; wrong doubles the rent
@@ -338,7 +339,7 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
         <div className="property-stats-grid" style={{ marginBottom: 12 }}>
           <div className="prop-stat">
             <span className="muted">Opening bid</span>
-            <strong>{auction.openingBid} cr</strong>
+            <strong><Coins value={auction.openingBid} size={13} /></strong>
           </div>
           <div className="prop-stat">
             <span className="muted">Highest bid</span>
@@ -347,7 +348,7 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
                 <span className="team-badge" style={{ background: leaderColour, width: 18, height: 18, fontSize: 9 }}>
                   {teamInitials(leaderTeam.name)}
                 </span>
-                {auction.highestBid} cr
+                <Coins value={auction.highestBid} size={13} />
               </strong>
             ) : (
               <strong className="muted">No bids yet</strong>
@@ -366,7 +367,7 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
                 disabled={nextVal > myCash}
                 onClick={() => setAmount(nextVal)}
               >
-                +{step} cr
+                +{step}
               </button>
             );
           })}
@@ -395,15 +396,15 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
             disabled={!Number.isFinite(amount) || amount < minimum || amount > myCash}
             onClick={() => void send({ type: 'BID', teamId: me.id, amount })}
           >
-            Bid {Number.isFinite(amount) ? amount : ''} cr
+            Bid <Coins value={Number.isFinite(amount) ? amount : ''} size={13} />
           </button>
         </div>
         {myCash < minimum ? (
           <p className="muted" style={{ color: 'var(--danger)' }}>
-            You need at least {minimum} cr to bid (you hold {myCash} cr).
+            You need at least <Coins value={minimum} size={12} /> to bid (you hold <Coins value={myCash} size={12} />).
           </p>
         ) : (
-          <p className="muted">You hold {myCash} cr. A bid is reserved until the auction closes.</p>
+          <p className="muted">You hold <Coins value={myCash} size={12} />. A bid is reserved until the auction closes.</p>
         )}
         <Countdown deadline={auction.deadline} now={now} total={PHASE_SECONDS.auction} />
       </div>
@@ -437,8 +438,8 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
         </div>
         <p className="muted">
           {isBlackMarket
-            ? `Pay ${cost} cr for one power card, hidden until you buy it.`
-            : `Pay ${cost} cr to open: often nothing, sometimes credits, sometimes a power card.`}
+            ? <>Pay <Coins value={cost} size={12} /> for one power card, hidden until you buy it.</>
+            : <>Pay <Coins value={cost} size={12} /> to open: often nothing, sometimes coins, sometimes a power card.</>}
         </p>
         <div className="row" style={{ marginTop: 12 }}>
           <button
@@ -447,7 +448,7 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
             disabled={myCash < cost}
             onClick={() => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: true })}
           >
-            Pay {cost} cr
+            Pay <Coins value={cost} size={13} />
           </button>
           <button type="button" onClick={() => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: false })}>
             Walk away
@@ -455,7 +456,7 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
         </div>
         {myCash < cost && (
           <p className="muted" style={{ color: 'var(--danger)' }}>
-            You need {cost} cr (you hold {myCash} cr).
+            You need <Coins value={cost} size={12} /> (you hold <Coins value={myCash} size={12} />).
           </p>
         )}
         <Countdown deadline={turn.deadline} now={now} total={PHASE_SECONDS.mysteryChoice} />
@@ -559,7 +560,7 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
           </div>
         </div>
         <p className="muted">
-          First correct answer wins 200 cr. One attempt each.
+          First correct answer wins <Coins value={200} size={12} />. One attempt each.
           {hackathon.winnerId && ` ${nameOf(view, hackathon.winnerId)} got there first.`}
         </p>
         <p>{question.text}</p>
@@ -591,7 +592,7 @@ export function DebtBanner({ view, now }: ModalProps): JSX.Element | null {
   if (!debt) return null;
   return (
     <div className="panel" style={{ borderColor: 'var(--danger)' }}>
-      <h2>You owe {debt.amount} cr</h2>
+      <h2>You owe <Coins value={debt.amount} size={15} /></h2>
       <p className="muted">
         Mortgage, trade or declare bankruptcy before the window closes. At the deadline your cheapest
         components are mortgaged automatically.

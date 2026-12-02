@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { componentAt, licencePrice, tileAt } from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
+import { Coins } from './CoinIcon.js';
 import { ComponentLogo } from './ComponentLogo.js';
 import { nameOf } from './Panels.js';
 
@@ -95,15 +96,15 @@ export function TileCard({
             </div>
             <div className="tile-popover-tr">
               <span>Base rent</span>
-              <strong>{component.rent} cr</strong>
+              <strong><Coins value={component.rent} size={12} /></strong>
             </div>
             <div className="tile-popover-tr">
               <span>Full {component.side} side</span>
-              <strong>{component.rent * 2} cr</strong>
+              <strong><Coins value={component.rent * 2} size={12} /></strong>
             </div>
             <div className="tile-popover-tr">
               <span>Market ({marketMult}x)</span>
-              <strong>{Math.round(component.rent * marketMult)} cr</strong>
+              <strong><Coins value={Math.round(component.rent * marketMult)} size={12} /></strong>
             </div>
             <div className="tile-popover-tr">
               <span>Build weight</span>
@@ -113,7 +114,7 @@ export function TileCard({
 
           <div className="tile-popover-price">
             <span className="muted">Price</span>
-            <strong>{component.price} cr</strong>
+            <strong><Coins value={component.price} size={14} /></strong>
           </div>
 
           <p className="tile-popover-test">
@@ -130,7 +131,7 @@ export function TileCard({
                 onClose();
               }}
             >
-              Buy bank licence &middot; {licencePrice(component.price)} cr
+              Buy bank licence &middot; <Coins value={licencePrice(component.price)} size={13} />
             </button>
           )}
           {haveBuildRight && (

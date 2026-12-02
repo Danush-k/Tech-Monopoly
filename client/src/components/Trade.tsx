@@ -10,6 +10,7 @@ import { send } from '../socket.js';
 import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
+import { CoinIcon, Coins } from './CoinIcon.js';
 import { ComponentLogo } from './ComponentLogo.js';
 import { cardLabel, nameOf } from './Panels.js';
 
@@ -244,7 +245,23 @@ function SideEditor({
         <span>0</span>
         <span>{maxCash}</span>
       </div>
-      <div className="trade-cash-pill">{side.cash} cr</div>
+      <div className="trade-cash-input-wrap">
+        <CoinIcon size={15} />
+        <input
+          type="number"
+          className="trade-cash-input"
+          min={0}
+          max={maxCash}
+          disabled={disableCash}
+          aria-label="Manual coins amount"
+          value={side.cash}
+          onChange={(event) => {
+            const raw = Number(event.target.value);
+            const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(maxCash, Math.floor(raw))) : 0;
+            setSide({ ...side, cash: clamped });
+          }}
+        />
+      </div>
 
       <div className="trade-items">
         {components.length === 0 && cards.length === 0 && (
@@ -264,7 +281,7 @@ function SideEditor({
                 <ComponentLogo index={index} size={18} />
                 <span>{comp?.name}</span>
               </span>
-              <span>{comp?.price} cr</span>
+              <Coins value={comp?.price ?? 0} size={12} />
             </button>
           );
         })}
@@ -280,7 +297,7 @@ function SideEditor({
               onClick={() => toggleCard(card, isChecked)}
             >
               <span>🃏 {cardLabel(card)}</span>
-              <span>100 cr</span>
+              <Coins value={100} size={12} />
             </button>
           );
         })}
@@ -381,7 +398,7 @@ export function TradeInbox({
                     className="primary"
                     onClick={() => void send({ type: 'BROADCAST_RESPOND', teamId: me.id, threadId: trade.id, cash: trade.to.cash, accepted: true })}
                   >
-                    Offer {trade.to.cash} cr
+                    Offer <Coins value={trade.to.cash} size={13} />
                   </button>
                 )}
                 {trade.fromTeamId === me.id && (
@@ -394,7 +411,7 @@ export function TradeInbox({
                 <div className="stack" style={{ marginTop: 8 }}>
                   {trade.responses.map((response) => (
                     <div key={response.teamId} className="row">
-                      <span>{nameOf(view, response.teamId)} offers {response.cash} cr</span>
+                      <span>{nameOf(view, response.teamId)} offers <Coins value={response.cash} size={13} /></span>
                       <button
                         type="button"
                         onClick={() => void send({ type: 'BROADCAST_PICK', teamId: me.id, threadId: trade.id, responderId: response.teamId })}
@@ -428,7 +445,7 @@ function TradeSideChips({
         <span className="muted" style={{ fontSize: 12 }}>Nothing</span>
       ) : (
         <div className="trade-chips">
-          {side.cash > 0 && <span className="trade-chip cash">{side.cash} cr</span>}
+          {side.cash > 0 && <span className="trade-chip cash"><Coins value={side.cash} size={13} /></span>}
           {side.components.map((idx) => (
             <span key={idx} className="trade-chip">
               <ComponentLogo index={idx} size={15} />

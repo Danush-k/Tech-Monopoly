@@ -11,17 +11,17 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
   switch (event.type) {
     case 'TURN_STARTED': return `${who(event.teamId)} starts turn, round ${event.round}.`;
     case 'DICE_ROLLED': return `${who(event.teamId)} rolled ${event.dice[0]} and ${event.dice[1]}${event.rerolled ? ' after a re-roll' : ''}.`;
-    case 'MOVED': return event.passedStart ? `${who(event.teamId)} passed Start and collected 200 cr.` : null;
-    case 'BOUGHT': return `${who(event.teamId)} bought ${componentAt(event.index)?.name} for ${event.price} cr.`;
-    case 'AUCTION_STARTED': return `${componentAt(event.index)?.name} goes to auction from ${event.openingBid} cr.`;
-    case 'BID_PLACED': return `${who(event.teamId)} bid ${event.amount} cr.`;
-    case 'AUCTION_WON': return `${who(event.teamId)} won ${componentAt(event.index)?.name} for ${event.amount} cr.`;
+    case 'MOVED': return event.passedStart ? `${who(event.teamId)} passed Start and collected 200 coins.` : null;
+    case 'BOUGHT': return `${who(event.teamId)} bought ${componentAt(event.index)?.name} for ${event.price} coins.`;
+    case 'AUCTION_STARTED': return `${componentAt(event.index)?.name} goes to auction from ${event.openingBid} coins.`;
+    case 'BID_PLACED': return `${who(event.teamId)} bid ${event.amount} coins.`;
+    case 'AUCTION_WON': return `${who(event.teamId)} won ${componentAt(event.index)?.name} for ${event.amount} coins.`;
     case 'AUCTION_PASSED': return `${componentAt(event.index)?.name} found no buyer.`;
-    case 'RENT_PAID': return `${who(event.teamId)} paid ${event.amount} cr rent to ${who(event.creditorId)}${event.licenceGranted ? ' and gained a licence' : ''}.`;
+    case 'RENT_PAID': return `${who(event.teamId)} paid ${event.amount} coins rent to ${who(event.creditorId)}${event.licenceGranted ? ' and gained a licence' : ''}.`;
     case 'SHIELD_USED': return `${who(event.teamId)} used a Shield.`;
     case 'DUEL_RESULT': return `${who(event.teamId)} ${event.won ? 'won' : 'lost'} the duel.`;
-    case 'LICENCE_BOUGHT': return `${who(event.teamId)} licensed ${componentAt(event.index)?.name} for ${event.price} cr.`;
-    case 'MORTGAGED': return `${who(event.teamId)} mortgaged ${componentAt(event.index)?.name} for ${event.received} cr.`;
+    case 'LICENCE_BOUGHT': return `${who(event.teamId)} licensed ${componentAt(event.index)?.name} for ${event.price} coins.`;
+    case 'MORTGAGED': return `${who(event.teamId)} mortgaged ${componentAt(event.index)?.name} for ${event.received} coins.`;
     case 'REDEEMED': return `${who(event.teamId)} redeemed ${componentAt(event.index)?.name}.`;
     case 'CARD_DRAWN': return `${who(event.teamId)} drew a ${cardLabel(event.card)} card.`;
     case 'CARD_USED': return `${who(event.teamId)} used ${cardLabel(event.card)}.`;
@@ -30,9 +30,9 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
     case 'TWIST_RECEIVED': return `${who(event.teamId)} received a Client Twist.`;
     case 'GLITCH_JUMP': return `${who(event.teamId)} was thrown to another tile by a Server Glitch.`;
     case 'HACKATHON_STARTED': return 'Hackathon: every team has two minutes.';
-    case 'HACKATHON_WON': return `${who(event.teamId)} won the hackathon and 200 cr.`;
-    case 'DEBT_OPENED': return `${who(event.teamId)} owes ${event.amount} cr and has 60 seconds.`;
-    case 'DEBT_SETTLED': return event.shortfall > 0 ? `${who(event.teamId)} paid ${event.paid} cr and fell ${event.shortfall} cr short.` : `${who(event.teamId)} settled a debt of ${event.paid} cr.`;
+    case 'HACKATHON_WON': return `${who(event.teamId)} won the hackathon and 200 coins.`;
+    case 'DEBT_OPENED': return `${who(event.teamId)} owes ${event.amount} coins and has 60 seconds.`;
+    case 'DEBT_SETTLED': return event.shortfall > 0 ? `${who(event.teamId)} paid ${event.paid} coins and fell ${event.shortfall} coins short.` : `${who(event.teamId)} settled a debt of ${event.paid} coins.`;
     case 'BANKRUPT': return `${who(event.teamId)} is bankrupt, but keeps playing.`;
     case 'TRADE_ACCEPTED': return 'A trade went through.';
     case 'TRADE_CANCELLED': return `A trade was cancelled: ${event.reason}.`;
