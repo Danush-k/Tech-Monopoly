@@ -1,1 +1,0 @@
-{"version":3,"file":"HostScreen.d.ts","sourceRoot":"","sources":["../../src/components/HostScreen.tsx"],"names":[],"mappings":"AAGA,OAAO,KAAK,EAAE,UAAU,EAAE,MAAM,eAAe,CAAC;AAKhD,wBAAgB,UAAU,CAAC,EACzB,IAAI,EACJ,IAAI,EACJ,SAAS,GACV,EAAE;IACD,IAAI,EAAE,UAAU,CAAC;IACjB,IAAI,EAAE,MAAM,CAAC;IACb,SAAS,EAAE,MAAM,IAAI,CAAC;CACvB,GAAG,GAAG,CAAC,OAAO,CAoLd"}
