@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { loadQuestions, MIN_TEAMS_TO_START, type Question } from '@tm/shared';
+import { loadQuestions, MIN_TEAMS_TO_START, PRACTICE_ROOM_ID, PRACTICE_ROUNDS, type Question } from '@tm/shared';
 import { createApp } from './app.js';
 import { registerCredential } from './auth.js';
 import { Store } from './db.js';
@@ -37,6 +37,20 @@ if (restored.length === 0) {
   }
   registerCredential(store, 'organiser', process.env['TM_ORGANISER_CODE'] ?? 'organiser');
   console.log('Created rooms A and B. Set TM_HOST_CODE, TM_JUDGE_CODE and TM_ORGANISER_CODE before the event.');
+}
+
+// The practice room is always there, including on a database made before it existed.
+if (!rooms.get(PRACTICE_ROOM_ID)) {
+  rooms.create({
+    id: PRACTICE_ROOM_ID,
+    eventId: 'csi-event',
+    name: 'Practice room',
+    questions: loadStarterQuestions([PRACTICE_ROOM_ID]),
+    settings: { practice: true, maxRounds: PRACTICE_ROUNDS },
+  });
+  registerCredential(store, 'host', process.env['TM_HOST_CODE'] ?? 'host', PRACTICE_ROOM_ID);
+  registerCredential(store, 'judge', process.env['TM_JUDGE_CODE'] ?? 'judge', PRACTICE_ROOM_ID);
+  console.log(`Created practice room ${PRACTICE_ROOM_ID}: ${PRACTICE_ROUNDS} rounds, left out of the event standings.`);
 }
 
 const app = createApp({ store, rooms, ...(process.env['TM_ORIGIN'] ? { origin: process.env['TM_ORIGIN'] } : {}) });

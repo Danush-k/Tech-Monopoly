@@ -105,6 +105,8 @@ export function createRoom(options: {
     usedQuestionIds: [],
     rngCalls: 0,
     seed: options.seed,
+    sideQuests: [],
+    gameNumber: 1,
   };
 }
 

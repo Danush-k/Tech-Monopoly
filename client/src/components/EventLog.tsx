@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { componentAt } from '@tm/shared';
+import { CHANCE_DECK, componentAt } from '@tm/shared';
 import type { GameEvent } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -26,7 +26,19 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
     case 'CARD_DRAWN': return `${who(event.teamId)} drew a ${cardLabel(event.card)} card.`;
     case 'CARD_USED': return `${who(event.teamId)} used ${cardLabel(event.card)}.`;
     case 'DOUBLE_RENT_ARMED': return `${who(event.teamId)} armed Double Rent.`;
-    case 'CHANCE_DRAWN': return `${who(event.teamId)} drew a Chance card.`;
+    case 'CHANCE_DRAWN': {
+      const card = CHANCE_DECK.find((c) => c.id === event.cardId);
+      return card ? `${who(event.teamId)} drew ${card.label}: ${card.text}` : `${who(event.teamId)} drew a Chance card.`;
+    }
+    case 'RATE_LIMITED': return `${who(event.teamId)} is rate limited for ${event.turns} turns.`;
+    case 'RATE_LIMIT_BLOCKED': return `${who(event.teamId)} is rate limited, so ${componentAt(event.index)?.name} goes to auction.`;
+    case 'PROMPT_INJECTION': return `${who(event.attackerId)} launches a prompt injection at ${who(event.teamId)}.`;
+    case 'OPEN_SOURCE_PAID': return `${who(event.teamId)} earned ${event.amount} coins from open source (${event.sides} sides).`;
+    case 'PREMIUM_PLAN_PAID': return `${who(event.teamId)} collected ${event.total} coins in subscriptions.`;
+    case 'QUEST_POSTED': return `New side quest: ${event.text} (${event.reward} coins).`;
+    case 'QUEST_CLAIMED': return `${who(event.teamId)} claims a side quest.`;
+    case 'QUEST_COMPLETED': return `${who(event.teamId)} completed a side quest for ${event.reward} coins.`;
+    case 'ROOM_RESET': return `The room was reset for game ${event.gameNumber}.`;
     case 'TWIST_RECEIVED': return `${who(event.teamId)} received a Client Twist.`;
     case 'GLITCH_JUMP': return `${who(event.teamId)} was thrown to another tile by a Server Glitch.`;
     case 'HACKATHON_STARTED': return 'Hackathon: every team has two minutes.';

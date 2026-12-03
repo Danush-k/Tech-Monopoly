@@ -72,16 +72,38 @@ describe('corners', () => {
     expect(h.state.turn!.teamId).toBe('B');
   });
 
-  it('awards 200 to the first correct hackathon answer only', () => {
+  it('awards 200 to the first correct hackathon answer only, then moves on at once', () => {
     const h = harness({ teams: ['A', 'B', 'C'] });
     const before = landOn(h, 'A', 20);
     expect(h.state.hackathon).not.toBeNull();
     h.run({ type: 'HACKATHON_ANSWER', teamId: 'B', option: CORRECT });
-    h.run({ type: 'HACKATHON_ANSWER', teamId: 'C', option: CORRECT });
     expect(h.cash('B')).toBe(STARTING_CASH + HACKATHON_REWARD);
+    // Nothing is left to win, so the board does not wait out the timer.
+    expect(h.state.hackathon).toBeNull();
+    expect(h.state.turn!.phase).toBe('TURN_END');
+    expect(h.tryRun({ type: 'HACKATHON_ANSWER', teamId: 'C', option: CORRECT })).toBe('WRONG_PHASE');
     expect(h.cash('C')).toBe(STARTING_CASH);
     expect(h.cash('A')).toBe(before);
+  });
+
+  it('keeps the hackathon open while a wrong answer leaves teams still to try', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    landOn(h, 'A', 20);
+    h.run({ type: 'HACKATHON_ANSWER', teamId: 'B', option: WRONG });
+    expect(h.state.hackathon).not.toBeNull();
     expect(h.tryRun({ type: 'HACKATHON_ANSWER', teamId: 'B', option: CORRECT })).toBe('ALREADY_ATTEMPTED');
+  });
+
+  it('ends the hackathon as soon as every team has tried, with no winner', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    landOn(h, 'A', 20);
+    h.run({ type: 'HACKATHON_ANSWER', teamId: 'A', option: WRONG });
+    h.run({ type: 'HACKATHON_ANSWER', teamId: 'B', option: WRONG });
+    expect(h.state.hackathon).not.toBeNull();
+    h.run({ type: 'HACKATHON_ANSWER', teamId: 'C', option: WRONG });
+    expect(h.state.hackathon).toBeNull();
+    expect(h.state.turn!.phase).toBe('TURN_END');
+    expect(h.cash('C')).toBe(STARTING_CASH);
   });
 
   it('awards nothing when no hackathon answer is correct', () => {

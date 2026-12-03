@@ -47,6 +47,8 @@ export interface LoginRequest {
   roomId?: string;
   teamId?: string;
   secret: string;
+  /** A judge's own name. Every mark they give is recorded against it. */
+  name?: string;
 }
 
 export interface LoginResult {
@@ -55,7 +57,31 @@ export interface LoginResult {
   role?: Role;
   roomId?: string;
   teamId?: string;
+  userId?: string;
   error?: string;
+}
+
+/** Longest judge name kept, in characters. */
+export const JUDGE_NAME_MAX_LENGTH = 40;
+
+function judgeName(request: LoginRequest): string {
+  return (request.name ?? '').trim().slice(0, JUDGE_NAME_MAX_LENGTH);
+}
+
+/**
+ * The identity a session acts under. Judges share one passcode per room, so
+ * their name is what tells two judges apart in a submission's history, and it
+ * stays the same when the same judge signs in again.
+ */
+export function sessionUserId(request: LoginRequest): string {
+  if (request.role === 'judge') {
+    const slug = judgeName(request)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return `judge-${request.roomId ?? 'global'}-${slug}`;
+  }
+  return `${request.role}-${request.teamId ?? request.roomId ?? 'global'}`;
 }
 
 function credentialId(role: Role, roomId?: string, teamId?: string): string {
@@ -100,6 +126,10 @@ export function login(
     return { ok: true, token, role: 'spectator', ...(request.roomId ? { roomId: request.roomId } : {}) };
   }
 
+  if (request.role === 'judge' && !/[a-z0-9]/i.test(judgeName(request))) {
+    return { ok: false, error: 'Enter your name so your marks are recorded against you.' };
+  }
+
   const record = store.findCredential(credentialId(request.role, request.roomId, request.teamId));
   if (!record || !verifySecret(request.secret, record.hash, record.salt)) {
     return { ok: false, error: 'That code was not recognised.' };
@@ -112,7 +142,7 @@ export function login(
     role: request.role,
     ...(request.roomId ? { roomId: request.roomId } : {}),
     ...(request.teamId ? { teamId: request.teamId } : {}),
-    userId: `${request.role}-${request.teamId ?? request.roomId ?? 'global'}`,
+    userId: sessionUserId(request),
   });
   // A second controller login for a team replaces the first.
   if (request.role === 'team' && request.roomId && request.teamId) {
@@ -124,6 +154,7 @@ export function login(
     role: request.role,
     ...(request.roomId ? { roomId: request.roomId } : {}),
     ...(request.teamId ? { teamId: request.teamId } : {}),
+    userId: sessionUserId(request),
   };
 }
 
@@ -142,10 +173,22 @@ const ROLE_COMMANDS: Record<Role, 'all' | string[]> = {
     'SET_TEAM_COLOUR',
     'SEND_TRADE', 'CANCEL_TRADE', 'ACCEPT_TRADE', 'REJECT_TRADE', 'COUNTER_TRADE',
     'BROADCAST_OFFER', 'BROADCAST_RESPOND', 'BROADCAST_PICK',
-    'SUBMIT_PLAN_DESIGN', 'SUBMIT_BUILD', 'SET_EXPLAIN_MEMBER',
+    'SUBMIT_PRODUCT_PLAN', 'SUBMIT_PLAN_DESIGN', 'SUBMIT_BUILD', 'SET_EXPLAIN_MEMBER',
+    'CLAIM_QUEST',
   ],
   spectator: [],
 };
+
+/**
+ * Commands that wipe a game or change a room's size belong to the organiser.
+ * In a practice room a host may reset and restart too, so practice can run
+ * without the organiser.
+ */
+export function needsOrganiser(command: { type: string; restart?: boolean }, practiceRoom: boolean): boolean {
+  if (command.type === 'SET_MAX_TEAMS') return true;
+  const wipes = command.type === 'RESET_ROOM' || (command.type === 'START_PLAY' && command.restart === true);
+  return wipes && !practiceRoom;
+}
 
 export function maySend(role: Role, commandType: string): boolean {
   const allowed = ROLE_COMMANDS[role];

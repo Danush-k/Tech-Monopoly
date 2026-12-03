@@ -11,8 +11,17 @@ import {
   HACKATHON_SECONDS,
   HACKER_ATTACK_PENALTY,
   MAX_CARDS_PER_TEAM,
+  MAX_TEAMS_LIMIT,
   MAX_TWISTS_PER_TEAM,
   MIN_TEAMS_TO_START,
+  OPEN_SOURCE_PER_SIDE,
+  PREMIUM_PLAN_FEE,
+  PROMPT_INJECTION_PENALTY,
+  RATE_LIMIT_TURNS,
+  SIDE_QUEST_MAX_OPEN,
+  SIDE_QUEST_MAX_REWARD,
+  SIDE_QUEST_MIN_REWARD,
+  SIDE_QUEST_TEXT_MAX_LENGTH,
   MYSTERY_BOX_CASH_LARGE,
   MYSTERY_BOX_CASH_SMALL,
   MYSTERY_BOX_COST,
@@ -21,6 +30,8 @@ import {
   PHASE_SECONDS,
   POWER_CARDS,
   TAX_AUDIT_AMOUNT,
+  PRODUCT_PLAN_MAX_LENGTH,
+  STAGE_ORDER,
   TRADE_OFFER_SECONDS,
   auctionOpeningBid,
   licencePrice,
@@ -63,6 +74,7 @@ import {
   grantLicence,
   hasBuildRight,
   netWorth,
+  neutralMarket,
   ownedBy,
   property,
   refillChanceDeck,
@@ -147,7 +159,8 @@ export function apply(state: RoomState, command: Command, now: number, rng?: Rng
 // ---------------------------------------------------------------------------
 
 function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]): void {
-  if (s.paused && c.type !== 'RESUME' && c.type !== 'PAUSE') {
+  // A reset clears the pause along with everything else, so it works while paused.
+  if (s.paused && c.type !== 'RESUME' && c.type !== 'PAUSE' && c.type !== 'RESET_ROOM') {
     fail('PAUSED', 'The room is paused');
   }
 
@@ -162,10 +175,22 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       requireTeam(s, c.teamId).connected = c.connected;
       return;
     case 'START_PLAY':
-      return startPlay(s, now, rng, ev);
+      return startPlay(s, c.restart === true, now, rng, ev);
     case 'END_PLAY':
       return endPlay(s, now, ev);
+    case 'RESET_ROOM':
+      return resetRoom(s, ev);
+    case 'SET_MAX_TEAMS':
+      return setMaxTeams(s, c.maxTeams, ev);
     case 'SET_STAGE':
+      // Stages only move forward, and nothing after PLAY opens before play has run.
+      // A stray click can then never rewind the event or skip the board game.
+      if (STAGE_ORDER.indexOf(c.stage) <= STAGE_ORDER.indexOf(s.stage)) {
+        fail('WRONG_STAGE', `The room is already at ${s.stage}; stages only move forward`);
+      }
+      if (STAGE_ORDER.indexOf(c.stage) > STAGE_ORDER.indexOf('PLAY') && s.playStartedAt === null) {
+        fail('WRONG_STAGE', 'Start play before moving past it');
+      }
       // Moving on from PLAY always runs the end-of-play settlement first.
       if (s.stage === 'PLAY' && c.stage !== 'CHANGE') endPlay(s, now, ev);
       if (s.stage === 'PLAY' && c.stage === 'CHANGE') {
@@ -212,7 +237,7 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
     case 'USE_JAIL_PASS':
       return useJailPass(s, c.teamId, now, rng, ev);
     case 'HACKATHON_ANSWER':
-      return hackathonAnswer(s, c.teamId, c.option, now, ev);
+      return hackathonAnswer(s, c.teamId, c.option, now, rng, ev);
     case 'END_TURN':
       requirePhase(s, c.teamId, 'TURN_END');
       return endTurn(s, now, rng, ev);
@@ -278,8 +303,20 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       s.changeRequest = c.text;
       ev.push({ type: 'CHANGE_REQUEST_SET', text: c.text });
       return;
+    case 'SUBMIT_PRODUCT_PLAN':
+      return submitProductPlan(s, c.teamId, c.plan, ev);
     case 'HOST_ADJUST_CASH':
       return hostAdjustCash(s, c.teamId, c.delta, c.detail, now, ev);
+    case 'POST_QUEST':
+      return postQuest(s, c.text, c.reward, now, ev);
+    case 'CLAIM_QUEST':
+      return claimQuest(s, c.teamId, c.questId, ev);
+    case 'AWARD_QUEST':
+      return awardQuest(s, c.questId, c.teamId, now, ev);
+    case 'REJECT_QUEST_CLAIM':
+      return rejectQuestClaim(s, c.questId, c.teamId, ev);
+    case 'CANCEL_QUEST':
+      return cancelQuest(s, c.questId, ev);
     case 'TICK':
       return tick(s, now, rng, ev);
     default: {
@@ -391,8 +428,32 @@ function setTeamColour(s: RoomState, teamId: TeamId, colour: string): void {
   t.colour = normalized;
 }
 
-function startPlay(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+/** PLANNING: each team sends one overall product plan. Sending again replaces it. */
+function submitProductPlan(s: RoomState, teamId: TeamId, plan: string, ev: GameEvent[]): void {
+  const t = requireTeam(s, teamId);
+  if (s.stage !== 'PLANNING') fail('WRONG_STAGE', 'Product plans are sent during PLANNING');
+  const text = typeof plan === 'string' ? plan.trim() : '';
+  if (text === '') fail('INVALID_INPUT', 'Write a plan before sending it');
+  if (text.length > PRODUCT_PLAN_MAX_LENGTH) {
+    fail('INVALID_INPUT', `A plan may be at most ${PRODUCT_PLAN_MAX_LENGTH} characters`);
+  }
+  t.productPlan = text;
+  ev.push({ type: 'PRODUCT_PLAN_SENT', teamId });
+}
+
+function startPlay(s: RoomState, restart: boolean, now: number, rng: Rng, ev: GameEvent[]): void {
   if (s.stage === 'PLAY') fail('WRONG_STAGE', 'Play has already started');
+  // Starting again on top of a finished game would keep last game's money,
+  // tiles and frozen net worth. A restart therefore wipes the room first, and
+  // must be asked for explicitly so a stray click cannot erase a result.
+  if (s.playStartedAt !== null) {
+    if (!restart) fail('WRONG_STAGE', 'A game has already been played here. Restart to play a fresh game.');
+    const teamsLeft = Object.values(s.teams).filter((t) => t.status !== 'removed').length;
+    if (teamsLeft < MIN_TEAMS_TO_START) {
+      fail('NOT_ENOUGH_TEAMS', `A room needs at least ${MIN_TEAMS_TO_START} teams`);
+    }
+    resetRoom(s, ev);
+  }
   const teams = Object.values(s.teams).filter((t) => t.status !== 'removed');
   if (teams.length < MIN_TEAMS_TO_START) {
     fail('NOT_ENOUGH_TEAMS', `A room needs at least ${MIN_TEAMS_TO_START} teams`);
@@ -409,6 +470,64 @@ function startPlay(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
   ev.push({ type: 'ROUND_STARTED', round: 1 });
   const first = s.turnOrder[0];
   if (first) beginTurn(s, first, 1, now, ev);
+}
+
+/**
+ * Puts the room back to LOBBY for a fresh game. Teams, their names, members
+ * and colours stay (and so do their PINs, which live on the server); money,
+ * tiles, cards, trades, judging, scores and side quests are all cleared. The
+ * question bank, settings and chat stay too.
+ */
+function resetRoom(s: RoomState, ev: GameEvent[]): void {
+  for (const old of Object.values(s.teams)) {
+    const fresh = createTeam(old.id, old.name, s.settings.startingCash);
+    fresh.members = old.members;
+    fresh.order = old.order;
+    fresh.connected = old.connected;
+    if (old.colour) fresh.colour = old.colour;
+    if (old.status === 'removed') fresh.status = 'removed';
+    s.teams[old.id] = fresh;
+  }
+  for (const p of Object.values(s.properties)) {
+    p.ownerId = null;
+    p.mortgaged = false;
+    p.locked = false;
+  }
+  s.stage = 'LOBBY';
+  s.licences = [];
+  s.turn = null;
+  s.auction = null;
+  s.debts = {};
+  s.trades = [];
+  s.market = neutralMarket();
+  s.marketShifted = false;
+  s.chanceDeck = [];
+  s.submissions = {};
+  s.scoring = {};
+  // Cash restarts at the starting amount, so the ledger that explains it does too.
+  s.ledger = [];
+  s.playStartedAt = null;
+  s.pausedMs = 0;
+  s.pausedAt = null;
+  s.paused = false;
+  s.netWorthFrozen = null;
+  s.hackathon = null;
+  s.changeRequest = null;
+  s.usedQuestionIds = [];
+  s.sideQuests = [];
+  s.gameNumber = (s.gameNumber ?? 1) + 1;
+  ev.push({ type: 'ROOM_RESET', gameNumber: s.gameNumber });
+}
+
+/** The organiser sets how many teams a room takes, up to one per token colour. */
+function setMaxTeams(s: RoomState, maxTeams: number, ev: GameEvent[]): void {
+  if (!Number.isInteger(maxTeams) || maxTeams < MIN_TEAMS_TO_START || maxTeams > MAX_TEAMS_LIMIT) {
+    fail('INVALID_INPUT', `The team limit must be a whole number from ${MIN_TEAMS_TO_START} to ${MAX_TEAMS_LIMIT}`);
+  }
+  const current = Object.keys(s.teams).length;
+  if (maxTeams < current) fail('INVALID_INPUT', `The room already has ${current} teams`);
+  s.settings.maxTeams = maxTeams;
+  ev.push({ type: 'MAX_TEAMS_SET', maxTeams });
 }
 
 function resume(s: RoomState, now: number, ev: GameEvent[]): void {
@@ -435,6 +554,14 @@ function endPlay(s: RoomState, now: number, ev: GameEvent[]): void {
     if (trade.status === 'open' || trade.status === 'countered') {
       trade.status = 'cancelled';
       ev.push({ type: 'TRADE_CANCELLED', threadId: trade.id, reason: 'PLAY ended' });
+    }
+  }
+  // Rewards only count while cash still matters, so open quests close with play.
+  for (const quest of s.sideQuests ?? []) {
+    if (quest.status === 'open') {
+      quest.status = 'cancelled';
+      quest.claims = [];
+      ev.push({ type: 'QUEST_CANCELLED', questId: quest.id });
     }
   }
   const frozen: Record<TeamId, number> = {};
@@ -561,7 +688,14 @@ function resolveTile(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: 
 
   if (tile.kind === 'component') {
     const p = property(s, index);
-    if (p.ownerId === null) return askBuyQuestion(s, index, now, rng, ev);
+    if (p.ownerId === null) {
+      // Rate limited: the team cannot buy, so the component goes straight to the others.
+      if (turn.rateLimited) {
+        ev.push({ type: 'RATE_LIMIT_BLOCKED', teamId, index });
+        return startAuction(s, index, teamId, now, rng, ev);
+      }
+      return askBuyQuestion(s, index, now, rng, ev);
+    }
     if (p.ownerId === teamId) return openTurnEnd(s, now, rng, ev);
     if (p.mortgaged) return openTurnEnd(s, now, rng, ev);
     return askRentChoice(s, index, p.ownerId, now, ev);
@@ -666,9 +800,23 @@ function resolveMystery(
       ev.push({ type: 'CHANCE_DRAWN', teamId, cardId });
       const card = CHANCE_DECK.find((x) => x.id === cardId);
       if (!card) return openTurnEnd(s, now, rng, ev);
-      if (cardId === 'bug_bounty') {
-        return askBountyQuestion(s, index, now, rng, ev);
+      switch (card.effect) {
+        case 'bug_bounty':
+          return askBountyQuestion(s, index, now, rng, ev);
+        case 'rate_limit':
+          t.rateLimitTurns = RATE_LIMIT_TURNS;
+          ev.push({ type: 'RATE_LIMITED', teamId, turns: RATE_LIMIT_TURNS });
+          return openTurnEnd(s, now, rng, ev);
+        case 'prompt_injection':
+          return promptInjection(s, index, now, rng, ev);
+        case 'open_source':
+          return openSourceRelease(s, now, rng, ev);
+        case 'premium_plan':
+          return premiumPlan(s, now, rng, ev);
+        default:
+          break;
       }
+      if (card.amount === 0) return openTurnEnd(s, now, rng, ev);
       if (card.amount > 0) {
         credit(s, teamId, card.amount, 'chance', card.label, now);
         ev.push({ type: 'CASH_CHANGED', teamId, delta: card.amount, reason: 'chance', detail: card.label });
@@ -737,7 +885,64 @@ function resolveMystery(
 
 function drawChanceCard(s: RoomState, rng: Rng): string {
   if (s.chanceDeck.length === 0) refillChanceDeck(s, rng);
-  return s.chanceDeck.shift() ?? CHANCE_DECK[0].id;
+  return s.chanceDeck.shift() ?? CHANCE_DECK[0]?.id ?? 'referral';
+}
+
+/**
+ * Prompt Injection Attack: a random other team is the attacker. The drawing
+ * team defends with a security question; a wrong answer pays the attacker.
+ */
+function promptInjection(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  const teamId = turn.teamId;
+  const attacker = rng.pick(activeTeams(s).filter((x) => x.id !== teamId));
+  if (!attacker) return openTurnEnd(s, now, rng, ev);
+  ev.push({ type: 'PROMPT_INJECTION', teamId, attackerId: attacker.id });
+  askPenaltyQuestion(s, index, 'security', PROMPT_INJECTION_PENALTY, 'prompt_injection', now, rng, ev);
+  if (s.turn?.resolve?.kind === 'penalty_question') s.turn.resolve.creditorId = attacker.id;
+}
+
+/** Open Source Release: 50 for every side the team owns a component on. */
+function openSourceRelease(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  const teamId = turn.teamId;
+  const sides = sidesOwned(s, teamId).length;
+  const amount = sides * OPEN_SOURCE_PER_SIDE;
+  if (amount > 0) {
+    credit(s, teamId, amount, 'chance', 'Open Source Release', now);
+    ev.push({ type: 'CASH_CHANGED', teamId, delta: amount, reason: 'chance', detail: 'Open Source Release' });
+    autoSettleDebt(s, teamId, now, ev);
+  }
+  ev.push({ type: 'OPEN_SOURCE_PAID', teamId, amount, sides });
+  openTurnEnd(s, now, rng, ev);
+}
+
+/**
+ * Premium Plan: every other team pays a subscription. A team short of cash
+ * pays what it has; it never falls into debt over it.
+ */
+function premiumPlan(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
+  const turn = s.turn;
+  if (!turn) return;
+  const teamId = turn.teamId;
+  let total = 0;
+  for (const other of activeTeams(s)) {
+    if (other.id === teamId) continue;
+    const paid = Math.min(other.cash, PREMIUM_PLAN_FEE);
+    if (paid <= 0) continue;
+    credit(s, other.id, -paid, 'chance', 'Premium Plan subscription', now);
+    ev.push({ type: 'CASH_CHANGED', teamId: other.id, delta: -paid, reason: 'chance', detail: 'Premium Plan' });
+    total += paid;
+  }
+  if (total > 0) {
+    credit(s, teamId, total, 'chance', 'Premium Plan subscriptions', now);
+    ev.push({ type: 'CASH_CHANGED', teamId, delta: total, reason: 'chance', detail: 'Premium Plan' });
+    autoSettleDebt(s, teamId, now, ev);
+  }
+  ev.push({ type: 'PREMIUM_PLAN_PAID', teamId, total });
+  openTurnEnd(s, now, rng, ev);
 }
 
 function askBountyQuestion(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: GameEvent[]): void {
@@ -936,7 +1141,8 @@ function settleQuestion(s: RoomState, teamId: TeamId, correct: boolean, now: num
   if (correct) return openTurnEnd(s, now, rng, ev);
   const amount = r.penaltyAmount ?? 0;
   const reason = r.penaltyReason ?? 'tax_audit';
-  payPenalty(s, teamId, amount, reason, reason, now, rng, ev);
+  // A Prompt Injection Attack pays the attacking team; every other penalty goes to the bank.
+  payPenalty(s, teamId, amount, reason, reason, now, rng, ev, r.creditorId ?? null);
 }
 
 // ---------------------------------------------------------------------------
@@ -1117,8 +1323,9 @@ function payPenalty(
   now: number,
   rng: Rng,
   ev: GameEvent[],
+  creditorId: TeamId | null = null,
 ): void {
-  const outcome = charge(s, teamId, amount, reason, detail, now, null, ev);
+  const outcome = charge(s, teamId, amount, reason, detail, now, creditorId, ev);
   if (outcome.kind === 'debt') return endTurn(s, now, rng, ev);
   openTurnEnd(s, now, rng, ev);
 }
@@ -1143,13 +1350,34 @@ function startHackathon(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): v
   ev.push({ type: 'HACKATHON_STARTED', questionId: drawn.question.id });
 }
 
-function hackathonAnswer(s: RoomState, teamId: TeamId, option: number, now: number, ev: GameEvent[]): void {
+function hackathonAnswer(
+  s: RoomState,
+  teamId: TeamId,
+  option: number,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
   const h = s.hackathon;
   if (!h) fail('WRONG_PHASE', 'No hackathon is running');
   requireTeam(s, teamId);
   if (h.attempted.includes(teamId)) fail('ALREADY_ATTEMPTED', 'One attempt per team');
   h.attempted.push(teamId);
-  if (h.winnerId !== null) return;
+  if (h.winnerId === null) awardHackathon(s, h, teamId, option, now, ev);
+  // Nothing is left to decide once someone has won or every team has tried,
+  // so the board moves on instead of holding every team for the full timer.
+  const everyoneTried = activeTeams(s).every((t) => h.attempted.includes(t.id));
+  if (h.winnerId !== null || everyoneTried) closeHackathon(s, now, rng, ev);
+}
+
+function awardHackathon(
+  s: RoomState,
+  h: NonNullable<RoomState['hackathon']>,
+  teamId: TeamId,
+  option: number,
+  now: number,
+  ev: GameEvent[],
+): void {
   const question = findQuestion(s, h.questionId);
   const order = s.turn?.resolve?.optionOrder;
   if (!question || !order) return;
@@ -1232,6 +1460,7 @@ function buyLicence(s: RoomState, teamId: TeamId, index: TileIndex, now: number,
   if (turn.phase === 'RESOLVE' && turn.resolve) {
     fail('WRONG_PHASE', 'A licence cannot be bought while your question is open');
   }
+  if (turn.rateLimited) fail('RATE_LIMITED', 'API Rate Limit: no buying this turn');
   requireNotInDebt(s, teamId);
   const c = componentAt(index);
   if (!c) fail('NOT_A_COMPONENT', 'That tile has no licence');
@@ -1321,6 +1550,74 @@ function hostAdjustCash(s: RoomState, teamId: TeamId, delta: number, detail: str
   ev.push({ type: 'HOST_CORRECTION', teamId, delta, detail });
   ev.push({ type: 'CASH_CHANGED', teamId, delta, reason: 'host_correction', detail });
   autoSettleDebt(s, teamId, now, ev);
+}
+
+// ---------------------------------------------------------------------------
+// Side quests
+// ---------------------------------------------------------------------------
+
+function requireOpenQuest(s: RoomState, questId: string) {
+  const quest = (s.sideQuests ?? []).find((q) => q.id === questId);
+  if (!quest) fail('NOT_FOUND', 'No such side quest');
+  if (quest.status !== 'open') fail('WRONG_PHASE', 'That side quest is already closed');
+  return quest;
+}
+
+/** The host posts a quick challenge during PLAY; any team can claim it. */
+function postQuest(s: RoomState, text: string, reward: number, now: number, ev: GameEvent[]): void {
+  if (s.stage !== 'PLAY') fail('WRONG_STAGE', 'Side quests run during PLAY');
+  const clean = typeof text === 'string' ? text.trim() : '';
+  if (clean === '') fail('INVALID_INPUT', 'Describe the side quest');
+  if (clean.length > SIDE_QUEST_TEXT_MAX_LENGTH) {
+    fail('INVALID_INPUT', `A side quest may be at most ${SIDE_QUEST_TEXT_MAX_LENGTH} characters`);
+  }
+  if (!Number.isInteger(reward) || reward < SIDE_QUEST_MIN_REWARD || reward > SIDE_QUEST_MAX_REWARD) {
+    fail('INVALID_INPUT', `The reward must be a whole number from ${SIDE_QUEST_MIN_REWARD} to ${SIDE_QUEST_MAX_REWARD}`);
+  }
+  const quests = (s.sideQuests ??= []);
+  if (quests.filter((q) => q.status === 'open').length >= SIDE_QUEST_MAX_OPEN) {
+    fail('INVALID_INPUT', `At most ${SIDE_QUEST_MAX_OPEN} side quests can be open at once`);
+  }
+  const id = `q${quests.length + 1}`;
+  quests.push({ id, text: clean, reward, status: 'open', claims: [], winnerId: null, postedAt: now });
+  ev.push({ type: 'QUEST_POSTED', questId: id, text: clean, reward });
+}
+
+/** A team says it has done the quest; the host checks and decides. */
+function claimQuest(s: RoomState, teamId: TeamId, questId: string, ev: GameEvent[]): void {
+  requireTeam(s, teamId);
+  const quest = requireOpenQuest(s, questId);
+  if (quest.claims.includes(teamId)) fail('ALREADY_ATTEMPTED', 'Your claim is already waiting for the host');
+  quest.claims.push(teamId);
+  ev.push({ type: 'QUEST_CLAIMED', questId, teamId });
+}
+
+/** The host pays the reward to one team and closes the quest. A claim is not required. */
+function awardQuest(s: RoomState, questId: string, teamId: TeamId, now: number, ev: GameEvent[]): void {
+  if (s.stage !== 'PLAY') fail('WRONG_STAGE', 'Side quest rewards are paid during PLAY');
+  const quest = requireOpenQuest(s, questId);
+  requireTeam(s, teamId);
+  quest.status = 'done';
+  quest.winnerId = teamId;
+  quest.claims = [];
+  credit(s, teamId, quest.reward, 'side_quest', `side quest: ${quest.text}`, now);
+  ev.push({ type: 'QUEST_COMPLETED', questId, teamId, reward: quest.reward });
+  ev.push({ type: 'CASH_CHANGED', teamId, delta: quest.reward, reason: 'side_quest', detail: quest.text });
+  autoSettleDebt(s, teamId, now, ev);
+}
+
+function rejectQuestClaim(s: RoomState, questId: string, teamId: TeamId, ev: GameEvent[]): void {
+  const quest = requireOpenQuest(s, questId);
+  if (!quest.claims.includes(teamId)) fail('NOT_FOUND', 'That team has not claimed this quest');
+  quest.claims = quest.claims.filter((id) => id !== teamId);
+  ev.push({ type: 'QUEST_CLAIM_REJECTED', questId, teamId });
+}
+
+function cancelQuest(s: RoomState, questId: string, ev: GameEvent[]): void {
+  const quest = requireOpenQuest(s, questId);
+  quest.status = 'cancelled';
+  quest.claims = [];
+  ev.push({ type: 'QUEST_CANCELLED', questId });
 }
 
 // ---------------------------------------------------------------------------

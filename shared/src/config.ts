@@ -63,17 +63,75 @@ export const MYSTERY_BOX_ODDS = {
 export const MYSTERY_BOX_CASH_SMALL = 150;
 export const MYSTERY_BOX_CASH_LARGE = 300;
 
-/** The Chance deck: 8 cards, shuffled, no repeats until the deck is empty. */
-export const CHANCE_DECK = [
-  { id: 'referral', label: 'Referral', amount: 50 },
-  { id: 'sponsor', label: 'Sponsor', amount: 100 },
-  { id: 'funding_round', label: 'Funding Round', amount: 150 },
-  { id: 'investor', label: 'Investor', amount: 200 },
-  { id: 'minor_outage', label: 'Minor Outage', amount: -50 },
-  { id: 'server_crash', label: 'Server Crash', amount: -100 },
-  { id: 'data_breach', label: 'Data Breach', amount: -150 },
-  { id: 'bug_bounty', label: 'Bug Bounty', amount: 0, question: 'bug', reward: 150 },
-] as const;
+/** What a Chance card does beyond a plain cash change. */
+export type ChanceEffect = 'bug_bounty' | 'rate_limit' | 'prompt_injection' | 'open_source' | 'premium_plan';
+
+export interface ChanceCard {
+  id: string;
+  label: string;
+  /** One sentence shown on every screen when the card is drawn. */
+  text: string;
+  /** Cash change for a plain card; 0 when an effect decides instead. */
+  amount: number;
+  effect?: ChanceEffect;
+  /** AI-themed cards, from the event's original concept. */
+  ai?: boolean;
+}
+
+/** The Chance deck, shuffled, no repeats until the deck is empty. */
+export const CHANCE_DECK: readonly ChanceCard[] = [
+  { id: 'referral', label: 'Referral', text: 'A happy user tells their friends. Collect 50.', amount: 50 },
+  { id: 'sponsor', label: 'Sponsor', text: 'A local company sponsors your app. Collect 100.', amount: 100 },
+  { id: 'funding_round', label: 'Funding Round', text: 'Your seed round closes. Collect 150.', amount: 150 },
+  { id: 'investor', label: 'Investor', text: 'An angel investor believes in you. Collect 200.', amount: 200 },
+  { id: 'minor_outage', label: 'Minor Outage', text: 'Your site is down for an hour. Pay 50.', amount: -50 },
+  { id: 'server_crash', label: 'Server Crash', text: 'The server falls over during a demo. Pay 100.', amount: -100 },
+  { id: 'data_breach', label: 'Data Breach', text: 'User data leaks. Pay 150 to clean up.', amount: -150 },
+  { id: 'bug_bounty', label: 'Bug Bounty', text: 'Answer a bug question correctly to earn 150.', amount: 0, effect: 'bug_bounty' },
+  { id: 'token_crash', label: 'Token Crash', text: 'Your AI burns through its token budget overnight. Pay 75.', amount: -75, ai: true },
+  { id: 'free_tier_boost', label: 'Free Tier Boost', text: 'Your free tier goes viral and users upgrade. Collect 100.', amount: 100, ai: true },
+  {
+    id: 'api_rate_limit',
+    label: 'API Rate Limit',
+    text: 'Your API key is throttled. No buying components or licences on your next 2 turns.',
+    amount: 0,
+    effect: 'rate_limit',
+    ai: true,
+  },
+  {
+    id: 'prompt_injection',
+    label: 'Prompt Injection Attack',
+    text: 'Another team injects a prompt into your bot. Answer a security question or they steal 100.',
+    amount: 0,
+    effect: 'prompt_injection',
+    ai: true,
+  },
+  {
+    id: 'open_source_release',
+    label: 'Open Source Release',
+    text: 'The community loves your code. Collect 50 for every side you own a component on.',
+    amount: 0,
+    effect: 'open_source',
+    ai: true,
+  },
+  {
+    id: 'premium_plan',
+    label: 'Premium Plan',
+    text: 'You launch a paid plan. Every other team pays you a 25 subscription.',
+    amount: 0,
+    effect: 'premium_plan',
+    ai: true,
+  },
+];
+
+/** API Rate Limit: how many of the team's own turns it blocks buying. */
+export const RATE_LIMIT_TURNS = 2;
+/** Prompt Injection Attack: what a wrong answer loses to the attacker. */
+export const PROMPT_INJECTION_PENALTY = 100;
+/** Open Source Release: paid per side the team owns a component on. */
+export const OPEN_SOURCE_PER_SIDE = 50;
+/** Premium Plan: what each other team pays, or all its cash if it has less. */
+export const PREMIUM_PLAN_FEE = 25;
 
 export const BUG_BOUNTY_REWARD = 150;
 
@@ -104,6 +162,10 @@ export const MISSION_PASSED_FEATURES = 2;
 // ---------------------------------------------------------------------------
 
 export const MAX_ROUNDS = 9;
+/** A practice room plays a short game so teams can learn the rules quickly. */
+export const PRACTICE_ROUNDS = 3;
+/** The id of the practice room the server always keeps available. */
+export const PRACTICE_ROOM_ID = 'P';
 /** A new round only starts if elapsed play time is at or below this (seconds). */
 export const LAST_ROUND_START_SECONDS = 54 * 60;
 /** The turn display shows this budget, in seconds. */
@@ -166,6 +228,12 @@ export const STAGE_MINUTES = {
   RESULTS: 8,
 } as const;
 
+/** The order stages run in. A room only ever moves forward through this list. */
+export const STAGE_ORDER = ['LOBBY', 'BRIEFING', 'PLANNING', 'PLAY', 'CHANGE', 'DEMO', 'RESULTS'] as const;
+
+/** Stages in which play may still be started. */
+export const PRE_PLAY_STAGES = ['LOBBY', 'BRIEFING', 'PLANNING'] as const;
+
 export const TOTAL_EVENT_MINUTES = 120;
 export const DEMO_FINALISTS = 4;
 export const DEMO_MINUTES_PER_TEAM = 3;
@@ -174,7 +242,10 @@ export const DEMO_MINUTES_PER_TEAM = 3;
 // Rooms and teams
 // ---------------------------------------------------------------------------
 
+/** Default team limit for a new room. The organiser can change it per room. */
 export const MAX_TEAMS_PER_ROOM = 6;
+/** Highest team limit an organiser may set: one per token colour. */
+export const MAX_TEAMS_LIMIT = 12;
 export const MIN_TEAMS_TO_START = 2;
 export const JUDGES_PER_ROOM = 2;
 
@@ -210,7 +281,20 @@ export const SCORE_WEIGHT_WEALTH = 0.3;
 
 export const SCORE_DECIMALS = 2;
 
-export const DEFAULT_CHANGE_REQUEST = 'Limit each student to 2 event bookings';
+/** Longest product plan a team may send during PLANNING, in characters. */
+export const PRODUCT_PLAN_MAX_LENGTH = 1500;
+
+// ---------------------------------------------------------------------------
+// Side quests
+// ---------------------------------------------------------------------------
+
+export const SIDE_QUEST_TEXT_MAX_LENGTH = 140;
+export const SIDE_QUEST_MIN_REWARD = 10;
+export const SIDE_QUEST_MAX_REWARD = 300;
+/** Quests open at the same time, so the projector stays readable. */
+export const SIDE_QUEST_MAX_OPEN = 5;
+
+export const DEFAULT_CHANGE_REQUEST ='Limit each student to 2 event bookings';
 
 // ---------------------------------------------------------------------------
 // Question bank requirements

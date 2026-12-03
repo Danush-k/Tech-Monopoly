@@ -9,6 +9,8 @@ export interface Session {
   role: string;
   roomId?: string;
   teamId?: string;
+  /** Who the server records this session's actions against (a judge's name). */
+  userId?: string;
 }
 
 export interface CommandAck {

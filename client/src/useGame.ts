@@ -8,24 +8,28 @@ export interface ClientView {
     id: string;
     name: string;
     stage: string;
-    settings: { maxTeams: number; privateRoom: boolean; turnLimitSeconds: number; startingCash: number };
+    settings: {
+      maxTeams: number; privateRoom: boolean; turnLimitSeconds: number; startingCash: number;
+      practice?: boolean; maxRounds?: number;
+    };
     paused: boolean;
     serverTime: number;
     playStartedAt: number | null;
     changeRequest: string | null;
+    gameNumber: number;
   };
   teams: {
     id: string; name: string; members: string[]; cash: number; position: number;
     status: string; order: number; colour?: string; connected: boolean; cardCount: number;
     armedDouble: boolean; twistCount: number; hasMission: boolean;
-    duelsWon: number; tradesCompleted: number;
+    duelsWon: number; tradesCompleted: number; hasProductPlan: boolean; rateLimitTurns: number;
   }[];
   turnOrder: string[];
   properties: Record<number, { index: number; ownerId: string | null; mortgaged: boolean; locked: boolean }>;
   licences: { teamId: string; index: number }[];
   turn: {
     round: number; teamId: string; phase: string; deadline: number;
-    dice: [number, number] | null; bonusRollUsed?: boolean; resolveKind: string | null;
+    dice: [number, number] | null; bonusRollUsed?: boolean; rateLimited: boolean; resolveKind: string | null;
     resolveIndex: number | null; rentAmount: number | null;
   } | null;
   auction: {
@@ -49,11 +53,27 @@ export interface ClientView {
     id: string; type: string; text: string; options: string[];
     hiddenOptions: number[]; deadline: number;
   } | null;
-  me: { id: string; cards: string[]; mission: string | null; twists: string[]; correctAnswers: number } | null;
+  me: {
+    id: string; cards: string[]; mission: string | null; twists: string[]; correctAnswers: number;
+    productPlan: string | null;
+  } | null;
+  /** Every team's product plan; filled only for judges and hosts. */
+  productPlans: Record<string, string>;
   ledgerTail: { seq: number; teamId: string; delta: number; reason: string; detail: string; at: number }[];
   submissions: ClientSubmission[];
   scoring: Record<string, { changeMarks: number; twistsVerified: number; combosConfirmed: string[]; demoMarks: number }>;
+  sideQuests: SideQuest[];
   standings: { teamId: string; provisional: number; final: number; passedFeatures: number; netWorth: number; tied: boolean }[];
+}
+
+export interface SideQuest {
+  id: string;
+  text: string;
+  reward: number;
+  status: 'open' | 'done' | 'cancelled';
+  claims: string[];
+  winnerId: string | null;
+  postedAt: number;
 }
 
 export interface ClientSubmission {
@@ -126,7 +146,7 @@ export function useGame() {
   }, []);
 
   const signIn = useCallback(
-    async (payload: { role: string; roomId?: string; teamId?: string; secret: string }) => {
+    async (payload: { role: string; roomId?: string; teamId?: string; secret: string; name?: string }) => {
       const reply = await emit<{ ok: boolean; error?: string } & Session>('login', payload);
       if (!reply?.ok) {
         setError(reply?.error ?? 'Could not sign in');
@@ -137,6 +157,7 @@ export function useGame() {
         role: reply.role,
         ...(reply.roomId ? { roomId: reply.roomId } : {}),
         ...(reply.teamId ? { teamId: reply.teamId } : {}),
+        ...(reply.userId ? { userId: reply.userId } : {}),
       };
       rememberSession(next);
       setSession(next);

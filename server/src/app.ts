@@ -1,7 +1,7 @@
 import { createServer, type Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import type { Command, Role } from '@tm/shared';
-import { RateLimiter, actsAsSelf, login, maySend, registerCredential } from './auth.js';
+import { RateLimiter, actsAsSelf, login, maySend, needsOrganiser, registerCredential } from './auth.js';
 import { deleteChat, sendChat } from './chat.js';
 import type { Store } from './db.js';
 import { RoomManager } from './room-manager.js';
@@ -71,11 +71,18 @@ export function createApp(options: AppOptions): App {
   /** Timers keep running for a disconnected team; the defaults apply. */
   const markConnected = (session: SocketSession, connected: boolean): void => {
     if (!session.roomId || !session.teamId || session.role !== 'team') return;
-    void rooms.submit(session.roomId, `conn-${session.teamId}-${connected}-${Date.now()}`, {
-      type: 'SET_CONNECTED',
-      teamId: session.teamId,
-      connected,
-    });
+    const roomId = session.roomId;
+    void rooms
+      .submit(roomId, `conn-${session.teamId}-${connected}-${Date.now()}`, {
+        type: 'SET_CONNECTED',
+        teamId: session.teamId,
+        connected,
+      })
+      // SET_CONNECTED emits no game event, so nothing else would tell the other
+      // screens. Push the new state ourselves so online dots are never stale.
+      .then((outcome) => {
+        if (outcome.ok) push(roomId);
+      });
   };
 
   const attach = (socket: Socket, session: SocketSession): void => {
@@ -87,7 +94,7 @@ export function createApp(options: AppOptions): App {
   };
 
   io.on('connection', (socket) => {
-    socket.on('login', (payload: { role: Role; roomId?: string; teamId?: string; secret: string }, ack?: (r: unknown) => void) => {
+    socket.on('login', (payload: { role: Role; roomId?: string; teamId?: string; secret: string; name?: string }, ack?: (r: unknown) => void) => {
       const key = `${socket.handshake.address}:${payload?.role ?? 'unknown'}:${payload?.teamId ?? ''}`;
       const result = login(store, limiter, payload, key);
       if (!result.ok || !result.token || !result.role) {
@@ -99,10 +106,10 @@ export function createApp(options: AppOptions): App {
         role: result.role,
         ...(result.roomId ? { roomId: result.roomId } : {}),
         ...(result.teamId ? { teamId: result.teamId } : {}),
-        userId: `${result.role}-${result.teamId ?? result.roomId ?? 'global'}`,
+        userId: result.userId ?? `${result.role}-${result.teamId ?? result.roomId ?? 'global'}`,
       };
       attach(socket, session);
-      ack?.({ ok: true, token: session.token, role: session.role, roomId: session.roomId, teamId: session.teamId });
+      ack?.({ ok: true, token: session.token, role: session.role, roomId: session.roomId, teamId: session.teamId, userId: session.userId });
       if (session.roomId) push(session.roomId);
     });
 
@@ -121,7 +128,7 @@ export function createApp(options: AppOptions): App {
         userId: stored.userId,
       };
       attach(socket, session);
-      ack?.({ ok: true, role: session.role, roomId: session.roomId, teamId: session.teamId });
+      ack?.({ ok: true, role: session.role, roomId: session.roomId, teamId: session.teamId, userId: session.userId });
       if (session.roomId) push(session.roomId);
     });
 
@@ -131,13 +138,20 @@ export function createApp(options: AppOptions): App {
         ack?.({ ok: false, error: { code: 'NO_SESSION', message: 'Sign in first' } });
         return;
       }
-      const command = payload?.command;
-      if (!command || typeof command.type !== 'string') {
+      const sent = payload?.command;
+      if (!sent || typeof sent.type !== 'string') {
         ack?.({ ok: false, error: { code: 'INVALID_INPUT', message: 'Malformed command' } });
         return;
       }
+      // Marks are always recorded against the signed-in judge, never an id the browser chose.
+      const command: Command = 'judgeId' in sent ? { ...sent, judgeId: session.userId } : sent;
       if (!maySend(session.role, command.type)) {
         ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'Your role cannot do that' } });
+        return;
+      }
+      const practiceRoom = rooms.get(session.roomId)?.settings.practice === true;
+      if (session.role !== 'organiser' && needsOrganiser(command, practiceRoom)) {
+        ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'Only the organiser can do that' } });
         return;
       }
       if (!actsAsSelf(session.role, session.teamId, (command as { teamId?: unknown }).teamId)) {
@@ -152,6 +166,17 @@ export function createApp(options: AppOptions): App {
         const message = error instanceof Error ? error.message : String(error);
         ack?.({ ok: false, error: { code: 'INTERNAL', message } });
       }
+    });
+
+    /** The sign-in page lists the rooms, practice room included. No secrets. */
+    socket.on('rooms', (_payload: unknown, ack?: (r: unknown) => void) => {
+      ack?.(
+        rooms
+          .ids()
+          .map((id) => rooms.get(id))
+          .filter((r): r is NonNullable<typeof r> => r !== undefined)
+          .map((r) => ({ id: r.id, name: r.name, practice: r.settings.practice === true })),
+      );
     });
 
     /** Hosts set each team's PIN; it is stored as a salted hash like any passcode. */

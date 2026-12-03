@@ -25,9 +25,14 @@ export function setPhase(state: RoomState, phase: TurnPhase, seconds: number, no
   state.turn.deadline = now + seconds * 1000;
 }
 
+/** Rounds this room plays: shorter in a practice room. */
+export function maxRoundsFor(state: RoomState): number {
+  return state.settings.maxRounds ?? MAX_ROUNDS;
+}
+
 /** A new round only starts within the round cap and the play clock. */
 export function canStartRound(state: RoomState, round: number, now: number): boolean {
-  if (round > MAX_ROUNDS) return false;
+  if (round > maxRoundsFor(state)) return false;
   return playElapsedMs(state, now) <= LAST_ROUND_START_SECONDS * 1000;
 }
 
@@ -60,6 +65,10 @@ export function beginTurn(
   now: number,
   events: GameEvent[],
 ): void {
+  // An API Rate Limit card blocks buying on the team's next few turns.
+  const team = state.teams[teamId];
+  const rateLimited = (team?.rateLimitTurns ?? 0) > 0;
+  if (team && rateLimited) team.rateLimitTurns = (team.rateLimitTurns ?? 0) - 1;
   state.turn = {
     round,
     teamId,
@@ -69,6 +78,7 @@ export function beginTurn(
     rerolled: false,
     resolve: null,
     pendingCard: null,
+    ...(rateLimited ? { rateLimited: true } : {}),
   };
   events.push({ type: 'TURN_STARTED', teamId, round });
 }

@@ -146,6 +146,10 @@ export interface Team {
   duelsWon: number;
   correctAnswers: number;
   tradesCompleted: number;
+  /** The overall product plan sent during PLANNING. Required by the event, not scored. */
+  productPlan?: string;
+  /** API Rate Limit card: own turns left on which the team may not buy. */
+  rateLimitTurns?: number;
 }
 
 export type MissionId =
@@ -188,6 +192,8 @@ export interface Turn {
   rerolled: boolean;
   /** True after a doubles bonus roll has been used this turn. */
   bonusRollUsed?: boolean;
+  /** True when an API Rate Limit card stops this team buying this turn. */
+  rateLimited?: boolean;
   resolve: ResolveState | null;
   /** A third card waiting to be kept or discarded. */
   pendingCard: PowerCard | null;
@@ -405,6 +411,8 @@ export type LedgerReason =
   | 'trade'
   | 'debt_settlement'
   | 'bankruptcy'
+  | 'prompt_injection'
+  | 'side_quest'
   | 'host_correction';
 
 export interface LedgerEntry {
@@ -443,6 +451,24 @@ export interface RoomSettings {
   privateRoom: boolean;
   turnLimitSeconds: number;
   startingCash: number;
+  /** A practice room: a short game, left out of the event standings, and hosts may reset it. */
+  practice?: boolean;
+  /** Rounds before play ends. Defaults to MAX_ROUNDS. */
+  maxRounds?: number;
+}
+
+export type SideQuestStatus = 'open' | 'done' | 'cancelled';
+
+/** A quick challenge the host posts during PLAY. The first team the host approves wins the reward. */
+export interface SideQuest {
+  id: string;
+  text: string;
+  reward: number;
+  status: SideQuestStatus;
+  /** Teams that say they have done it, waiting for the host. */
+  claims: TeamId[];
+  winnerId: TeamId | null;
+  postedAt: number;
 }
 
 export interface RoomState {
@@ -482,6 +508,10 @@ export interface RoomState {
   rngCalls: number;
   changeRequest: string | null;
   seed: string;
+  /** Host-posted side quests. Missing in rooms saved before side quests existed. */
+  sideQuests?: SideQuest[];
+  /** How many games this room has played, counting the one in progress. */
+  gameNumber?: number;
 }
 
 export interface HackathonState {

@@ -8,6 +8,7 @@ import { teamColour, teamInitials } from './Board.js';
 import { CoinIcon, Coins } from './CoinIcon.js';
 import { ComponentLogo } from './ComponentLogo.js';
 import { ConfirmModal } from './ConfirmModal.js';
+import { TeamQuests } from './SideQuests.js';
 
 export function LeftPanel({ view, onOpenTrades }: { view: ClientView; onOpenTrades: () => void }): JSX.Element {
   const inviteLink = `${window.location.origin}/?room=${view.room.id}`;
@@ -158,6 +159,19 @@ export function RightPanel({
   return (
     <div className="scroll">
       <TeamsPanel view={view} ownedCounts={ownedCounts} />
+
+      {myTeam && myTeam.rateLimitTurns > 0 && (
+        <div className="panel rate-limit-note" role="status">
+          API Rate Limit: no buying on your next {myTeam.rateLimitTurns === 1 ? 'turn' : `${myTeam.rateLimitTurns} turns`}.
+        </div>
+      )}
+      {view.turn?.rateLimited && view.turn.teamId === me?.id && (
+        <div className="panel rate-limit-note" role="status">
+          API Rate Limit: you cannot buy components or licences this turn.
+        </div>
+      )}
+
+      <TeamQuests view={view} />
 
       {me && (
         <div className="bankrupt-bar">
@@ -642,7 +656,7 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
                 </span>
                 {delta && (
                   <span
-                    key={delta.id}
+                    key={`delta-${delta.id}`}
                     className={`cash-delta ${delta.amount > 0 ? 'gain' : 'loss'}`}
                     aria-live="polite"
                   >
@@ -650,7 +664,7 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
                   </span>
                 )}
                 {burst && (
-                  <span key={burst.id} className="coin-burst-anchor" aria-hidden="true">
+                  <span key={`burst-${burst.id}`} className="coin-burst-anchor" aria-hidden="true">
                     {BURST_VECTORS.map((v, idx) => (
                       <span
                         key={idx}

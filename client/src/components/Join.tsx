@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { emit } from '../socket.js';
 import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 import { Die } from './DieSvg.js';
 
@@ -8,7 +9,7 @@ export function Join({
   onSignIn,
   error,
 }: {
-  onSignIn: (payload: { role: string; roomId?: string; teamId?: string; secret: string }) => Promise<boolean>;
+  onSignIn: (payload: { role: string; roomId?: string; teamId?: string; secret: string; name?: string }) => Promise<boolean>;
   error: string | null;
 }): JSX.Element {
   const params = new URLSearchParams(window.location.search);
@@ -16,7 +17,18 @@ export function Join({
   const [roomId, setRoomId] = useState((params.get('room') ?? 'A').toUpperCase());
   const [teamId, setTeamId] = useState('');
   const [secret, setSecret] = useState('');
+  const [judgeName, setJudgeName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [roomList, setRoomList] = useState<{ id: string; name: string; practice: boolean }[]>([
+    { id: 'A', name: 'Room A', practice: false },
+    { id: 'B', name: 'Room B', practice: false },
+  ]);
+
+  useEffect(() => {
+    void emit<{ id: string; name: string; practice: boolean }[]>('rooms', {}).then((list) => {
+      if (Array.isArray(list) && list.length > 0) setRoomList(list);
+    });
+  }, []);
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
@@ -25,6 +37,7 @@ export function Join({
       role,
       roomId,
       ...(role === 'team' ? { teamId } : {}),
+      ...(role === 'judge' ? { name: judgeName } : {}),
       secret,
     });
     setBusy(false);
@@ -52,16 +65,17 @@ export function Join({
       </div>
 
       <form className="join-card" onSubmit={(event) => void submit(event)}>
-        {role !== 'organiser' && (
+        {(
           <div className="join-rooms" role="group" aria-label="Room">
-            {(['A', 'B'] as const).map((code) => (
+            {roomList.map((room) => (
               <button
-                key={code}
+                key={room.id}
                 type="button"
-                className={`room-pill${roomId === code ? ' active' : ''}`}
-                onClick={() => setRoomId(code)}
+                className={`room-pill${roomId === room.id ? ' active' : ''}${room.practice ? ' practice' : ''}`}
+                title={room.practice ? 'A short practice game that never counts in the results' : undefined}
+                onClick={() => setRoomId(room.id)}
               >
-                Room {code}
+                {room.practice ? 'Practice' : `Room ${room.id}`}
               </button>
             ))}
             <input
@@ -88,6 +102,18 @@ export function Join({
           />
         )}
 
+        {role === 'judge' && (
+          <input
+            id="join-judge-name"
+            aria-label="Your name"
+            className="join-input"
+            value={judgeName}
+            maxLength={40}
+            onChange={(event) => setJudgeName(event.target.value)}
+            placeholder="Your name (marks are recorded under it)"
+          />
+        )}
+
         {role !== 'spectator' && (
           <input
             id="join-secret"
@@ -103,7 +129,7 @@ export function Join({
         {error && <p className="join-error">{error}</p>}
 
         <button type="submit" className="join-play-btn" disabled={busy}>
-          {busy ? 'Joining...' : role === 'team' ? '» Play' : `» Join as ${role}`}
+          {busy ? 'Joining...' : role === 'team' ? '» Play' : role === 'spectator' ? '» Open projector view' : `» Join as ${role}`}
         </button>
 
         <div className="join-roles" role="group" aria-label="Role">

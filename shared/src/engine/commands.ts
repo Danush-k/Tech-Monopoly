@@ -17,8 +17,12 @@ export type Command =
   | { type: 'REMOVE_TEAM'; teamId: TeamId }
   | { type: 'READMIT_TEAM'; teamId: TeamId }
   | { type: 'SET_CONNECTED'; teamId: TeamId; connected: boolean }
-  | { type: 'START_PLAY' }
+  /** restart: after a game has ended, wipe the room and start a fresh game with the same teams. */
+  | { type: 'START_PLAY'; restart?: boolean }
   | { type: 'END_PLAY' }
+  /** Back to LOBBY with the same teams: money, tiles, cards, judging and scores all cleared. */
+  | { type: 'RESET_ROOM' }
+  | { type: 'SET_MAX_TEAMS'; maxTeams: number }
   | { type: 'SET_STAGE'; stage: 'BRIEFING' | 'PLANNING' | 'CHANGE' | 'DEMO' | 'RESULTS' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' }
@@ -54,6 +58,7 @@ export type Command =
   | { type: 'BROADCAST_RESPOND'; teamId: TeamId; threadId: ThreadId; cash: number; accepted: boolean }
   | { type: 'BROADCAST_PICK'; teamId: TeamId; threadId: ThreadId; responderId: TeamId }
   // Building and judging
+  | { type: 'SUBMIT_PRODUCT_PLAN'; teamId: TeamId; plan: string }
   | { type: 'SUBMIT_PLAN_DESIGN'; teamId: TeamId; index: TileIndex; plan: string; design: string }
   | { type: 'SUBMIT_BUILD'; teamId: TeamId; index: TileIndex; buildLink: string; buildPrompts: string; testNormal: string; testFailure: string }
   | { type: 'SET_EXPLAIN_MEMBER'; teamId: TeamId; index: TileIndex; memberId: string }
@@ -65,6 +70,12 @@ export type Command =
   | { type: 'JUDGE_CONFIRM_COMBO'; judgeId: UserId; teamId: TeamId; comboId: string; confirmed: boolean }
   | { type: 'JUDGE_DEMO_SCORE'; judgeId: UserId; teamId: TeamId; marks: number }
   | { type: 'SET_CHANGE_REQUEST'; text: string }
+  // Side quests
+  | { type: 'POST_QUEST'; text: string; reward: number }
+  | { type: 'CLAIM_QUEST'; teamId: TeamId; questId: string }
+  | { type: 'AWARD_QUEST'; questId: string; teamId: TeamId }
+  | { type: 'REJECT_QUEST_CLAIM'; questId: string; teamId: TeamId }
+  | { type: 'CANCEL_QUEST'; questId: string }
   // Host corrections
   | { type: 'HOST_ADJUST_CASH'; teamId: TeamId; delta: number; detail: string }
   // Time
@@ -146,6 +157,19 @@ export type GameEvent =
   | { type: 'SUBMISSION_RETURNED'; teamId: TeamId; index: TileIndex; comment: string }
   | { type: 'SUBMISSION_SCORED'; teamId: TeamId; index: TileIndex; total: number; passed: boolean }
   | { type: 'CHANGE_REQUEST_SET'; text: string }
+  | { type: 'PRODUCT_PLAN_SENT'; teamId: TeamId }
+  | { type: 'ROOM_RESET'; gameNumber: number }
+  | { type: 'MAX_TEAMS_SET'; maxTeams: number }
+  | { type: 'RATE_LIMITED'; teamId: TeamId; turns: number }
+  | { type: 'RATE_LIMIT_BLOCKED'; teamId: TeamId; index: TileIndex }
+  | { type: 'PROMPT_INJECTION'; teamId: TeamId; attackerId: TeamId }
+  | { type: 'OPEN_SOURCE_PAID'; teamId: TeamId; amount: number; sides: number }
+  | { type: 'PREMIUM_PLAN_PAID'; teamId: TeamId; total: number }
+  | { type: 'QUEST_POSTED'; questId: string; text: string; reward: number }
+  | { type: 'QUEST_CLAIMED'; questId: string; teamId: TeamId }
+  | { type: 'QUEST_CLAIM_REJECTED'; questId: string; teamId: TeamId }
+  | { type: 'QUEST_COMPLETED'; questId: string; teamId: TeamId; reward: number }
+  | { type: 'QUEST_CANCELLED'; questId: string }
   | { type: 'JUDGE_MARKS_SET'; teamId: TeamId; detail: string };
 
 // ---------------------------------------------------------------------------
@@ -192,6 +216,7 @@ export type EngineErrorCode =
   | 'NEEDS_APPROVAL'
   | 'INVALID_COLOUR'
   | 'COLOUR_TAKEN'
+  | 'RATE_LIMITED'
   | 'NOT_FOUND';
 
 export class EngineError extends Error {

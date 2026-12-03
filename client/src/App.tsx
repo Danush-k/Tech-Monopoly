@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { MIN_TEAMS_TO_START, PHASE_SECONDS, TURN_BUDGET_SECONDS, componentAt } from '@tm/shared';
+import { MAX_ROUNDS, MIN_TEAMS_TO_START, PHASE_SECONDS, PRE_PLAY_STAGES, TURN_BUDGET_SECONDS, componentAt } from '@tm/shared';
 import {
   APPEARANCE_PALETTE,
   Board,
@@ -21,6 +21,7 @@ const BuildScreen = lazy(() => import('./components/BuildScreen.js').then((m) =>
 const HostScreen = lazy(() => import('./components/HostScreen.js').then((m) => ({ default: m.HostScreen })));
 const JudgeScreen = lazy(() => import('./components/JudgeScreen.js').then((m) => ({ default: m.JudgeScreen })));
 const Results = lazy(() => import('./components/Results.js').then((m) => ({ default: m.Results })));
+const Projector = lazy(() => import('./components/Projector.js').then((m) => ({ default: m.Projector })));
 import { send } from './socket.js';
 import { applyBgTheme, getSavedBgTheme } from './themes.js';
 import { useGame, useTicker } from './useGame.js';
@@ -118,7 +119,10 @@ export function App(): JSX.Element {
       setRollSeq((n) => n + 1);
     }
     const important = fresh.find((e) =>
-      ['TURN_STARTED', 'BOUGHT', 'RENT_PAID', 'TRADE_ACCEPTED', 'BANKRUPT', 'HACKATHON_WON'].includes(e.type),
+      [
+        'TURN_STARTED', 'BOUGHT', 'RENT_PAID', 'TRADE_ACCEPTED', 'BANKRUPT', 'HACKATHON_WON',
+        'CHANCE_DRAWN', 'QUEST_POSTED', 'QUEST_COMPLETED', 'ROOM_RESET',
+      ].includes(e.type),
     );
     if (!important) return;
     if (important.type === 'BOUGHT' || important.type === 'TRADE_ACCEPTED') {
@@ -231,6 +235,15 @@ export function App(): JSX.Element {
 
   const role = session.role;
 
+  // A spectator screen is the room's projector: its own full-screen layout.
+  if (role === 'spectator') {
+    return (
+      <Suspense fallback={<div className="panel muted">Loading projector view...</div>}>
+        <Projector view={view} log={log} now={effectiveNow} onSignOut={signOut} />
+      </Suspense>
+    );
+  }
+
   const tabs: { id: typeof tab; label: string }[] = [
     { id: 'game', label: 'Game' },
     ...(role === 'team' ? [{ id: 'build' as const, label: 'Build' }] : []),
@@ -244,7 +257,7 @@ export function App(): JSX.Element {
       <div style={{ padding: 12, height: '100%', overflowY: 'auto' }}>
         <Tabs tabs={tabs} current={tab} onChange={setTab} onSignOut={signOut} />
         <Suspense fallback={<div className="panel muted">Loading view...</div>}>
-          {tab === 'judge' && <JudgeScreen view={view} judgeId={session.token.slice(0, 8)} />}
+          {tab === 'judge' && <JudgeScreen view={view} judgeId={session.userId ?? 'judge'} />}
           {tab === 'host' && <HostScreen view={view} role={role} onSignOut={signOut} />}
           {tab === 'results' && <Results view={view} />}
         </Suspense>
@@ -363,7 +376,8 @@ export function App(): JSX.Element {
                       <div style={{ width: `${fraction * 100}%` }} />
                     </div>
                     <div className="muted" style={{ fontSize: 11, marginTop: 5 }}>
-                      Round {turn.round} of 9
+                      Round {turn.round} of {view.room.settings.maxRounds ?? MAX_ROUNDS}
+                      {view.room.settings.practice && ' · practice game'}
                     </div>
                   </div>
                 </div>
@@ -454,7 +468,9 @@ export function App(): JSX.Element {
             <Suspense fallback={<div className="dice-stage-placeholder" aria-hidden="true" />}>
               <Dice dice={[1, 6]} />
             </Suspense>
-            {(role === 'host' || role === 'organiser') && (
+            {(role === 'host' || role === 'organiser') &&
+              view.room.playStartedAt === null &&
+              (PRE_PLAY_STAGES as readonly string[]).includes(view.room.stage) && (
               <button
                 type="button"
                 className="primary"
@@ -469,6 +485,13 @@ export function App(): JSX.Element {
             <div className="turn-banner">
               {view.room.stage === 'LOBBY' ? 'Waiting for the host to start' : `Stage: ${view.room.stage}`}
             </div>
+            {me && view.room.stage === 'PLANNING' && (
+              <p className="muted" style={{ textAlign: 'center' }}>
+                {view.me?.productPlan
+                  ? 'Product plan sent. You can still edit it in the Build tab.'
+                  : 'Write your team’s product plan in the Build tab before play starts.'}
+              </p>
+            )}
             {me && view.room.stage === 'LOBBY' && !colourConfirmed && (() => {
               const takenColours = new Set(
                 view.teams
