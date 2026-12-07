@@ -149,8 +149,7 @@ export function createApp(options: AppOptions): App {
         ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'Your role cannot do that' } });
         return;
       }
-      const practiceRoom = rooms.get(session.roomId)?.settings.practice === true;
-      if (session.role !== 'organiser' && needsOrganiser(command, practiceRoom)) {
+      if (session.role !== 'organiser' && needsOrganiser(command)) {
         ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'Only the organiser can do that' } });
         return;
       }

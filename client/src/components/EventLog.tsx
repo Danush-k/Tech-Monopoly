@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { CHANCE_DECK, componentAt } from '@tm/shared';
+import { CHANCE_DECK, PASS_START_BONUS, componentAt } from '@tm/shared';
 import type { GameEvent } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -11,7 +11,7 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
   switch (event.type) {
     case 'TURN_STARTED': return `${who(event.teamId)} starts turn, round ${event.round}.`;
     case 'DICE_ROLLED': return `${who(event.teamId)} rolled ${event.dice[0]} and ${event.dice[1]}${event.rerolled ? ' after a re-roll' : ''}.`;
-    case 'MOVED': return event.passedStart ? `${who(event.teamId)} passed Start and collected 200 coins.` : null;
+    case 'MOVED': return event.passedStart ? `${who(event.teamId)} passed Start and collected ${PASS_START_BONUS} coins.` : null;
     case 'BOUGHT': return `${who(event.teamId)} bought ${componentAt(event.index)?.name} for ${event.price} coins.`;
     case 'AUCTION_STARTED': return `${componentAt(event.index)?.name} goes to auction from ${event.openingBid} coins.`;
     case 'BID_PLACED': return `${who(event.teamId)} bid ${event.amount} coins.`;
@@ -31,6 +31,7 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
       return card ? `${who(event.teamId)} drew ${card.label}: ${card.text}` : `${who(event.teamId)} drew a Chance card.`;
     }
     case 'RATE_LIMITED': return `${who(event.teamId)} is rate limited for ${event.turns} turns.`;
+    case 'RENT_WAIVED': return `${who(event.teamId)} has bankruptcy protection: no rent to ${who(event.creditorId)} for ${componentAt(event.index)?.name}.`;
     case 'RATE_LIMIT_BLOCKED': return `${who(event.teamId)} is rate limited, so ${componentAt(event.index)?.name} goes to auction.`;
     case 'PROMPT_INJECTION': return `${who(event.attackerId)} launches a prompt injection at ${who(event.teamId)}.`;
     case 'OPEN_SOURCE_PAID': return `${who(event.teamId)} earned ${event.amount} coins from open source (${event.sides} sides).`;

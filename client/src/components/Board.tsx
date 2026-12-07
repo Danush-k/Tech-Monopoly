@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { BOARD, BOARD_SIZE, gridPosition, type Tile } from '@tm/shared';
+import { BOARD, BOARD_SIZE, PASS_START_BONUS, gridPosition, type Tile } from '@tm/shared';
 import { playTokenLand, playTokenStep } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { TileCard, type TilePopoverAnchor } from './TileCard.js';
@@ -430,6 +430,8 @@ function computePopoverAnchor(
   const cy = tileEl.offsetTop + tileEl.offsetHeight / 2;
   const { row, col } = gridPosition(index);
   const halfCard = 152;
+  // The property card is taller than it is wide; keep all of it on the board.
+  const halfTall = Math.min(215, bh / 2);
 
   if (row === 1) {
     const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
@@ -448,18 +450,18 @@ function computePopoverAnchor(
     };
   }
   if (col === 1) {
-    const y = clamp(cy, halfCard, Math.max(halfCard, bh - halfCard));
+    const y = clamp(cy, halfTall, Math.max(halfTall, bh - halfTall));
     return {
       style: { left: tileEl.offsetLeft + tileEl.offsetWidth + 10, top: y, transform: 'translate(0, -50%)' },
       caretSide: 'left',
-      caretPos: clamp(cy - y, -110, 110),
+      caretPos: clamp(cy - y, -180, 180),
     };
   }
-  const y = clamp(cy, halfCard, Math.max(halfCard, bh - halfCard));
+  const y = clamp(cy, halfTall, Math.max(halfTall, bh - halfTall));
   return {
     style: { left: tileEl.offsetLeft - 10, top: y, transform: 'translate(-100%, -50%)' },
     caretSide: 'right',
-    caretPos: clamp(cy - y, -110, 110),
+    caretPos: clamp(cy - y, -180, 180),
   };
 }
 
@@ -593,7 +595,7 @@ function TileCell({
 function subtitle(tile: Tile): string {
   if (tile.kind === 'corner') {
     switch (tile.corner) {
-      case 'start': return 'Collect 200 cr';
+      case 'start': return `Collect ${PASS_START_BONUS} cr`;
       case 'debug_jail': return 'Fix a bug or pay 100';
       case 'hackathon': return 'All teams play';
       case 'tax_audit': return 'Pay 100 cr';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PASS_START_BONUS, PHASE_SECONDS, STARTING_CASH } from '../config.js';
-import { CORRECT, WRONG, harness } from './testing.js';
+import { LAST_ROUND_START_SECONDS, PASS_START_BONUS, PHASE_SECONDS, STARTING_CASH } from '../config.js';
+import { CORRECT, MAX_MOVE_ALLOWANCE_SECONDS, WRONG, harness } from './testing.js';
 
 describe('movement', () => {
   it('moves by the dice sum and resolves the tile', () => {
@@ -79,15 +79,35 @@ describe('turn order and rounds', () => {
     expect(h.tryRun({ type: 'ROLL', teamId: 'B' })).toBe('NOT_YOUR_TURN');
   });
 
-  it('stops after nine rounds', () => {
+  it('keeps starting rounds while the play clock allows, with no round cap', () => {
     const h = harness({ teams: ['A', 'B'] });
-    for (let i = 0; i < 400 && h.state.stage === 'PLAY'; i++) {
-      h.dice(1, 1);
+    let highest = 0;
+    for (let i = 0; i < 4000 && h.state.stage === 'PLAY'; i++) {
+      h.dice(1, 2);
       h.advance(1);
       if (h.state.turn?.phase === 'RESOLVE' || h.state.turn?.phase === 'TURN_END') {
-        h.advance(PHASE_SECONDS.buyQuestion + 1);
+        h.advance(PHASE_SECONDS.buyQuestion + MAX_MOVE_ALLOWANCE_SECONDS + 1);
       }
+      highest = Math.max(highest, h.state.turn?.round ?? 0);
     }
+    expect(highest).toBeGreaterThan(9);
+    expect(h.state.stage).not.toBe('PLAY');
+    expect(h.now - h.state.playStartedAt!).toBeGreaterThan(LAST_ROUND_START_SECONDS * 1000);
+  });
+
+  it('stops at its round cap when a room sets one', () => {
+    const h = harness({ teams: ['A', 'B'] });
+    h.state.settings.maxRounds = 3;
+    let highest = 0;
+    for (let i = 0; i < 400 && h.state.stage === 'PLAY'; i++) {
+      h.dice(1, 2);
+      h.advance(1);
+      if (h.state.turn?.phase === 'RESOLVE' || h.state.turn?.phase === 'TURN_END') {
+        h.advance(PHASE_SECONDS.buyQuestion + MAX_MOVE_ALLOWANCE_SECONDS + 1);
+      }
+      highest = Math.max(highest, h.state.turn?.round ?? 0);
+    }
+    expect(highest).toBe(3);
     expect(h.state.stage).not.toBe('PLAY');
   });
 

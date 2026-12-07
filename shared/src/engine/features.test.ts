@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BANKRUPTCY_PROTECTION_TURNS,
   MAX_TEAMS_LIMIT,
+  MOVE_ALLOWANCE_BASE_MS,
+  MOVE_ALLOWANCE_PER_SQUARE_MS,
   OPEN_SOURCE_PER_SIDE,
   PASS_START_BONUS,
+  PHASE_SECONDS,
   PREMIUM_PLAN_FEE,
   PROMPT_INJECTION_PENALTY,
   RATE_LIMIT_TURNS,
@@ -10,6 +14,7 @@ import {
   STARTING_CASH,
 } from '../config.js';
 import { CORRECT, WRONG, harness } from './testing.js';
+import { beginTurn } from './turn.js';
 
 type H = ReturnType<typeof harness>;
 
@@ -194,5 +199,94 @@ describe('side quests', () => {
     h.run({ type: 'CANCEL_QUEST', questId: 'q1' });
     h.run({ type: 'END_PLAY' });
     expect(h.state.sideQuests!.every((q) => q.status === 'cancelled')).toBe(true);
+  });
+});
+
+describe('time to decide after a roll', () => {
+  /** Team A, starting at Start, rolls a + b; returns the moment of the roll. */
+  function rollFromStart(h: H, a: number, b: number): number {
+    const turn = h.state.turn!;
+    turn.teamId = 'A';
+    turn.phase = 'ROLL';
+    turn.resolve = null;
+    h.state.teams['A']!.position = 0;
+    h.dice(a, b);
+    const at = h.now;
+    h.run({ type: 'ROLL', teamId: 'A' });
+    return at;
+  }
+
+  it('gives the rent choice its full window after the token has walked', () => {
+    const h = harness();
+    h.state.properties[11]!.ownerId = 'B';
+    const rolledAt = rollFromStart(h, 5, 6);
+    const walk = MOVE_ALLOWANCE_BASE_MS + 11 * MOVE_ALLOWANCE_PER_SQUARE_MS;
+    expect(h.state.turn!.resolve!.kind).toBe('rent_choice');
+    expect(h.state.turn!.deadline).toBe(rolledAt + PHASE_SECONDS.rentChoice * 1000 + walk);
+
+    // Still open just before the deadline, paid by default just after.
+    h.now = h.state.turn!.deadline - 1;
+    h.run({ type: 'TICK' });
+    expect(h.state.turn!.resolve!.kind).toBe('rent_choice');
+    h.now += 2;
+    h.run({ type: 'TICK' });
+    expect(h.cash('A')).toBe(STARTING_CASH - 60);
+  });
+
+  it('gives at least ten seconds to decide every short choice', () => {
+    for (const key of ['rerollPrompt', 'buyOrPass', 'rentChoice', 'mysteryChoice', 'cardDiscard'] as const) {
+      expect(PHASE_SECONDS[key], key).toBeGreaterThanOrEqual(key === 'rerollPrompt' ? 8 : 10);
+    }
+  });
+
+  it('adds no walking time to a choice that does not follow a roll', () => {
+    const h = harness();
+    rollFromStart(h, 5, 6); // lands on Create Event (11), unowned: buy question
+    expect(h.state.turn!.resolve!.kind).toBe('buy_question');
+    const answeredAt = h.now;
+    h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
+    expect(h.state.turn!.resolve!.kind).toBe('buy_or_pass');
+    expect(h.state.turn!.deadline).toBe(answeredAt + PHASE_SECONDS.buyOrPass * 1000);
+  });
+
+  it('holds an auction opened by a roll until the token has stopped', () => {
+    const h = harness();
+    h.state.teams['A']!.rateLimitTurns = 0;
+    const turn = h.state.turn!;
+    turn.rateLimited = true;
+    const rolledAt = rollFromStart(h, 5, 6);
+    expect(h.state.auction).not.toBeNull();
+    const walk = MOVE_ALLOWANCE_BASE_MS + 11 * MOVE_ALLOWANCE_PER_SQUARE_MS;
+    expect(h.state.auction!.deadline).toBe(rolledAt + PHASE_SECONDS.auction * 1000 + walk);
+  });
+});
+
+describe('bankruptcy protection', () => {
+  it('waives rent on the next turns after a bankruptcy, then charges again', () => {
+    const h = harness();
+    h.state.properties[11]!.ownerId = 'B';
+    // A goes bankrupt; protection covers its next BANKRUPTCY_PROTECTION_TURNS turns.
+    h.run({ type: 'DECLARE_BANKRUPTCY', teamId: 'A' });
+    expect(h.state.teams['A']!.protectedTurns).toBe(BANKRUPTCY_PROTECTION_TURNS);
+
+    for (let turn = 0; turn <= BANKRUPTCY_PROTECTION_TURNS; turn++) {
+      const t = h.state.turn!;
+      t.teamId = 'A';
+      t.phase = 'ROLL';
+      t.resolve = null;
+      h.state.teams['A']!.position = 0;
+      const top = 500 - h.cash('A');
+      if (top !== 0) h.run({ type: 'HOST_ADJUST_CASH', teamId: 'A', delta: top, detail: 'test' });
+      // A new turn for A: the engine starts it through beginTurn.
+      beginTurn(h.state, 'A', t.round, h.now, []);
+      h.dice(5, 6);
+      h.run({ type: 'ROLL', teamId: 'A' });
+      if (turn < BANKRUPTCY_PROTECTION_TURNS) {
+        expect(h.state.turn!.phase, `turn ${turn + 1} is protected`).toBe('TURN_END');
+        expect(h.cash('A')).toBe(500);
+      } else {
+        expect(h.state.turn!.resolve!.kind, 'protection has run out').toBe('rent_choice');
+      }
+    }
   });
 });

@@ -2,6 +2,7 @@ import type {
   LedgerReason,
   SubmissionStep,
   PowerCard,
+  Question,
   Side,
   TeamId,
   ThreadId,
@@ -23,6 +24,8 @@ export type Command =
   /** Back to LOBBY with the same teams: money, tiles, cards, judging and scores all cleared. */
   | { type: 'RESET_ROOM' }
   | { type: 'SET_MAX_TEAMS'; maxTeams: number }
+  /** Replaces the room's question bank. The server validates it first. */
+  | { type: 'LOAD_QUESTIONS'; questions: Question[] }
   | { type: 'SET_STAGE'; stage: 'BRIEFING' | 'PLANNING' | 'CHANGE' | 'DEMO' | 'RESULTS' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' }
@@ -160,8 +163,10 @@ export type GameEvent =
   | { type: 'PRODUCT_PLAN_SENT'; teamId: TeamId }
   | { type: 'ROOM_RESET'; gameNumber: number }
   | { type: 'MAX_TEAMS_SET'; maxTeams: number }
+  | { type: 'QUESTIONS_LOADED'; count: number }
   | { type: 'RATE_LIMITED'; teamId: TeamId; turns: number }
   | { type: 'RATE_LIMIT_BLOCKED'; teamId: TeamId; index: TileIndex }
+  | { type: 'RENT_WAIVED'; teamId: TeamId; creditorId: TeamId; index: TileIndex }
   | { type: 'PROMPT_INJECTION'; teamId: TeamId; attackerId: TeamId }
   | { type: 'OPEN_SOURCE_PAID'; teamId: TeamId; amount: number; sides: number }
   | { type: 'PREMIUM_PLAN_PAID'; teamId: TeamId; total: number }

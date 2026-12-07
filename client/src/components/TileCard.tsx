@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { componentAt, licencePrice, tileAt } from '@tm/shared';
+import { PASS_START_BONUS, componentAt, licencePrice, tileAt } from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
-import { ComponentLogo } from './ComponentLogo.js';
-import { nameOf } from './Panels.js';
+import { PropertyCard } from './PropertyCard.js';
 
 export interface TilePopoverAnchor {
   style: React.CSSProperties;
@@ -51,8 +50,6 @@ export function TileCard({
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [onClose]);
 
-  const marketMult = component ? (view.market[component.side] ?? 1) : 1;
-  const ownerTeam = property?.ownerId ? view.teams.find((t) => t.id === property.ownerId) : undefined;
   const caretStyle: React.CSSProperties =
     anchor.caretSide === 'top' || anchor.caretSide === 'bottom'
       ? { left: `calc(50% + ${anchor.caretPos}px)` }
@@ -61,71 +58,19 @@ export function TileCard({
   return (
     <div
       ref={cardRef}
-      className={`tile-popover caret-${anchor.caretSide}`}
+      className={`tile-popover caret-${anchor.caretSide}${component ? ' is-deed' : ''}`}
       style={anchor.style}
       role="dialog"
       aria-label={`${tile.name} details`}
     >
       <span className="tile-popover-caret" style={caretStyle} aria-hidden="true" />
 
-      <div className="tile-popover-head">
-        <div className={`tile-popover-icon${component ? ` side-${component.side}` : ''}`} aria-hidden="true">
-          {component ? <ComponentLogo index={component.index} size={24} /> : tile.emoji}
-        </div>
-        <h3>{tile.name}</h3>
-        {component && (
-          <div className="row" style={{ justifyContent: 'center', gap: 6, marginTop: 4 }}>
-            <span className={`pill pill-${component.side}`}>{component.side}</span>
-            <span className={`pill ${ownerTeam ? '' : 'avail-pill'}`}>
-              {ownerTeam
-                ? property?.mortgaged
-                  ? `${nameOf(view, ownerTeam.id)} (Mortgaged)`
-                  : `Owned · ${nameOf(view, ownerTeam.id)}`
-                : 'AVAILABLE'}
-            </span>
-          </div>
-        )}
-      </div>
-
       {component ? (
-        <>
-          <div className="tile-popover-table">
-            <div className="tile-popover-th">
-              <span>when</span>
-              <span>get</span>
-            </div>
-            <div className="tile-popover-tr">
-              <span>Base rent</span>
-              <strong><Coins value={component.rent} size={12} /></strong>
-            </div>
-            <div className="tile-popover-tr">
-              <span>Full {component.side} side</span>
-              <strong><Coins value={component.rent * 2} size={12} /></strong>
-            </div>
-            <div className="tile-popover-tr">
-              <span>Market ({marketMult}x)</span>
-              <strong><Coins value={Math.round(component.rent * marketMult)} size={12} /></strong>
-            </div>
-            <div className="tile-popover-tr">
-              <span>Build weight</span>
-              <strong>{'★'.repeat(component.weight)}</strong>
-            </div>
-          </div>
-
-          <div className="tile-popover-price">
-            <span className="muted">Price</span>
-            <strong><Coins value={component.price} size={14} /></strong>
-          </div>
-
-          <p className="tile-popover-test">
-            <strong>Pass test:</strong> {component.passTest}
-          </p>
-
+        <PropertyCard view={view} index={index}>
           {canBuyLicence && (
             <button
               type="button"
-              className="primary full"
-              style={{ marginTop: 10 }}
+              className="deed-buy"
               onClick={() => {
                 void send({ type: 'BUY_LICENCE', teamId: me.id, index });
                 onClose();
@@ -134,16 +79,17 @@ export function TileCard({
               Buy bank licence &middot; <Coins value={licencePrice(component.price)} size={13} />
             </button>
           )}
-          {haveBuildRight && (
-            <p className="muted" style={{ textAlign: 'center', margin: '8px 0 0' }}>
-              You may build this component.
-            </p>
-          )}
-        </>
+          {haveBuildRight && <p className="deed-balance">You may build this component.</p>}
+        </PropertyCard>
       ) : (
-        <p className="muted" style={{ textAlign: 'center', margin: '6px 0 0', lineHeight: 1.5 }}>
-          {describeTile(tile.kind === 'corner' ? tile.corner : tile.kind === 'mystery' ? tile.mystery : '')}
-        </p>
+        <>
+          <div className="tile-popover-head">
+            <h3>{tile.name}</h3>
+          </div>
+          <p className="muted" style={{ textAlign: 'center', margin: '6px 0 0', lineHeight: 1.5 }}>
+            {describeTile(tile.kind === 'corner' ? tile.corner : tile.kind === 'mystery' ? tile.mystery : '')}
+          </p>
+        </>
       )}
     </div>
   );
@@ -151,11 +97,11 @@ export function TileCard({
 
 function describeTile(kind: string): string {
   switch (kind) {
-    case 'start': return 'Pass or land here by dice movement and collect 200 credits.';
+    case 'start': return `Pass or land here by dice movement and collect ${PASS_START_BONUS} coins.`;
     case 'debug_jail': return 'Answer a bug question. Wrong costs 100 credits. A Jail Pass skips it. Nobody is ever held here.';
     case 'hackathon': return 'Every team in the room gets the same task for two minutes. The first correct answer wins 200 credits.';
     case 'tax_audit': return 'Pay 100 credits.';
-    case 'chance': return 'Draw from a deck of eight: credits in, credits out, or a bug bounty worth 150.';
+    case 'chance': return 'Draw a Chance card: credits in, credits out, a bug bounty, or one of six AI cards.';
     case 'treasure': return 'One random power card, free.';
     case 'mystery_box': return 'Pay 50 credits to open. Often nothing, sometimes credits or a card.';
     case 'black_market': return 'Pay 100 credits for one power card, hidden until you buy it.';

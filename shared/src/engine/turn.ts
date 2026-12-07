@@ -3,8 +3,7 @@ import {
   LAST_ROUND_START_SECONDS,
   MARKET_SHIFT_HIGH,
   MARKET_SHIFT_LOW,
-  MARKET_SHIFT_ROUND,
-  MAX_ROUNDS,
+  MARKET_SHIFT_AFTER_SECONDS,
   PHASE_SECONDS,
 } from '../config.js';
 import type { RoomState, TeamId, TurnPhase } from '../types.js';
@@ -25,20 +24,21 @@ export function setPhase(state: RoomState, phase: TurnPhase, seconds: number, no
   state.turn.deadline = now + seconds * 1000;
 }
 
-/** Rounds this room plays: shorter in a practice room. */
-export function maxRoundsFor(state: RoomState): number {
-  return state.settings.maxRounds ?? MAX_ROUNDS;
+/** A round cap, or null when the play clock alone ends the game. */
+export function maxRoundsFor(state: RoomState): number | null {
+  return state.settings.maxRounds ?? null;
 }
 
-/** A new round only starts within the round cap and the play clock. */
+/** A new round only starts within the round cap (if any) and the play clock. */
 export function canStartRound(state: RoomState, round: number, now: number): boolean {
-  if (round > maxRoundsFor(state)) return false;
+  const cap = maxRoundsFor(state);
+  if (cap !== null && round > cap) return false;
   return playElapsedMs(state, now) <= LAST_ROUND_START_SECONDS * 1000;
 }
 
-/** Once per room, at the start of round 7: one side doubles, one side halves. */
-export function applyMarketShift(state: RoomState, round: number, rng: Rng, events: GameEvent[]): void {
-  if (state.marketShifted || round !== MARKET_SHIFT_ROUND) return;
+/** Once per room, at the first round after half time: one side doubles, one side halves. */
+export function applyMarketShift(state: RoomState, now: number, rng: Rng, events: GameEvent[]): void {
+  if (state.marketShifted || playElapsedMs(state, now) < MARKET_SHIFT_AFTER_SECONDS * 1000) return;
   const [high, low] = rng.shuffle(SIDES);
   if (!high || !low) return;
   state.market[high] = MARKET_SHIFT_HIGH;
@@ -69,6 +69,9 @@ export function beginTurn(
   const team = state.teams[teamId];
   const rateLimited = (team?.rateLimitTurns ?? 0) > 0;
   if (team && rateLimited) team.rateLimitTurns = (team.rateLimitTurns ?? 0) - 1;
+  // Bankruptcy protection waives rent for a few turns after going bankrupt.
+  const isProtected = (team?.protectedTurns ?? 0) > 0;
+  if (team && isProtected) team.protectedTurns = (team.protectedTurns ?? 0) - 1;
   state.turn = {
     round,
     teamId,
@@ -79,6 +82,7 @@ export function beginTurn(
     resolve: null,
     pendingCard: null,
     ...(rateLimited ? { rateLimited: true } : {}),
+    ...(isProtected ? { protected: true } : {}),
   };
   events.push({ type: 'TURN_STARTED', teamId, round });
 }

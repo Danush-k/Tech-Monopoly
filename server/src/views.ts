@@ -3,6 +3,12 @@
  * never an answer, never another team's cards, mission or questions.
  */
 import {
+  DEFAULT_CHANGE_REQUEST,
+  DEMO_FINALISTS,
+  coverageWarnings,
+  poolFor,
+  LAST_ROUND_START_SECONDS,
+  playElapsedMs,
   QUESTION_OPTION_COUNT,
   type PublicQuestion,
   type Role,
@@ -34,6 +40,7 @@ export interface PublicTeam {
   hasProductPlan: boolean;
   /** API Rate Limit: own turns left on which the team cannot buy. */
   rateLimitTurns: number;
+  protectedTurns: number;
 }
 
 export interface ClientView {
@@ -45,6 +52,8 @@ export interface ClientView {
     paused: boolean;
     serverTime: number;
     playStartedAt: number | null;
+    /** Server time after which no new round starts (pauses push it back). Null before play. */
+    lastRoundBy: number | null;
     changeRequest: string | null;
     /** Which game this is in the room: it goes up each time the room is reset. */
     gameNumber: number;
@@ -74,8 +83,21 @@ export interface ClientView {
   scoring: RoomState['scoring'];
   /** Side quests: public, so the projector and every team see them. */
   sideQuests: NonNullable<RoomState['sideQuests']>;
+  /** Hosts and the organiser see how complete the room's question bank is. Never the questions. */
+  questionBank: QuestionBankSummary | null;
   /** Live standings, so every screen shows the same numbers. */
-  standings: { teamId: TeamId; provisional: number; final: number; passedFeatures: number; netWorth: number; tied: boolean }[];
+  standings: {
+    teamId: TeamId;
+    provisional: number;
+    final: number;
+    passedFeatures: number;
+    netWorth: number;
+    tied: boolean;
+    /** Position across every room in the event (1 = best). */
+    eventRank: number;
+    /** In the top DEMO_FINALISTS across every room. */
+    finalist: boolean;
+  }[];
 }
 
 export interface PublicTurn {
@@ -121,6 +143,7 @@ function publicTeam(team: RoomState['teams'][string]): PublicTeam {
     tradesCompleted: team.tradesCompleted,
     hasProductPlan: Boolean(team.productPlan),
     rateLimitTurns: team.rateLimitTurns ?? 0,
+    protectedTurns: team.protectedTurns ?? 0,
   };
 }
 
@@ -198,7 +221,11 @@ export function viewFor(
       paused: state.paused,
       serverTime: now,
       playStartedAt: state.playStartedAt,
-      changeRequest: state.changeRequest,
+      lastRoundBy:
+        state.playStartedAt === null
+          ? null
+          : now + (LAST_ROUND_START_SECONDS * 1000 - playElapsedMs(state, now)),
+      changeRequest: changeRequestFor(state, role),
       gameNumber: state.gameNumber ?? 1,
     },
     teams: Object.values(state.teams).map(publicTeam),
@@ -236,8 +263,12 @@ export function viewFor(
     submissions: submissionsFor(state, role, teamId),
     scoring: state.scoring,
     sideQuests: state.sideQuests ?? [],
+    questionBank: role === 'host' || role === 'organiser' ? questionBankSummary(state) : null,
+    // Ranked across the event, then narrowed to this room. Team ids repeat
+    // between rooms (both have a T1), so match on the room, not the id.
     standings: rank(standingsPool(state, allRooms))
-      .filter((row) => Boolean(state.teams[row.score.teamId]))
+      .map((row, i) => ({ ...row, eventRank: i + 1 }))
+      .filter((row) => row.roomId === state.id)
       .map((row) => ({
         teamId: row.score.teamId,
         provisional: round2(row.score.provisional),
@@ -245,7 +276,44 @@ export function viewFor(
         passedFeatures: row.score.passedFeatures,
         netWorth: row.score.netWorth,
         tied: row.tied,
+        eventRank: row.eventRank,
+        finalist: row.eventRank <= DEMO_FINALISTS,
       })),
+  };
+}
+
+/**
+ * The change request is a surprise: teams and the projector see it only
+ * during the CHANGE stage, when they build it. It is hidden again once the
+ * host moves on, so the next group at the table never sees it, and the
+ * practice room never shows it. Hosts, judges and the organiser always see it.
+ * With none set, the event's default request is used.
+ */
+function changeRequestFor(state: RoomState, role: Role): string | null {
+  const text = state.changeRequest ?? DEFAULT_CHANGE_REQUEST;
+  if (role === 'host' || role === 'organiser' || role === 'judge') return text;
+  const revealed = state.stage === 'CHANGE' && !state.settings.practice;
+  return revealed ? text : null;
+}
+
+export interface QuestionBankSummary {
+  buy: number;
+  bug: number;
+  security: number;
+  hackathon: number;
+  /** What is missing against the event minimums; empty when the room is ready. */
+  warnings: string[];
+}
+
+function questionBankSummary(state: RoomState): QuestionBankSummary {
+  const count = (type: string) => poolFor(state.questions, state.id, type as never).length;
+  return {
+    buy: count('buy'),
+    bug: count('bug'),
+    security: count('security'),
+    hackathon: count('hackathon'),
+    // The practice room plays 3 rounds: the event minimums do not apply to it.
+    warnings: state.settings.practice ? [] : coverageWarnings(state.questions, state.id),
   };
 }
 

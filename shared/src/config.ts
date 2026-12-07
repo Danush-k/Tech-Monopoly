@@ -17,7 +17,7 @@ export const COMPONENTS_PER_SIDE = 7;
 // ---------------------------------------------------------------------------
 
 export const STARTING_CASH = 1000;
-export const PASS_START_BONUS = 200;
+export const PASS_START_BONUS = 250;
 
 /** Bank licence costs 1.5x the component price. */
 export const LICENCE_PRICE_MULTIPLIER = 1.5;
@@ -124,6 +124,12 @@ export const CHANCE_DECK: readonly ChanceCard[] = [
   },
 ];
 
+/**
+ * After going bankrupt a team pays no rent on this many of its own turns, so
+ * it can rebuild instead of being wiped again on every lap.
+ */
+export const BANKRUPTCY_PROTECTION_TURNS = 5;
+
 /** API Rate Limit: how many of the team's own turns it blocks buying. */
 export const RATE_LIMIT_TURNS = 2;
 /** Prompt Injection Attack: what a wrong answer loses to the attacker. */
@@ -161,12 +167,15 @@ export const MISSION_PASSED_FEATURES = 2;
 // Turns and rounds
 // ---------------------------------------------------------------------------
 
-export const MAX_ROUNDS = 9;
 /** A practice room plays a short game so teams can learn the rules quickly. */
 export const PRACTICE_ROUNDS = 3;
 /** The id of the practice room the server always keeps available. */
 export const PRACTICE_ROOM_ID = 'P';
-/** A new round only starts if elapsed play time is at or below this (seconds). */
+/**
+ * A room keeps starting new rounds until this much play time has passed
+ * (seconds), so the board fills the PLAY stage whatever the number of teams.
+ * Only a room with settings.maxRounds (the practice room) stops earlier.
+ */
 export const LAST_ROUND_START_SECONDS = 54 * 60;
 /** The turn display shows this budget, in seconds. */
 export const TURN_BUDGET_SECONDS = 60;
@@ -174,21 +183,32 @@ export const TURN_BUDGET_SECONDS = 60;
 export const DICE_COUNT = 2;
 export const DICE_FACES = 6;
 
-/** Phase timeouts in seconds. */
+/**
+ * Phase timeouts in seconds. These count from when the team can see the
+ * choice: a choice opened by a roll also gets the move allowance below.
+ */
 export const PHASE_SECONDS = {
   roll: 7,
-  rerollPrompt: 3,
+  rerollPrompt: 8,
   buyQuestion: 30,
-  buyOrPass: 5,
+  buyOrPass: 10,
   auction: 10,
   auctionExtend: 5,
-  rentChoice: 5,
+  rentChoice: 12,
   duelQuestion: 30,
   penaltyQuestion: 30,
   mysteryChoice: 10,
-  cardDiscard: 5,
+  cardDiscard: 10,
   turnEnd: 15,
 } as const;
+
+/**
+ * Screens hide a choice while the dice settle and the token walks, so a
+ * choice opened by a roll gets this much extra time: a fixed part for the
+ * dice plus a part per square walked.
+ */
+export const MOVE_ALLOWANCE_BASE_MS = 1200;
+export const MOVE_ALLOWANCE_PER_SQUARE_MS = 250;
 
 // ---------------------------------------------------------------------------
 // Debt and trading
@@ -209,7 +229,8 @@ export const TRADE_MAX_RATIO = 1.5;
 // Market shift
 // ---------------------------------------------------------------------------
 
-export const MARKET_SHIFT_ROUND = 7;
+/** The market shifts at the first round that starts after this much play time (seconds). */
+export const MARKET_SHIFT_AFTER_SECONDS = LAST_ROUND_START_SECONDS / 2;
 export const MARKET_SHIFT_HIGH = 2;
 export const MARKET_SHIFT_LOW = 0.5;
 export const MARKET_SHIFT_NEUTRAL = 1;

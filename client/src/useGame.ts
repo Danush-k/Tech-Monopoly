@@ -15,6 +15,8 @@ export interface ClientView {
     paused: boolean;
     serverTime: number;
     playStartedAt: number | null;
+    /** Server time after which no new round starts. */
+    lastRoundBy: number | null;
     changeRequest: string | null;
     gameNumber: number;
   };
@@ -22,7 +24,7 @@ export interface ClientView {
     id: string; name: string; members: string[]; cash: number; position: number;
     status: string; order: number; colour?: string; connected: boolean; cardCount: number;
     armedDouble: boolean; twistCount: number; hasMission: boolean;
-    duelsWon: number; tradesCompleted: number; hasProductPlan: boolean; rateLimitTurns: number;
+    duelsWon: number; tradesCompleted: number; hasProductPlan: boolean; rateLimitTurns: number; protectedTurns: number;
   }[];
   turnOrder: string[];
   properties: Record<number, { index: number; ownerId: string | null; mortgaged: boolean; locked: boolean }>;
@@ -63,7 +65,19 @@ export interface ClientView {
   submissions: ClientSubmission[];
   scoring: Record<string, { changeMarks: number; twistsVerified: number; combosConfirmed: string[]; demoMarks: number }>;
   sideQuests: SideQuest[];
-  standings: { teamId: string; provisional: number; final: number; passedFeatures: number; netWorth: number; tied: boolean }[];
+  /** Host and organiser only. */
+  questionBank: { buy: number; bug: number; security: number; hackathon: number; warnings: string[] } | null;
+  standings: {
+    teamId: string;
+    provisional: number;
+    final: number;
+    passedFeatures: number;
+    netWorth: number;
+    tied: boolean;
+    /** Position across every room in the event (1 = best). */
+    eventRank: number;
+    finalist: boolean;
+  }[];
 }
 
 export interface SideQuest {

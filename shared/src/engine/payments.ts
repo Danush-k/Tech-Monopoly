@@ -1,5 +1,5 @@
 import { componentAt } from '../board.js';
-import { DEBT_WINDOW_SECONDS, mortgageReceive } from '../config.js';
+import { BANKRUPTCY_PROTECTION_TURNS, DEBT_WINDOW_SECONDS, mortgageReceive } from '../config.js';
 import type { Debt, LedgerReason, RoomState, TeamId } from '../types.js';
 import type { GameEvent } from './commands.js';
 import { credit, grantLicence, ownedBy, property, team } from './state.js';
@@ -83,6 +83,7 @@ export function markBankrupt(state: RoomState, teamId: TeamId, events: GameEvent
   t.status = 'bankrupt';
   t.cards = [];
   t.armedDouble = false;
+  t.protectedTurns = BANKRUPTCY_PROTECTION_TURNS;
   events.push({ type: 'BANKRUPT', teamId });
 }
 

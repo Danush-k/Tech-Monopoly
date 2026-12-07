@@ -14,6 +14,7 @@ import { Coins } from './CoinIcon.js';
 import { ConfirmModal } from './ConfirmModal.js';
 import { ProductPlans } from './JudgeScreen.js';
 import { HostQuests } from './SideQuests.js';
+import { QuestionBankPanel } from './QuestionBankPanel.js';
 
 const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
 
@@ -44,8 +45,6 @@ export function HostScreen({
   const [maxTeams, setMaxTeams] = useState(view.room.settings.maxTeams);
   const isOrganiser = role === 'organiser';
   const practice = view.room.settings.practice === true;
-  // Wiping a game is the organiser's call, except in the practice room.
-  const canWipe = isOrganiser || practice;
   const run = (command: Parameters<typeof send>[0]): void => {
     setNote(null);
     void send(command).then((ack) => {
@@ -58,7 +57,7 @@ export function HostScreen({
   const playHasRun = view.room.playStartedAt !== null;
   const canStartPlay = (PRE_PLAY_STAGES as readonly string[]).includes(stage) && !playHasRun;
   // After a game has ended, Start play becomes a confirmed clean restart.
-  const canRestart = playHasRun && stage !== 'PLAY' && canWipe;
+  const canRestart = playHasRun && stage !== 'PLAY';
   // Stages only move forward, and nothing after PLAY opens until play has run.
   const canMoveTo = (next: (typeof STAGES)[number]): boolean => {
     const at = STAGE_ORDER.indexOf(next);
@@ -90,7 +89,6 @@ export function HostScreen({
               type="button"
               className="primary"
               disabled={!canRestart || playing < MIN_TEAMS_TO_START}
-              title={canRestart ? undefined : 'Only the organiser can restart a game in this room'}
               onClick={() =>
                 setPendingConfirm({
                   title: 'Start a fresh game?',
@@ -136,8 +134,8 @@ export function HostScreen({
           <button
             type="button"
             className="danger"
-            disabled={!canWipe || (stage === 'LOBBY' && !playHasRun)}
-            title={canWipe ? 'Back to the lobby with the same teams' : 'Only the organiser can reset this room'}
+            disabled={stage === 'LOBBY' && !playHasRun}
+            title="Back to the lobby with the same teams"
             onClick={() =>
               setPendingConfirm({
                 title: `Reset room ${view.room.id}?`,
@@ -209,6 +207,8 @@ export function HostScreen({
           </div>
         </div>
       )}
+
+      {isOrganiser && <QuestionBankPanel view={view} />}
 
       <HostQuests view={view} />
 

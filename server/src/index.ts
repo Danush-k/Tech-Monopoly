@@ -9,13 +9,13 @@ const PORT = Number(process.env['PORT'] ?? 4000);
 const DB_PATH = process.env['TM_DB'] ?? 'data/tech-monopoly.sqlite';
 
 /** Loads and validates the shipped bank, printing the pre-event warnings. */
-function loadStarterQuestions(rooms: string[]): Question[] {
+function loadStarterQuestions(rooms: string[], warn = true): Question[] {
   try {
     const path = new URL('../../shared/data/questions.json', import.meta.url);
     const raw: unknown = JSON.parse(readFileSync(path, 'utf8'));
     const result = loadQuestions(raw, rooms);
     for (const error of result.errors) console.error(`question bank: ${error}`);
-    for (const warning of result.warnings) console.warn(`question bank: ${warning}`);
+    if (warn) for (const warning of result.warnings) console.warn(`question bank: ${warning}`);
     return result.questions;
   } catch (error) {
     console.error('Could not read the question bank:', error);
@@ -45,7 +45,8 @@ if (!rooms.get(PRACTICE_ROOM_ID)) {
     id: PRACTICE_ROOM_ID,
     eventId: 'csi-event',
     name: 'Practice room',
-    questions: loadStarterQuestions([PRACTICE_ROOM_ID]),
+    // A 3-round practice game does not need the event minimums.
+    questions: loadStarterQuestions([PRACTICE_ROOM_ID], false),
     settings: { practice: true, maxRounds: PRACTICE_ROUNDS },
   });
   registerCredential(store, 'host', process.env['TM_HOST_CODE'] ?? 'host', PRACTICE_ROOM_ID);

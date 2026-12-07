@@ -180,14 +180,11 @@ const ROLE_COMMANDS: Record<Role, 'all' | string[]> = {
 };
 
 /**
- * Commands that wipe a game or change a room's size belong to the organiser.
- * In a practice room a host may reset and restart too, so practice can run
- * without the organiser.
+ * Changing a room's size or its question bank belongs to the organiser. Restarting and resetting
+ * a room are open to the host as well (both screens ask to confirm first).
  */
-export function needsOrganiser(command: { type: string; restart?: boolean }, practiceRoom: boolean): boolean {
-  if (command.type === 'SET_MAX_TEAMS') return true;
-  const wipes = command.type === 'RESET_ROOM' || (command.type === 'START_PLAY' && command.restart === true);
-  return wipes && !practiceRoom;
+export function needsOrganiser(command: { type: string }): boolean {
+  return command.type === 'SET_MAX_TEAMS' || command.type === 'LOAD_QUESTIONS';
 }
 
 export function maySend(role: Role, commandType: string): boolean {

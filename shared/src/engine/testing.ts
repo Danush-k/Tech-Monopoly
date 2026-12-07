@@ -3,6 +3,7 @@
  * Shipped with the engine so the simulation harness and the server's
  * development tools can replay exact scenarios.
  */
+import { MOVE_ALLOWANCE_BASE_MS, MOVE_ALLOWANCE_PER_SQUARE_MS } from '../config.js';
 import { COMPONENTS } from '../board.js';
 import { loadQuestions } from '../questions.js';
 import type { Question, RoomState, TeamId } from '../types.js';
@@ -173,3 +174,10 @@ export function harness(
   if (options.start !== false) h.run({ type: 'START_PLAY' });
   return h;
 }
+
+/**
+ * The most extra time a roll can add to the choice it opens (double six):
+ * tests that wait out a timeout after a roll add this.
+ */
+export const MAX_MOVE_ALLOWANCE_SECONDS =
+  (MOVE_ALLOWANCE_BASE_MS + 12 * MOVE_ALLOWANCE_PER_SQUARE_MS) / 1000;

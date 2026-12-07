@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { CHANCE_DECK, MAX_ROUNDS, componentAt } from '@tm/shared';
+import { CHANCE_DECK, componentAt } from '@tm/shared';
 import type { GameEvent } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
 import { Board, teamColour, teamInitials } from './Board.js';
@@ -7,6 +7,8 @@ import { Coins } from './CoinIcon.js';
 import { EventLog } from './EventLog.js';
 import { nameOf } from './Panels.js';
 import { ProjectorQuests } from './SideQuests.js';
+import { ChangeRequestCard } from './ChangeRequestCard.js';
+import { capitalise, roundLabel } from '../rounds.js';
 
 const Dice = lazy(() => import('./Dice.js').then((m) => ({ default: m.Dice })));
 const Results = lazy(() => import('./Results.js').then((m) => ({ default: m.Results })));
@@ -121,7 +123,6 @@ export function Projector({
   const moment = useMoments(log, view);
   const turn = view.turn;
   const practice = view.room.settings.practice === true;
-  const maxRounds = view.room.settings.maxRounds ?? MAX_ROUNDS;
   const showResults = view.room.stage === 'DEMO' || view.room.stage === 'RESULTS';
 
   const netWorth = new Map(view.standings.map((row) => [row.teamId, row.netWorth]));
@@ -149,7 +150,7 @@ export function Projector({
           <span className="proj-pill">{view.room.name}</span>
           {practice && <span className="proj-pill practice">Practice game</span>}
           <span className="proj-pill stage">{view.room.stage}</span>
-          {turn && <span className="proj-pill">Round {turn.round} of {maxRounds}</span>}
+          {turn && <span className="proj-pill">{capitalise(roundLabel(turn.round, view, now))}</span>}
           {view.room.paused && <span className="proj-pill paused">Paused</span>}
         </div>
         <div className="proj-tools">
@@ -181,6 +182,8 @@ export function Projector({
             </Suspense>
             {turn ? (
               <TurnCard view={view} now={now} />
+            ) : view.room.stage === 'CHANGE' && view.room.changeRequest ? (
+              <ChangeRequestCard view={view} projector />
             ) : (
               <div className="proj-waiting">
                 {view.room.stage === 'LOBBY'

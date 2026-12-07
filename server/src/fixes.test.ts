@@ -140,16 +140,15 @@ describe('server fixes', () => {
     expect(host.view!.room.stage).toBe('CHANGE');
   });
 
-  it('leaves restart and reset of a real room to the organiser', async () => {
-    const byHost = await send(host, { type: 'START_PLAY', restart: true });
-    expect(byHost.error?.code).toBe('FORBIDDEN');
-    expect((await send(host, { type: 'RESET_ROOM' })).error?.code).toBe('FORBIDDEN');
+  it('lets the host restart a finished game, and leaves room size to the organiser', async () => {
     expect((await send(host, { type: 'SET_MAX_TEAMS', maxTeams: 8 })).error?.code).toBe('FORBIDDEN');
-
     const organiser = await open({ role: 'organiser', roomId: 'A', secret: 'org-code' });
     expect(organiser.reply.ok).toBe(true);
     expect((await send(organiser, { type: 'SET_MAX_TEAMS', maxTeams: 8 })).ok).toBe(true);
-    expect((await send(organiser, { type: 'START_PLAY', restart: true })).ok).toBe(true);
+
+    // Restarting a game that has already been played must say so.
+    expect((await send(host, { type: 'START_PLAY' })).ok).toBe(false);
+    expect((await send(host, { type: 'START_PLAY', restart: true })).ok).toBe(true);
     await settle();
     expect(host.view!.room.stage).toBe('PLAY');
     expect(host.view!.room.gameNumber).toBe(2);
@@ -170,6 +169,88 @@ describe('server fixes', () => {
     expect(practiceHost.view!.room.stage).toBe('LOBBY');
     expect(practiceHost.view!.standings.map((row) => row.teamId).sort()).toEqual(['P1', 'P2']);
     expect(host.view!.standings.some((row) => row.teamId.startsWith('P'))).toBe(false);
+  });
+
+  it('shows only this room in its standings when another room uses the same team ids', async () => {
+    rooms.create({ id: 'B', eventId: 'E', name: 'Room B', seed: 'b', questions: buildQuestions() });
+    registerCredential(store, 'host', 'host-code', 'B');
+    const hostB = await open({ role: 'host', roomId: 'B', secret: 'host-code' });
+    for (const teamId of ['T1', 'T2', 'T3']) {
+      expect((await send(hostB, { type: 'ADD_TEAM', teamId, name: `B ${teamId}` })).ok).toBe(true);
+    }
+    // Any change in room A pushes a fresh view that sees room B.
+    expect((await send(host, { type: 'PAUSE' })).ok).toBe(true);
+    expect((await send(host, { type: 'RESUME' })).ok).toBe(true);
+    await settle();
+
+    const teamsInA = host.view!.teams.filter((t) => t.status !== 'removed').map((t) => t.id).sort();
+    const rowsA = host.view!.standings;
+    expect(rowsA.map((row) => row.teamId).sort()).toEqual(teamsInA);
+    expect(hostB.view!.standings.map((row) => row.teamId).sort()).toEqual(['T1', 'T2', 'T3']);
+    // Event ranks are shared across rooms, so together they are 1..n with no repeats.
+    const allRanks = [...rowsA, ...hostB.view!.standings].map((row) => row.eventRank).sort((a, b) => a - b);
+    expect(allRanks).toEqual(allRanks.map((_, i) => i + 1));
+  });
+
+  it('lets only the organiser load a question bank, and never mid-game', async () => {
+    rooms.create({ id: 'Q', eventId: 'E', name: 'Room Q', seed: 'q', questions: [] });
+    registerCredential(store, 'host', 'host-code', 'Q');
+    const hostQ = await open({ role: 'host', roomId: 'Q', secret: 'host-code' });
+    const organiser = await open({ role: 'organiser', roomId: 'Q', secret: 'org-code' });
+    const bank = buildQuestions().map((q) => ({ ...q, room: 'Q' }));
+
+    await settle();
+    expect(organiser.view!.questionBank!.buy).toBe(0);
+    expect(organiser.view!.questionBank!.warnings.length).toBeGreaterThan(0);
+
+    expect((await send(hostQ, { type: 'LOAD_QUESTIONS', questions: bank })).error?.code).toBe('FORBIDDEN');
+    const broken = [{ id: 'x', type: 'buy', text: 'No options' }];
+    expect((await send(organiser, { type: 'LOAD_QUESTIONS', questions: broken })).error?.code).toBe('INVALID_INPUT');
+
+    expect((await send(organiser, { type: 'LOAD_QUESTIONS', questions: bank })).ok).toBe(true);
+    await settle();
+    expect(organiser.view!.questionBank!.buy).toBeGreaterThanOrEqual(28 * 3);
+    expect(organiser.view!.questionBank!.warnings).toEqual([]);
+    // Teams never receive the bank.
+    expect(JSON.stringify(hostQ.view)).not.toContain('"answer"');
+
+    for (const teamId of ['T1', 'T2']) await send(hostQ, { type: 'ADD_TEAM', teamId, name: teamId });
+    expect((await send(hostQ, { type: 'START_PLAY' })).ok).toBe(true);
+    expect((await send(organiser, { type: 'LOAD_QUESTIONS', questions: bank })).error?.code).toBe('WRONG_STAGE');
+  });
+
+  it('keeps the change request from teams until the board game ends', async () => {
+    rooms.create({ id: 'R', eventId: 'E', name: 'Room R', seed: 'r', questions: buildQuestions() });
+    registerCredential(store, 'host', 'host-code', 'R');
+    for (const teamId of ['T1', 'T2']) registerCredential(store, 'team', '1234', 'R', teamId);
+    const hostR = await open({ role: 'host', roomId: 'R', secret: 'host-code' });
+    for (const teamId of ['T1', 'T2']) await send(hostR, { type: 'ADD_TEAM', teamId, name: teamId });
+    const team = await open({ role: 'team', roomId: 'R', teamId: 'T1', secret: '1234' });
+
+    expect((await send(hostR, { type: 'START_PLAY' })).ok).toBe(true);
+    await settle();
+    expect(team.view!.room.changeRequest).toBeNull();
+    expect(hostR.view!.room.changeRequest).toBeTruthy();
+
+    expect((await send(hostR, { type: 'END_PLAY' })).ok).toBe(true);
+    await settle();
+    expect(team.view!.room.stage).toBe('CHANGE');
+    expect(team.view!.room.changeRequest).toBe(hostR.view!.room.changeRequest);
+
+    // Hidden again once the host moves on, so the next group never sees it.
+    expect((await send(hostR, { type: 'SET_STAGE', stage: 'DEMO' })).ok).toBe(true);
+    await settle();
+    expect(team.view!.room.changeRequest).toBeNull();
+  });
+
+  it('never shows the change request in the practice room', async () => {
+    const practiceHost = await open({ role: 'host', roomId: 'P', secret: 'host-code' });
+    const practiceTeam = await open({ role: 'team', roomId: 'P', teamId: 'P1', secret: '1234' });
+    expect((await send(practiceHost, { type: 'START_PLAY' })).ok).toBe(true);
+    expect((await send(practiceHost, { type: 'END_PLAY' })).ok).toBe(true);
+    await settle();
+    expect(practiceTeam.view!.room.stage).toBe('CHANGE');
+    expect(practiceTeam.view!.room.changeRequest).toBeNull();
   });
 
   it('runs a side quest end to end', async () => {

@@ -28,6 +28,8 @@ import {
   MYSTERY_BOX_ODDS,
   PASS_START_BONUS,
   PHASE_SECONDS,
+  MOVE_ALLOWANCE_BASE_MS,
+  MOVE_ALLOWANCE_PER_SQUARE_MS,
   POWER_CARDS,
   TAX_AUDIT_AMOUNT,
   PRODUCT_PLAN_MAX_LENGTH,
@@ -64,6 +66,7 @@ import {
   mortgage,
 } from './payments.js';
 import { drawQuestion, findQuestion, isCorrect, wrongPositions } from './questions.js';
+import { loadQuestions } from '../questions.js';
 import { computeRent } from './rent.js';
 import { createRng, weightedPick, type Rng } from './rng.js';
 import {
@@ -182,6 +185,8 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return resetRoom(s, ev);
     case 'SET_MAX_TEAMS':
       return setMaxTeams(s, c.maxTeams, ev);
+    case 'LOAD_QUESTIONS':
+      return loadQuestionBank(s, c.questions, ev);
     case 'SET_STAGE':
       // Stages only move forward, and nothing after PLAY opens before play has run.
       // A stray click can then never rewind the event or skip the board game.
@@ -530,6 +535,20 @@ function setMaxTeams(s: RoomState, maxTeams: number, ev: GameEvent[]): void {
   ev.push({ type: 'MAX_TEAMS_SET', maxTeams });
 }
 
+/**
+ * Swaps in a new question bank. Not while the board game is running: an open
+ * question would lose its answer mid-turn.
+ */
+function loadQuestionBank(s: RoomState, raw: unknown, ev: GameEvent[]): void {
+  if (s.stage === 'PLAY') fail('WRONG_STAGE', 'Load questions before play starts or after it ends');
+  const result = loadQuestions(raw);
+  if (result.errors.length > 0) fail('INVALID_INPUT', result.errors.slice(0, 3).join('; '));
+  if (result.questions.length === 0) fail('INVALID_INPUT', 'The question bank is empty');
+  s.questions = result.questions;
+  s.usedQuestionIds = [];
+  ev.push({ type: 'QUESTIONS_LOADED', count: result.questions.length });
+}
+
 function resume(s: RoomState, now: number, ev: GameEvent[]): void {
   if (!s.paused) return;
   const pausedFor = s.pausedAt === null ? 0 : now - s.pausedAt;
@@ -671,7 +690,13 @@ function moveAndResolve(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): v
     });
     autoSettleDebt(s, t.id, now, ev);
   }
+  const auctionBefore = s.auction;
   resolveTile(s, to, now, rng, ev);
+  // Whatever the landing opened is not visible until the token stops walking.
+  const allowance = MOVE_ALLOWANCE_BASE_MS + sum * MOVE_ALLOWANCE_PER_SQUARE_MS;
+  if (s.turn && s.turn.deadline > now) s.turn.deadline += allowance;
+  if (s.auction && s.auction !== auctionBefore) s.auction.deadline += allowance;
+  if (s.hackathon && s.hackathon.deadline > now) s.hackathon.deadline += allowance;
 }
 
 // ---------------------------------------------------------------------------
@@ -698,6 +723,10 @@ function resolveTile(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: 
     }
     if (p.ownerId === teamId) return openTurnEnd(s, now, rng, ev);
     if (p.mortgaged) return openTurnEnd(s, now, rng, ev);
+    if (turn.protected) {
+      ev.push({ type: 'RENT_WAIVED', teamId, creditorId: p.ownerId, index });
+      return openTurnEnd(s, now, rng, ev);
+    }
     return askRentChoice(s, index, p.ownerId, now, ev);
   }
 
@@ -1434,7 +1463,7 @@ function endTurn(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
     s.turn = null;
     return endPlay(s, now, ev);
   }
-  applyMarketShift(s, nextRound, rng, ev);
+  applyMarketShift(s, now, rng, ev);
   ev.push({ type: 'ROUND_STARTED', round: nextRound });
   const first = activeTeams(s)[0];
   if (!first) {

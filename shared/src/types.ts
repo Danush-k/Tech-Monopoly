@@ -150,6 +150,8 @@ export interface Team {
   productPlan?: string;
   /** API Rate Limit card: own turns left on which the team may not buy. */
   rateLimitTurns?: number;
+  /** After a bankruptcy: own turns left on which the team pays no rent. */
+  protectedTurns?: number;
 }
 
 export type MissionId =
@@ -194,6 +196,8 @@ export interface Turn {
   bonusRollUsed?: boolean;
   /** True when an API Rate Limit card stops this team buying this turn. */
   rateLimited?: boolean;
+  /** True when bankruptcy protection waives rent this turn. */
+  protected?: boolean;
   resolve: ResolveState | null;
   /** A third card waiting to be kept or discarded. */
   pendingCard: PowerCard | null;
@@ -453,7 +457,7 @@ export interface RoomSettings {
   startingCash: number;
   /** A practice room: a short game, left out of the event standings, and hosts may reset it. */
   practice?: boolean;
-  /** Rounds before play ends. Defaults to MAX_ROUNDS. */
+  /** Rounds before play ends. Unset: rounds continue until the play clock cutoff. */
   maxRounds?: number;
 }
 

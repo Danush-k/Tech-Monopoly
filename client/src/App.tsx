@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { MAX_ROUNDS, MIN_TEAMS_TO_START, PHASE_SECONDS, PRE_PLAY_STAGES, TURN_BUDGET_SECONDS, componentAt } from '@tm/shared';
+import { MIN_TEAMS_TO_START, PHASE_SECONDS, PRE_PLAY_STAGES, TURN_BUDGET_SECONDS, componentAt } from '@tm/shared';
 import {
   APPEARANCE_PALETTE,
   Board,
@@ -13,7 +13,10 @@ import { playPurchase, playRentPaid, playTurnStart } from './sound.js';
 import { Join } from './components/Join.js';
 import { ActiveModal, Countdown, DebtBanner } from './components/Modals.js';
 import { Coins } from './components/CoinIcon.js';
-import { LeftPanel, RightPanel, nameOf } from './components/Panels.js';
+import { ChatPanel, InvitePanel, RightPanel, nameOf } from './components/Panels.js';
+import { ManageModal } from './components/ManageModal.js';
+import { ChangeRequestCard } from './components/ChangeRequestCard.js';
+import { ConfirmModal } from './components/ConfirmModal.js';
 import { TradeComposer, TradeInbox } from './components/Trade.js';
 
 const Dice = lazy(() => import('./components/Dice.js').then((m) => ({ default: m.Dice })));
@@ -25,6 +28,7 @@ const Projector = lazy(() => import('./components/Projector.js').then((m) => ({ 
 import { send } from './socket.js';
 import { applyBgTheme, getSavedBgTheme } from './themes.js';
 import { useGame, useTicker } from './useGame.js';
+import { roundLabel } from './rounds.js';
 
 export function App(): JSX.Element {
   const { session, view, log, connected, error, signIn, signOut, serverNow } = useGame();
@@ -63,6 +67,10 @@ export function App(): JSX.Element {
   const [showComposer, setShowComposer] = useState(false);
   const [counterThreadId, setCounterThreadId] = useState<string | undefined>(undefined);
   const [showInbox, setShowInbox] = useState(false);
+  const [showManage, setShowManage] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [drawer, setDrawer] = useState<'chat' | 'invite' | null>(null);
+  const [seenChat, setSeenChat] = useState(0);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pausedAt, setPausedAt] = useState<number | null>(null);
@@ -142,6 +150,18 @@ export function App(): JSX.Element {
     return () => clearTimeout(id);
   }, [log, view]);
 
+  // Chat already in the room when this screen opens is not "unread"; nor is
+  // anything that arrives while the chat drawer is open.
+  const chatSeeded = useRef(false);
+  const chatCount = view?.chat.length ?? 0;
+  useEffect(() => {
+    if (!view) return;
+    if (!chatSeeded.current || drawer === 'chat') {
+      chatSeeded.current = true;
+      setSeenChat(chatCount);
+    }
+  }, [view, chatCount, drawer]);
+
   const isPaused = view?.room.paused ?? false;
   useEffect(() => {
     if (isPaused) {
@@ -160,6 +180,8 @@ export function App(): JSX.Element {
       setSelectedTile(null);
       setShowComposer(false);
       setShowInbox(false);
+      setShowManage(false);
+      setDrawer(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -202,7 +224,7 @@ export function App(): JSX.Element {
       if (event.code !== 'Space') return;
       const tag = (event.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
-      if (selectedTile !== null || showComposer || showInbox) return;
+      if (selectedTile !== null || showComposer || showInbox || showManage) return;
       if (!me) return;
       if ((canRoll || canRollAgain) && !actionBusy) {
         event.preventDefault();
@@ -214,7 +236,7 @@ export function App(): JSX.Element {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canRoll, canRollAgain, canEndTurn, actionBusy, me, selectedTile, showComposer, showInbox, runAction]);
+  }, [canRoll, canRollAgain, canEndTurn, actionBusy, me, selectedTile, showComposer, showInbox, showManage, runAction]);
 
   const handleSelectTile = useCallback(
     (index: number) => setSelectedTile((prev) => (prev === index ? null : index)),
@@ -265,6 +287,19 @@ export function App(): JSX.Element {
     );
   }
 
+  const incomingTrades = me
+    ? view.trades.filter(
+        (t) =>
+          (t.status === 'open' || t.status === 'countered') &&
+          t.fromTeamId !== me.id &&
+          (t.toTeamId === me.id || t.toTeamId === 'ALL'),
+      ).length
+    : 0;
+  const inDebt = Boolean(me && view.debts[me.id]);
+  const unreadChat = Math.max(0, view.chat.length - seenChat);
+  const activeTeam = turn ? view.teams.find((t) => t.id === turn.teamId) : undefined;
+  const myTeamRow = me ? view.teams.find((t) => t.id === me.id) : undefined;
+
   return (
     <>
       {role === 'team' && (
@@ -275,8 +310,68 @@ export function App(): JSX.Element {
           </Suspense>
         </div>
       )}
-      <div className="app" style={{ display: tab === 'game' ? undefined : 'none' }}>
-      <LeftPanel view={view} onOpenTrades={() => setShowInbox(true)} />
+      <div className={`app table-layout${drawer ? ' drawer-open' : ''}`} style={{ display: tab === 'game' ? undefined : 'none' }}>
+      <div className="left-dock">
+        <nav className="nav-rail" aria-label="Main">
+          <div className="nav-identity" title={myTeamRow ? myTeamRow.name : `Viewing as ${role}`}>
+            {myTeamRow ? (
+              <span className="team-badge" style={{ background: teamColour(myTeamRow.order, myTeamRow.id) }}>
+                {teamInitials(myTeamRow.name)}
+              </span>
+            ) : (
+              <span className="nav-role">{role.slice(0, 4)}</span>
+            )}
+            <span className="nav-room">{view.room.settings.practice ? 'Practice' : `Room ${view.room.id}`}</span>
+          </div>
+          {tabs.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className={`nav-item${tab === entry.id ? ' active' : ''}`}
+              aria-current={tab === entry.id ? 'page' : undefined}
+              onClick={() => setTab(entry.id)}
+            >
+              <NavIcon name={entry.id} />
+              {entry.label}
+            </button>
+          ))}
+          <span className="nav-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className={`nav-item${drawer === 'chat' ? ' active' : ''}`}
+            aria-expanded={drawer === 'chat'}
+            onClick={() => {
+              setDrawer((d) => (d === 'chat' ? null : 'chat'));
+              setSeenChat(view.chat.length);
+            }}
+          >
+            <NavIcon name="chat" />
+            Chat
+            {unreadChat > 0 && drawer !== 'chat' && <span className="nav-badge">{unreadChat}</span>}
+          </button>
+          <button
+            type="button"
+            className={`nav-item${drawer === 'invite' ? ' active' : ''}`}
+            aria-expanded={drawer === 'invite'}
+            onClick={() => setDrawer((d) => (d === 'invite' ? null : 'invite'))}
+          >
+            <NavIcon name="invite" />
+            Invite
+          </button>
+          <button type="button" className="nav-item nav-bottom" onClick={signOut}>
+            <NavIcon name="signout" />
+            Sign out
+          </button>
+        </nav>
+        {drawer && (
+          <aside className="drawer" aria-label={drawer === 'chat' ? 'Chat' : 'Invite teams'}>
+            <button type="button" className="drawer-close" aria-label="Close panel" onClick={() => setDrawer(null)}>
+              &times;
+            </button>
+            {drawer === 'chat' ? <ChatPanel view={view} /> : <InvitePanel view={view} />}
+          </aside>
+        )}
+      </div>
 
       <Board
         view={view}
@@ -286,22 +381,9 @@ export function App(): JSX.Element {
         onMovingChange={setTokenMoving}
         selectedColour={myColour}
       >
-        <div className="centre-topbar">
-          <Tabs tabs={tabs} current={tab} onChange={setTab} onSignOut={signOut} />
-          <div className="row" style={{ gap: 6 }}>
-            <span className="role-pill">
-              {me ? `Playing as ${nameOf(view, me.id)}` : `Viewing as ${role}`}
-            </span>
-            {!me && (
-              <button
-                type="button"
-                className="host-signout-btn"
-                onClick={signOut}
-              >
-                Sign out
-              </button>
-            )}
-          </div>
+        <div className="board-print" aria-hidden="true">
+          <div>TECH <em>MONOPOLY</em></div>
+          <span>Campus Event Hub</span>
         </div>
         {!connected && (
           <div className="reconnect-banner" role="status" aria-live="polite">
@@ -329,263 +411,231 @@ export function App(): JSX.Element {
           </div>
         )}
 
-        <div className="centre-brand">
-          <div className="centre-title">
-            TECH <em>MONOPOLY</em>
-          </div>
-          <div className="centre-sub">CAMPUS EVENT HUB</div>
-        </div>
         {turn ? (
-          <>
-            <Suspense fallback={<div className="dice-stage-placeholder" aria-hidden="true" />}>
-              <Dice
-                dice={turn.dice}
-                rollKey={`${turn.round}-${turn.teamId}-${turn.bonusRollUsed ? 1 : 0}-${rollSeq}-${turn.dice?.[0] ?? 0}-${turn.dice?.[1] ?? 0}`}
-                isMine={myTurn}
-              />
-            </Suspense>
-            {(() => {
-              const s = Math.max(0, Math.ceil((turn.deadline - effectiveNow) / 1000));
-              const mins = Math.floor(s / 60);
-              const secs = String(s % 60).padStart(2, '0');
-              const total = budgetFor(turn.phase, view.room.settings.turnLimitSeconds);
-              const fraction = total > 0 ? Math.min(1, Math.max(0, (turn.deadline - effectiveNow) / (total * 1000))) : 0;
-              const active = view.teams.find((t) => t.id === turn.teamId);
-              const activeColour = active ? teamColour(active.order, active.id) : 'var(--accent)';
-              return (
-                <div className="turn-card-wrap">
-                  <div
-                    className={`turn-card${myTurn ? ' mine' : ''}`}
-                    style={{ borderColor: activeColour }}
-                  >
-                    <div className="row" aria-live="polite">
-                      <span className="row" style={{ gap: 8 }}>
-                        {active && (
-                          <span
-                            className="team-badge"
-                            style={{ background: activeColour }}
-                          >
-                            {teamInitials(active.name)}
-                          </span>
-                        )}
-                        <strong>{nameOf(view, turn.teamId)} is {phaseLabel(turn.phase)}...</strong>
-                      </span>
-                      <span className="countdown">{mins}:{secs}</span>
-                    </div>
-                    <div className="bar" style={{ marginTop: 8 }} aria-hidden="true">
-                      <div style={{ width: `${fraction * 100}%` }} />
-                    </div>
-                    <div className="muted" style={{ fontSize: 11, marginTop: 5 }}>
-                      Round {turn.round} of {view.room.settings.maxRounds ?? MAX_ROUNDS}
-                      {view.room.settings.practice && ' · practice game'}
-                    </div>
-                  </div>
+          (() => {
+            const s = Math.max(0, Math.ceil((turn.deadline - effectiveNow) / 1000));
+            const total = budgetFor(turn.phase, view.room.settings.turnLimitSeconds);
+            const fraction = total > 0 ? Math.min(1, Math.max(0, (turn.deadline - effectiveNow) / (total * 1000))) : 0;
+            const activeColour = activeTeam ? teamColour(activeTeam.order, activeTeam.id) : 'var(--accent)';
+            return (
+              <div className={`table-status${myTurn ? ' mine' : ''}`} aria-live="polite">
+                {activeTeam && (
+                  <span className="team-badge" style={{ background: activeColour }}>
+                    {teamInitials(activeTeam.name)}
+                  </span>
+                )}
+                <div className="table-status-text">
+                  <strong>{myTurn ? 'Your turn' : nameOf(view, turn.teamId)}</strong>
+                  <span>
+                    {phaseLabel(turn.phase)} &middot; {roundLabel(turn.round, view, effectiveNow)}
+                    {view.room.settings.practice && ' · practice'}
+                  </span>
                 </div>
-              );
-            })()}
-            <div className="centre-actions">
-              {canRoll && (
-                <button
-                  type="button"
-                  className="primary cta-btn"
-                  disabled={actionBusy}
-                  onClick={() => void runAction({ type: 'ROLL', teamId: me!.id })}
-                >
-                  {actionBusy ? 'Rolling...' : '🎲 Roll dice'}
-                </button>
-              )}
-              {canRollAgain && (
-                <button
-                  type="button"
-                  className="roll-again-btn cta-btn"
-                  disabled={actionBusy}
-                  onClick={() => void runAction({ type: 'ROLL', teamId: me!.id })}
-                >
-                  {actionBusy ? 'Rolling...' : '🎲 Roll again'}
-                </button>
-              )}
-              {!interactionBlocked && canBuyInline && (() => {
-                const comp = turn.resolveIndex !== null ? componentAt(turn.resolveIndex) : null;
-                const myCash = view.teams.find((t) => t.id === me?.id)?.cash ?? 0;
-                if (!comp) return null;
-                return (
-                  <>
-                    <button
-                      type="button"
-                      className="buy-btn cta-btn"
-                      disabled={actionBusy || myCash < comp.price}
-                      onClick={() => void runAction({ type: 'BUY', teamId: me!.id })}
-                    >
-                      Buy for <Coins value={comp.price} size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="cta-btn"
-                      disabled={actionBusy}
-                      onClick={() => void runAction({ type: 'PASS_BUY', teamId: me!.id })}
-                    >
-                      Pass
-                    </button>
-                  </>
-                );
-              })()}
-              {!interactionBlocked && canEndTurn && (
-                <button
-                  type="button"
-                  className="cta-btn"
-                  disabled={actionBusy}
-                  onClick={() => void runAction({ type: 'END_TURN', teamId: me!.id })}
-                >
-                  End turn
-                </button>
-              )}
+                <span className="countdown">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>
+                <div className="table-status-bar" aria-hidden="true">
+                  <div style={{ width: `${fraction * 100}%`, background: activeColour }} />
+                </div>
+              </div>
+            );
+          })()
+        ) : view.room.stage === 'LOBBY' ? (
+          <div className="table-status idle">
+            <div className="table-status-text">
+              <strong>Waiting to start</strong>
+              <span>{view.teams.filter((t) => t.status !== 'removed').length} teams at the table</span>
             </div>
-            {!interactionBlocked && myTurn && turn.phase === 'TURN_END' && turn.dice && (() => {
-              const myTeam = view.teams.find((t) => t.id === me?.id);
-              const landedComp = myTeam ? componentAt(myTeam.position) : undefined;
-              const landedProp = landedComp ? view.properties[landedComp.index] : undefined;
-              if (!landedComp || landedProp?.ownerId !== me?.id) return null;
-              return (
-                <div className="own-property-banner" role="status">
-                  <span className="own-prop-badge">YOU OWN THIS PROPERTY</span>
-                  <div className="own-prop-title">
-                    <span>{landedComp.emoji}</span>
-                    <strong>{landedComp.name}</strong>
-                    <span className={`pill pill-${landedComp.side}`}>{landedComp.side}</span>
-                  </div>
-                  <span className="muted" style={{ fontSize: 11 }}>No rent charged &middot; Rent value <Coins value={landedComp.rent} size={11} /></span>
-                </div>
-              );
-            })()}
-            {actionError && (
-              <p className="muted" role="alert" style={{ color: 'var(--danger)', margin: 0 }}>
-                {actionError}
-              </p>
-            )}
-          </>
+          </div>
         ) : (
-          <>
-            <Suspense fallback={<div className="dice-stage-placeholder" aria-hidden="true" />}>
-              <Dice dice={[1, 6]} />
-            </Suspense>
-            {(role === 'host' || role === 'organiser') &&
-              view.room.playStartedAt === null &&
-              (PRE_PLAY_STAGES as readonly string[]).includes(view.room.stage) && (
+          <ChangeRequestCard view={view} />
+        )}
+
+        <Suspense fallback={<div className="dice-stage-placeholder" aria-hidden="true" />}>
+          {turn ? (
+            <Dice
+              dice={turn.dice}
+              rollKey={`${turn.round}-${turn.teamId}-${turn.bonusRollUsed ? 1 : 0}-${rollSeq}-${turn.dice?.[0] ?? 0}-${turn.dice?.[1] ?? 0}`}
+              isMine={myTurn}
+            />
+          ) : (
+            <Dice dice={[1, 6]} />
+          )}
+        </Suspense>
+
+        {!turn && (role === 'host' || role === 'organiser') &&
+          view.room.playStartedAt === null &&
+          (PRE_PLAY_STAGES as readonly string[]).includes(view.room.stage) && (
+          <button
+            type="button"
+            className="primary cta-btn"
+            disabled={actionBusy || view.teams.filter((t) => t.status !== 'removed').length < MIN_TEAMS_TO_START}
+            onClick={() => void runAction({ type: 'START_PLAY' })}
+          >
+            {actionBusy ? 'Starting...' : 'Start game'}
+          </button>
+        )}
+        {!turn && (role === 'host' || role === 'organiser') &&
+          view.room.playStartedAt !== null && view.room.stage !== 'PLAY' && (
+          <button
+            type="button"
+            className="primary cta-btn"
+            disabled={actionBusy || view.teams.filter((t) => t.status !== 'removed').length < MIN_TEAMS_TO_START}
+            onClick={() => setConfirmRestart(true)}
+          >
+            Start a new game
+          </button>
+        )}
+        {me && view.room.stage === 'PLANNING' && (
+          <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
+            {view.me?.productPlan
+              ? 'Product plan sent. You can still edit it in the Build tab.'
+              : 'Write your team’s product plan in the Build tab before play starts.'}
+          </p>
+        )}
+        {me && view.room.stage === 'LOBBY' && !colourConfirmed && (() => {
+          const takenColours = new Set(
+            view.teams
+              .filter((t) => t.id !== me.id && t.status !== 'removed')
+              .map((t) => teamColour(t.order, t.id)),
+          );
+          const current = myColour ?? (myTeamRow ? teamColour(myTeamRow.order, me.id) : APPEARANCE_PALETTE[0]);
+          const isTaken = takenColours.has(current);
+          return (
+            <div className="appearance-box">
+              <span className="muted">Choose your token colour:</span>
+              <div className="appearance-grid">
+                {APPEARANCE_PALETTE.map((colour) => {
+                  const usedByOther = takenColours.has(colour);
+                  return (
+                    <button
+                      key={colour}
+                      type="button"
+                      disabled={usedByOther}
+                      title={usedByOther ? 'Already chosen by another team' : 'Select this color'}
+                      aria-label={usedByOther ? `Color ${colour} taken` : `Select color ${colour}`}
+                      className={`swatch${current === colour ? ' selected' : ''}${usedByOther ? ' taken' : ''}`}
+                      style={{ background: colour }}
+                      onClick={() => {
+                        saveAppearance(me.id, colour);
+                        setMyColour(colour);
+                      }}
+                    >
+                      <span className="token-eyes" aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 className="primary"
-                disabled={
-                  actionBusy || view.teams.filter((t) => t.status !== 'removed').length < MIN_TEAMS_TO_START
-                }
-                onClick={() => void runAction({ type: 'START_PLAY' })}
+                disabled={isTaken}
+                onClick={() => {
+                  saveAppearance(me.id, current);
+                  setMyColour(current);
+                  setColourConfirmed(true);
+                  void runAction({ type: 'SET_TEAM_COLOUR', teamId: me.id, colour: current });
+                  try {
+                    localStorage.setItem(`tm.colourConfirmed.${session.roomId}.${me.id}`, '1');
+                  } catch {
+                    // ignore
+                  }
+                }}
               >
-                {actionBusy ? 'Starting...' : '▶ Start Game'}
+                {isTaken ? 'Pick an unused color' : 'Confirm color'}
               </button>
-            )}
-            <div className="turn-banner">
-              {view.room.stage === 'LOBBY' ? 'Waiting for the host to start' : `Stage: ${view.room.stage}`}
             </div>
-            {me && view.room.stage === 'PLANNING' && (
-              <p className="muted" style={{ textAlign: 'center' }}>
-                {view.me?.productPlan
-                  ? 'Product plan sent. You can still edit it in the Build tab.'
-                  : 'Write your team’s product plan in the Build tab before play starts.'}
-              </p>
-            )}
-            {me && view.room.stage === 'LOBBY' && !colourConfirmed && (() => {
-              const takenColours = new Set(
-                view.teams
-                  .filter((t) => t.id !== me.id && t.status !== 'removed')
-                  .map((t) => teamColour(t.order, t.id)),
-              );
-              const activeTeam = view.teams.find((t) => t.id === me.id);
-              const current = myColour ?? (activeTeam ? teamColour(activeTeam.order, me.id) : APPEARANCE_PALETTE[0]);
-              const isTaken = takenColours.has(current);
-              return (
-                <div className="appearance-box">
-                  <span className="muted">Choose your unique player color:</span>
-                  <div className="appearance-grid">
-                    {APPEARANCE_PALETTE.map((colour) => {
-                      const usedByOther = takenColours.has(colour);
-                      return (
-                        <button
-                          key={colour}
-                          type="button"
-                          disabled={usedByOther}
-                          title={usedByOther ? 'Already chosen by another team' : 'Select this color'}
-                          aria-label={usedByOther ? `Color ${colour} taken` : `Select color ${colour}`}
-                          className={`swatch${current === colour ? ' selected' : ''}${usedByOther ? ' taken' : ''}`}
-                          style={{ background: colour }}
-                          onClick={() => {
-                            saveAppearance(me.id, colour);
-                            setMyColour(colour);
-                          }}
-                        >
-                          <span className="token-eyes" aria-hidden="true" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={isTaken}
-                    onClick={() => {
-                      saveAppearance(me.id, current);
-                      setMyColour(current);
-                      setColourConfirmed(true);
-                      void runAction({ type: 'SET_TEAM_COLOUR', teamId: me.id, colour: current });
-                      try {
-                        localStorage.setItem(`tm.colourConfirmed.${session.roomId}.${me.id}`, '1');
-                      } catch {
-                        // ignore
-                      }
-                    }}
-                  >
-                    {isTaken ? 'Pick an unused color' : 'Confirm color'}
-                  </button>
-                </div>
-              );
-            })()}
-            {me && view.room.stage === 'LOBBY' && colourConfirmed && (
-              <div className="row" style={{ gap: 8 }}>
-                <span className="muted">Color locked in</span>
-                <button
-                  type="button"
-                  style={{ padding: '2px 8px', fontSize: 11 }}
-                  onClick={() => {
-                    setColourConfirmed(false);
-                    try {
-                      localStorage.removeItem(`tm.colourConfirmed.${session.roomId}.${me.id}`);
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                >
-                  Change
-                </button>
-              </div>
-            )}
-          </>
+          );
+        })()}
+        {me && view.room.stage === 'LOBBY' && colourConfirmed && (
+          <div className="row" style={{ gap: 8 }}>
+            <span className="muted">Colour locked in</span>
+            <button
+              type="button"
+              style={{ padding: '2px 8px', fontSize: 11 }}
+              onClick={() => {
+                setColourConfirmed(false);
+                try {
+                  localStorage.removeItem(`tm.colourConfirmed.${session.roomId}.${me.id}`);
+                } catch {
+                  // ignore
+                }
+              }}
+            >
+              Change
+            </button>
+          </div>
         )}
 
         {me && <DebtBanner view={view} now={effectiveNow} />}
         <EventLog log={log} view={view} />
-        <div className="dot-legend" aria-hidden="true">
-          <span><i style={{ background: 'var(--access)' }} />ACCESS</span>
-          <span><i style={{ background: 'var(--core)' }} />CORE</span>
-          <span><i style={{ background: 'var(--engage)' }} />ENGAGE</span>
-          <span><i style={{ background: 'var(--insight)' }} />INSIGHT</span>
-        </div>
+
+        {me && view.room.stage === 'PLAY' && (
+          <div className="action-bar" role="toolbar" aria-label="Your actions">
+            {(() => {
+              const rollReady = (canRoll || canRollAgain) && !actionBusy;
+              const endReady = canEndTurn && !interactionBlocked && !actionBusy;
+              return (
+                <>
+                  <button
+                    type="button"
+                    className={`action${rollReady ? ' ready' : ''}`}
+                    disabled={!rollReady}
+                    onClick={() => void runAction({ type: 'ROLL', teamId: me.id })}
+                  >
+                    <NavIcon name="dice" />
+                    {canRollAgain ? 'Roll again' : 'Roll dice'}
+                  </button>
+                  <button type="button" className="action" onClick={() => setShowComposer(true)}>
+                    <NavIcon name="trade" />
+                    Trade
+                    {incomingTrades > 0 && <span className="nav-badge">{incomingTrades}</span>}
+                  </button>
+                  <button
+                    type="button"
+                    className={`action${inDebt ? ' ready' : ''}`}
+                    onClick={() => setShowManage(true)}
+                  >
+                    <NavIcon name="properties" />
+                    Properties
+                  </button>
+                  <button
+                    type="button"
+                    className={`action${endReady && !rollReady ? ' ready' : ''}`}
+                    disabled={!endReady}
+                    onClick={() => void runAction({ type: 'END_TURN', teamId: me.id })}
+                  >
+                    <NavIcon name="end" />
+                    End turn
+                  </button>
+                </>
+              );
+            })()}
+          </div>
+        )}
+        {actionError && (
+          <p className="muted" role="alert" style={{ color: 'var(--danger)', margin: 0 }}>
+            {actionError}
+          </p>
+        )}
       </Board>
 
-      <RightPanel
-        view={view}
-        onCreateTrade={() => setShowComposer(true)}
-        onViewTrade={() => setShowInbox(true)}
-      />
+      <RightPanel view={view} onViewTrade={() => setShowInbox(true)} />
 
       {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} />}
+      {showManage && <ManageModal view={view} onClose={() => setShowManage(false)} />}
+      {confirmRestart && (
+        <ConfirmModal
+          title="Start a fresh game?"
+          message="This wipes the last game: money, components, cards, trades, judging marks and scores all go back to the start. Teams and their PINs stay."
+          note="It cannot be undone."
+          confirmLabel="Wipe and start"
+          danger
+          onConfirm={() => {
+            setConfirmRestart(false);
+            void runAction({ type: 'START_PLAY', restart: true });
+          }}
+          onCancel={() => setConfirmRestart(false)}
+        />
+      )}
       {showComposer && (
         <TradeComposer
           view={view}
@@ -610,6 +660,30 @@ export function App(): JSX.Element {
     </>
   );
 }
+
+/** Small line icons, used only in the navigation rail and the action bar. */
+function NavIcon({ name }: { name: string }): JSX.Element {
+  const paths: Record<string, string> = {
+    game: 'M4 4h16v16H4zM4 9h16M9 4v16',
+    build: 'M14 4l6 6-9 9H5v-6zM12 6l6 6',
+    judge: 'M5 12l4 4 10-10',
+    host: 'M4 6h16M4 12h16M4 18h10',
+    results: 'M6 20V10M12 20V4M18 20v-7',
+    chat: 'M4 5h16v11H9l-5 4z',
+    invite: 'M10 14a4 4 0 0 1 0-6l2-2a4 4 0 0 1 6 6l-1 1M14 10a4 4 0 0 1 0 6l-2 2a4 4 0 0 1-6-6l1-1',
+    signout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+    dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01',
+    trade: 'M5 8h13l-3-3M19 16H6l3 3',
+    properties: 'M4 20V9l8-5 8 5v11zM10 20v-6h4v6',
+    end: 'M6 12h12M13 7l5 5-5 5',
+  };
+  return (
+    <svg className="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={paths[name] ?? ''} />
+    </svg>
+  );
+}
+
 
 function Tabs({
   tabs,
