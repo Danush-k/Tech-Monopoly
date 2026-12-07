@@ -39,6 +39,29 @@ export function JudgeScreen({ view, judgeId }: { view: ClientView; judgeId: stri
       </div>
 
       <TeamMarks view={view} judgeId={judgeId} />
+
+      <ProductPlans view={view} />
+    </div>
+  );
+}
+
+/** Each team's PLANNING-stage plan, so judges can check builds against what was promised. */
+export function ProductPlans({ view }: { view: ClientView }): JSX.Element {
+  const teams = view.teams.filter((t) => t.status !== 'removed');
+  return (
+    <div className="panel">
+      <h2>Product plans</h2>
+      <p className="muted">Sent during PLANNING. Required, not scored.</p>
+      {teams.map((team) => (
+        <div key={team.id} style={{ marginTop: 8 }}>
+          <strong>{team.name}</strong>
+          {view.productPlans[team.id] ? (
+            <p style={{ whiteSpace: 'pre-wrap', margin: '4px 0 0' }}>{view.productPlans[team.id]}</p>
+          ) : (
+            <p className="muted" style={{ margin: '4px 0 0' }}>Not sent yet.</p>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

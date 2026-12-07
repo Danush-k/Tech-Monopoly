@@ -5,6 +5,7 @@ import {
   DEBUG_JAIL_PENALTY,
   HACKATHON_REWARD,
   HACKER_ATTACK_PENALTY,
+  MARKET_SHIFT_AFTER_SECONDS,
   MARKET_SHIFT_HIGH,
   MARKET_SHIFT_LOW,
   MARKET_SHIFT_NEUTRAL,
@@ -18,7 +19,7 @@ import {
 } from '../config.js';
 import { SIDES } from '../board.js';
 import { applyMarketShift } from './turn.js';
-import { CORRECT, WRONG, harness, scriptedRng } from './testing.js';
+import { CORRECT, MAX_MOVE_ALLOWANCE_SECONDS, WRONG, harness, scriptedRng } from './testing.js';
 
 /** Puts the team four tiles short of the target and rolls it on. */
 function landOn(h: ReturnType<typeof harness>, teamId: string, index: number): number {
@@ -72,23 +73,45 @@ describe('corners', () => {
     expect(h.state.turn!.teamId).toBe('B');
   });
 
-  it('awards 200 to the first correct hackathon answer only', () => {
+  it('awards 200 to the first correct hackathon answer only, then moves on at once', () => {
     const h = harness({ teams: ['A', 'B', 'C'] });
     const before = landOn(h, 'A', 20);
     expect(h.state.hackathon).not.toBeNull();
     h.run({ type: 'HACKATHON_ANSWER', teamId: 'B', option: CORRECT });
-    h.run({ type: 'HACKATHON_ANSWER', teamId: 'C', option: CORRECT });
     expect(h.cash('B')).toBe(STARTING_CASH + HACKATHON_REWARD);
+    // Nothing is left to win, so the board does not wait out the timer.
+    expect(h.state.hackathon).toBeNull();
+    expect(h.state.turn!.phase).toBe('TURN_END');
+    expect(h.tryRun({ type: 'HACKATHON_ANSWER', teamId: 'C', option: CORRECT })).toBe('WRONG_PHASE');
     expect(h.cash('C')).toBe(STARTING_CASH);
     expect(h.cash('A')).toBe(before);
+  });
+
+  it('keeps the hackathon open while a wrong answer leaves teams still to try', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    landOn(h, 'A', 20);
+    h.run({ type: 'HACKATHON_ANSWER', teamId: 'B', option: WRONG });
+    expect(h.state.hackathon).not.toBeNull();
     expect(h.tryRun({ type: 'HACKATHON_ANSWER', teamId: 'B', option: CORRECT })).toBe('ALREADY_ATTEMPTED');
+  });
+
+  it('ends the hackathon as soon as every team has tried, with no winner', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    landOn(h, 'A', 20);
+    h.run({ type: 'HACKATHON_ANSWER', teamId: 'A', option: WRONG });
+    h.run({ type: 'HACKATHON_ANSWER', teamId: 'B', option: WRONG });
+    expect(h.state.hackathon).not.toBeNull();
+    h.run({ type: 'HACKATHON_ANSWER', teamId: 'C', option: WRONG });
+    expect(h.state.hackathon).toBeNull();
+    expect(h.state.turn!.phase).toBe('TURN_END');
+    expect(h.cash('C')).toBe(STARTING_CASH);
   });
 
   it('awards nothing when no hackathon answer is correct', () => {
     const h = harness({ teams: ['A', 'B'] });
     landOn(h, 'A', 20);
     h.run({ type: 'HACKATHON_ANSWER', teamId: 'B', option: WRONG });
-    h.advance(120 + 1);
+    h.advance(120 + MAX_MOVE_ALLOWANCE_SECONDS + 1);
     expect(h.cash('B')).toBe(STARTING_CASH);
     expect(h.state.hackathon).toBeNull();
   });
@@ -222,7 +245,7 @@ describe('power cards', () => {
     h.state.teams['A']!.cards = ['shield', 'hint'];
     h.rng.queuePick(2);
     landOn(h, 'A', 5);
-    h.advance(PHASE_SECONDS.cardDiscard + 1);
+    h.advance(PHASE_SECONDS.cardDiscard + MAX_MOVE_ALLOWANCE_SECONDS + 1);
     expect(h.state.teams['A']!.cards).toEqual(['shield', 'hint']);
     expect(h.state.teams['A']!.cards.length).toBeLessThanOrEqual(MAX_CARDS_PER_TEAM);
   });
@@ -254,24 +277,25 @@ describe('power cards', () => {
 });
 
 describe('market shift', () => {
-  it('sets one side to 2x and one to 0.5x at round 7, once only', () => {
+  it('sets one side to 2x and one to 0.5x after half time, once only', () => {
     const h = harness();
     const rng = scriptedRng('shift', { identityShuffle: false });
     const events: never[] = [];
-    applyMarketShift(h.state, 7, rng, events as never);
+    const halfTime = h.state.playStartedAt! + MARKET_SHIFT_AFTER_SECONDS * 1000;
+    applyMarketShift(h.state, halfTime, rng, events as never);
     const values = SIDES.map((s) => h.state.market[s]);
     expect(values.filter((v) => v === MARKET_SHIFT_HIGH)).toHaveLength(1);
     expect(values.filter((v) => v === MARKET_SHIFT_LOW)).toHaveLength(1);
     expect(values.filter((v) => v === MARKET_SHIFT_NEUTRAL)).toHaveLength(2);
     expect(h.state.marketShifted).toBe(true);
     const snapshot = { ...h.state.market };
-    applyMarketShift(h.state, 7, rng, events as never);
+    applyMarketShift(h.state, halfTime + 60_000, rng, events as never);
     expect(h.state.market).toEqual(snapshot);
   });
 
-  it('does nothing before round 7', () => {
+  it('does nothing before half time', () => {
     const h = harness();
-    applyMarketShift(h.state, 6, h.rng, [] as never);
+    applyMarketShift(h.state, h.state.playStartedAt! + MARKET_SHIFT_AFTER_SECONDS * 1000 - 1, h.rng, [] as never);
     expect(h.state.marketShifted).toBe(false);
   });
 });

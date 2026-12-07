@@ -13,6 +13,7 @@ import { teamColour, teamInitials } from './Board.js';
 import { Coins } from './CoinIcon.js';
 import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 import { cardLabel, nameOf } from './Panels.js';
+import { PropertyCard } from './PropertyCard.js';
 
 function secondsLeft(deadline: number, now: number): number {
   return Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -111,6 +112,9 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
   return (
     <div className="backdrop">
       <div className="modal">
+        {turn.resolveKind === 'buy_question' && turn.resolveIndex !== null && (
+          <PropertyCard view={view} index={turn.resolveIndex} compact />
+        )}
         <h3>{titleFor(turn.resolveKind, view)}</h3>
         <p className="muted">{question.text}</p>
         <div className="options">
@@ -172,62 +176,29 @@ function BuyModal({ view, now }: ModalProps): JSX.Element | null {
 
   return (
     <div className="backdrop">
-      <div className="modal property-modal">
-        <div className="property-modal-head">
-          <span className={`property-modal-icon side-${component.side}`} aria-hidden="true">
-            <ComponentLogo index={component.index} size={26} />
-          </span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <span className={`pill pill-${component.side}`}>{component.side}</span>
-              <span className="pill avail-pill">AVAILABLE</span>
-            </div>
-            <h3 style={{ marginTop: 4 }}>{component.name}</h3>
-          </div>
-        </div>
-
-        <div className="property-stats-grid">
-          <div className="prop-stat">
-            <span className="muted">Purchase price</span>
-            <strong><Coins value={component.price} size={13} /></strong>
-          </div>
-          <div className="prop-stat">
-            <span className="muted">Base rent</span>
-            <strong><Coins value={component.rent} size={13} /> <span className="muted" style={{ fontSize: 11 }}>({component.rent * 2} full side)</span></strong>
-          </div>
-          <div className="prop-stat">
-            <span className="muted">Your balance</span>
-            <strong style={{ color: canAfford ? 'var(--ok)' : 'var(--danger)' }}><Coins value={myCash} size={13} /></strong>
-          </div>
-          <div className="prop-stat">
-            <span className="muted">After purchase</span>
-            <strong>{canAfford ? <Coins value={myCash - component.price} size={13} /> : 'Insufficient coins'}</strong>
-          </div>
-        </div>
-
-        <p className="muted" style={{ marginTop: 10 }}>Pass test: {component.passTest}</p>
-
-        <div className="row" style={{ marginTop: 14, gap: 10 }}>
+      <div className="deed-modal" role="dialog" aria-modal="true" aria-label={`Buy ${component.name}`}>
+        <PropertyCard view={view} index={component.index}>
+          <p className="deed-balance">
+            You have <Coins value={myCash} size={12} />
+            {canAfford ? <> &middot; after buying <Coins value={myCash - component.price} size={12} /></> : ' · not enough to buy'}
+          </p>
           <button
             type="button"
-            className="primary buy-confirm-btn"
-            style={{ flex: 1 }}
+            className="deed-buy"
             disabled={!canAfford}
             onClick={() => void send({ type: 'BUY', teamId: me.id })}
           >
-            {canAfford ? <>Buy Property &middot; <Coins value={component.price} size={13} /></> : <>Need <Coins value={component.price} size={13} /></>}
+            Buy for <Coins value={component.price} size={13} />
           </button>
           <button
             type="button"
-            className="decline-btn"
+            className="deed-pass"
             onClick={() => void send({ type: 'PASS_BUY', teamId: me.id })}
           >
-            Decline &amp; Auction
+            Pass to auction
           </button>
-        </div>
-        <div style={{ marginTop: 12 }}>
           <Countdown deadline={turn.deadline} now={now} total={PHASE_SECONDS.buyOrPass} />
-        </div>
+        </PropertyCard>
       </div>
     </div>
   );

@@ -3,6 +3,10 @@
 Two judges per room. Your screen shows an oldest-first queue; work through it in
 order.
 
+Sign in with the room's judge passcode **and your own name**. Every approval and
+mark you give is recorded against that name, so use the same spelling each time
+you sign in. Your screen also lists each team's product plan from PLANNING.
+
 ## The five steps
 
 A team submits work for a single component. Steps 1 and 2 arrive together and

@@ -1,10 +1,20 @@
 import { useState } from 'react';
-import { DEFAULT_CHANGE_REQUEST, MIN_TEAMS_TO_START, STAGE_MINUTES } from '@tm/shared';
+import {
+  DEFAULT_CHANGE_REQUEST,
+  MAX_TEAMS_LIMIT,
+  MIN_TEAMS_TO_START,
+  PRE_PLAY_STAGES,
+  STAGE_MINUTES,
+  STAGE_ORDER,
+} from '@tm/shared';
 import { emit, send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
 import { nameOf } from './Panels.js';
 import { Coins } from './CoinIcon.js';
 import { ConfirmModal } from './ConfirmModal.js';
+import { ProductPlans } from './JudgeScreen.js';
+import { HostQuests } from './SideQuests.js';
+import { QuestionBankPanel } from './QuestionBankPanel.js';
 
 const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
 
@@ -31,31 +41,76 @@ export function HostScreen({
     confirmLabel: string;
     run: () => void;
   } | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [maxTeams, setMaxTeams] = useState(view.room.settings.maxTeams);
   const isOrganiser = role === 'organiser';
+  const practice = view.room.settings.practice === true;
+  const run = (command: Parameters<typeof send>[0]): void => {
+    setNote(null);
+    void send(command).then((ack) => {
+      if (!ack.ok) setNote(ack.error?.message ?? 'That did not work');
+    });
+  };
   const playing = view.teams.filter((t) => t.status !== 'removed').length;
+  const stage = view.room.stage as (typeof STAGE_ORDER)[number];
+  const stageAt = STAGE_ORDER.indexOf(stage);
+  const playHasRun = view.room.playStartedAt !== null;
+  const canStartPlay = (PRE_PLAY_STAGES as readonly string[]).includes(stage) && !playHasRun;
+  // After a game has ended, Start play becomes a confirmed clean restart.
+  const canRestart = playHasRun && stage !== 'PLAY';
+  // Stages only move forward, and nothing after PLAY opens until play has run.
+  const canMoveTo = (next: (typeof STAGES)[number]): boolean => {
+    const at = STAGE_ORDER.indexOf(next);
+    if (at <= stageAt) return false;
+    return at < STAGE_ORDER.indexOf('PLAY') || playHasRun;
+  };
 
   return (
     <div>
       <div className="panel">
         <div className="row">
-          <h2 style={{ margin: 0 }}>Room {view.room.id} &mdash; {view.room.stage}</h2>
+          <h2 style={{ margin: 0 }}>
+            Room {view.room.id} &mdash; {view.room.stage}
+            {practice && <span className="tag practice-tag" style={{ marginLeft: 8 }}>Practice</span>}
+            {view.room.gameNumber > 1 && <span className="tag" style={{ marginLeft: 8 }}>Game {view.room.gameNumber}</span>}
+          </h2>
           <button type="button" onClick={onSignOut}>
             Sign out
           </button>
         </div>
         <p className="muted">
-          {playing} teams in the room. A room needs at least {MIN_TEAMS_TO_START} to start.
+          {playing} of {view.room.settings.maxTeams} teams in the room. A room needs at least {MIN_TEAMS_TO_START} to start.
           Timers show the target; you advance each stage yourself.
+          {practice && ' This is the practice room: a short game that never counts in the event results.'}
         </p>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="primary"
-            disabled={view.room.stage === 'PLAY' || playing < MIN_TEAMS_TO_START}
-            onClick={() => void send({ type: 'START_PLAY' })}
-          >
-            Start play
-          </button>
+          {playHasRun && stage !== 'PLAY' ? (
+            <button
+              type="button"
+              className="primary"
+              disabled={!canRestart || playing < MIN_TEAMS_TO_START}
+              onClick={() =>
+                setPendingConfirm({
+                  title: 'Start a fresh game?',
+                  message:
+                    'This wipes the last game: money, components, cards, trades, judging marks and scores all go back to the start. Teams and their PINs stay. It cannot be undone.',
+                  confirmLabel: 'Wipe and start',
+                  run: () => run({ type: 'START_PLAY', restart: true }),
+                })
+              }
+            >
+              Restart play
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="primary"
+              disabled={!canStartPlay || playing < MIN_TEAMS_TO_START}
+              onClick={() => run({ type: 'START_PLAY' })}
+            >
+              Start play
+            </button>
+          )}
           {view.room.paused ? (
             <button type="button" onClick={() => void send({ type: 'RESUME' })}>Resume</button>
           ) : (
@@ -76,26 +131,90 @@ export function HostScreen({
           >
             End play
           </button>
+          <button
+            type="button"
+            className="danger"
+            disabled={stage === 'LOBBY' && !playHasRun}
+            title="Back to the lobby with the same teams"
+            onClick={() =>
+              setPendingConfirm({
+                title: `Reset room ${view.room.id}?`,
+                message:
+                  'The room goes back to the lobby. Money, components, cards, trades, product plans, judging marks, scores and side quests are cleared. Teams, PINs, settings and chat stay. It cannot be undone.',
+                confirmLabel: 'Reset room',
+                run: () => run({ type: 'RESET_ROOM' }),
+              })
+            }
+          >
+            Reset room
+          </button>
+        </div>
+        {note && <p style={{ color: 'var(--danger)', marginBottom: 0 }}>{note}</p>}
+      </div>
+
+      <div className="panel">
+        <h2>Stages</h2>
+        <p className="muted">Stages only move forward. Use Start play above to begin the board game.</p>
+        <div className="tabs">
+          {STAGES.map((next) => (
+            <button
+              key={next}
+              type="button"
+              className={`tab${stage === next ? ' active' : ''}`}
+              disabled={!canMoveTo(next)}
+              onClick={() =>
+                setPendingConfirm({
+                  title: `Move room ${view.room.id} to ${next}?`,
+                  message:
+                    stage === 'PLAY'
+                      ? 'This ends the board game: debts settle, open trades cancel, and net worth freezes. It cannot be undone.'
+                      : 'Stages only move forward, so this cannot be undone.',
+                  confirmLabel: `Move to ${next}`,
+                  run: () => void send({ type: 'SET_STAGE', stage: next }),
+                })
+              }
+            >
+              {next} ({STAGE_MINUTES[next]} min)
+            </button>
+          ))}
         </div>
       </div>
 
       {isOrganiser && (
         <div className="panel">
-          <h2>Stages</h2>
-          <div className="tabs">
-            {STAGES.map((stage) => (
-              <button
-                key={stage}
-                type="button"
-                className={`tab${view.room.stage === stage ? ' active' : ''}`}
-                onClick={() => void send({ type: 'SET_STAGE', stage })}
-              >
-                {stage} ({STAGE_MINUTES[stage]} min)
-              </button>
-            ))}
+          <h2>Room size</h2>
+          <p className="muted">
+            Most teams this room takes ({MIN_TEAMS_TO_START}&ndash;{MAX_TEAMS_LIMIT}). More teams means fewer turns
+            each in the time limit and a busier board.
+          </p>
+          <div className="row" style={{ gap: 6 }}>
+            <input
+              type="number"
+              aria-label="Maximum teams"
+              min={Math.max(MIN_TEAMS_TO_START, view.teams.length)}
+              max={MAX_TEAMS_LIMIT}
+              value={maxTeams}
+              onChange={(event) => setMaxTeams(Number(event.target.value))}
+            />
+            <button
+              type="button"
+              className="primary"
+              disabled={maxTeams === view.room.settings.maxTeams}
+              onClick={() => run({ type: 'SET_MAX_TEAMS', maxTeams })}
+            >
+              Save
+            </button>
           </div>
+        </div>
+      )}
 
-          <h2 style={{ marginTop: 12 }}>Change request</h2>
+      {isOrganiser && <QuestionBankPanel view={view} />}
+
+      <HostQuests view={view} />
+
+      {isOrganiser && (
+        <div className="panel">
+          <h2>Change request</h2>
           <input value={changeText} onChange={(event) => setChangeText(event.target.value)} />
           <button
             type="button"
@@ -142,6 +261,11 @@ export function HostScreen({
             <span>
               {team.name} &middot; <Coins value={team.cash} size={12} />
               {team.status !== 'active' && <span className="tag" style={{ marginLeft: 6 }}>{team.status}</span>}
+              {(stage === 'PLANNING' || team.hasProductPlan) && (
+                <span className="tag" style={{ marginLeft: 6 }}>
+                  {team.hasProductPlan ? 'plan sent' : 'no plan yet'}
+                </span>
+              )}
             </span>
             {team.status === 'removed' ? (
               <button type="button" onClick={() => void send({ type: 'READMIT_TEAM', teamId: team.id })}>
@@ -206,6 +330,8 @@ export function HostScreen({
           </div>
         ))}
       </div>
+
+      <ProductPlans view={view} />
 
       {pendingConfirm && (
         <ConfirmModal

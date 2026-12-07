@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ROUNDS, MAX_TEAMS_PER_ROOM, MIN_TEAMS_TO_START } from '../config.js';
+import { MAX_TEAMS_PER_ROOM, MIN_TEAMS_TO_START } from '../config.js';
 import { checkInvariants } from './invariants.js';
 import { simulate } from './simulation.js';
 
@@ -30,12 +30,11 @@ describe('seeded simulation', () => {
     expect(JSON.stringify(b.state)).toBe(JSON.stringify(a.state));
   });
 
-  it('never runs past the round cap', () => {
+  it('always ends play by the clock', () => {
     for (const seed of ['rounds-1', 'rounds-2', 'rounds-3']) {
       const result = simulate(seed, 3);
       expect(result.state.turn).toBeNull();
       expect(result.finalStage).not.toBe('PLAY');
-      void MAX_ROUNDS;
     }
   });
 });

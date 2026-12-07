@@ -126,7 +126,8 @@ export function poolFor(questions: Question[], room: RoomId, type: QuestionType,
   );
 }
 
-function coverageWarnings(questions: Question[], room: RoomId): string[] {
+/** What a room's bank is missing against the event minimums. Empty when ready. */
+export function coverageWarnings(questions: Question[], room: RoomId): string[] {
   const out: string[] = [];
   for (const c of COMPONENTS) {
     const n = poolFor(questions, room, 'buy', c.index).length;

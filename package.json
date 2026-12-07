@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b --pretty",
-    "dev": "npm run dev -w server & npm run dev -w client"
+    "dev": "node tools/dev.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

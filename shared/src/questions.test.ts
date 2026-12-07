@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { COMPONENTS } from './board.js';
-import { loadQuestions, poolFor } from './questions.js';
+import { loadQuestions, poolFor, sharedQuestionIds } from './questions.js';
 
 const bankPath = fileURLToPath(new URL('../data/questions.json', import.meta.url));
 const bank: unknown = JSON.parse(readFileSync(bankPath, 'utf8'));
@@ -23,15 +23,20 @@ describe('question loader', () => {
     expect(result.questions.length).toBeGreaterThan(0);
   });
 
-  it('ships one buy question for every component', () => {
+  it('ships a full bank for rooms A and B, with no question shared between them', () => {
     const { questions } = loadQuestions(bank);
-    for (const c of COMPONENTS) {
-      expect(poolFor(questions, 'any', 'buy', c.index).length).toBeGreaterThanOrEqual(1);
+    for (const room of ['A', 'B']) {
+      expect(loadQuestions(bank, [room]).warnings, room).toEqual([]);
+      for (const c of COMPONENTS) {
+        expect(poolFor(questions, room, 'buy', c.index).length).toBeGreaterThanOrEqual(3);
+      }
     }
+    expect(sharedQuestionIds(questions, 'A', 'B')).toEqual([]);
   });
 
   it('warns when a room is short of questions', () => {
-    const result = loadQuestions(bank, ['A']);
+    // The practice room ships a small bank, short of the event minimums.
+    const result = loadQuestions(bank, ['P']);
     expect(result.warnings.length).toBeGreaterThan(0);
     expect(result.warnings.some((w) => w.includes('bug questions'))).toBe(true);
   });

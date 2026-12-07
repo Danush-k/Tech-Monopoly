@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AUCTION_BID_INCREMENT, PHASE_SECONDS, STARTING_CASH, auctionOpeningBid, licencePrice, redeemCost } from '../config.js';
-import { CORRECT, WRONG, harness } from './testing.js';
+import { CORRECT, MAX_MOVE_ALLOWANCE_SECONDS, WRONG, harness } from './testing.js';
 
 /** Places a team four tiles back, then rolls it onto the chosen tile. */
 function landOn(h: ReturnType<typeof harness>, teamId: string, index: number): void {
@@ -34,7 +34,7 @@ describe('buying an unowned component', () => {
   it('auctions the component when the question times out', () => {
     const h = harness();
     landOn(h, 'A', 11);
-    h.advance(PHASE_SECONDS.buyQuestion + 1);
+    h.advance(PHASE_SECONDS.buyQuestion + MAX_MOVE_ALLOWANCE_SECONDS + 1);
     expect(h.state.auction).not.toBeNull();
   });
 
@@ -150,7 +150,7 @@ describe('rent', () => {
     const h = harness();
     h.state.properties[11]!.ownerId = 'B';
     landOn(h, 'A', 11);
-    h.advance(PHASE_SECONDS.rentChoice + 1);
+    h.advance(PHASE_SECONDS.rentChoice + MAX_MOVE_ALLOWANCE_SECONDS + 1);
     expect(h.cash('A')).toBe(STARTING_CASH - 60);
   });
 

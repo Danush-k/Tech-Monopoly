@@ -1,36 +1,22 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { componentAt, mortgageReceive, redeemCost } from '@tm/shared';
-import { emit, send } from '../socket.js';
+import { componentAt } from '@tm/shared';
+import { emit } from '../socket.js';
 import { getVolume, isSoundEnabled, setSoundEnabled, setVolume } from '../sound.js';
 import { BG_THEMES, applyBgTheme, getSavedBgTheme } from '../themes.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
 import { CoinIcon, Coins } from './CoinIcon.js';
-import { ComponentLogo } from './ComponentLogo.js';
-import { ConfirmModal } from './ConfirmModal.js';
+import { TeamQuests } from './SideQuests.js';
 
-export function LeftPanel({ view, onOpenTrades }: { view: ClientView; onOpenTrades: () => void }): JSX.Element {
-  const inviteLink = `${window.location.origin}/?room=${view.room.id}`;
-  const [copied, setCopied] = useState(false);
+/** Room chat, shown in the left drawer. */
+export function ChatPanel({ view }: { view: ClientView }): JSX.Element {
   const [draft, setDraft] = useState('');
   const [chatError, setChatError] = useState<string | null>(null);
   const chatRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (chatRef.current) {
-      chatRef.current.scrollTop = chatRef.current.scrollHeight;
-    }
+    if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
   }, [view.chat.length]);
-
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(inviteLink);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   const say = async (): Promise<void> => {
     const text = draft.trim();
@@ -44,367 +30,186 @@ export function LeftPanel({ view, onOpenTrades }: { view: ClientView; onOpenTrad
     }
   };
 
-  const openTradeCount = view.trades.filter((t) => t.status === 'open' || t.status === 'countered').length;
-
   return (
-    <div className="scroll left-rail">
-      <div className="panel">
-        <h1 className="logo">
-          Tech <em>Monopoly</em>
-        </h1>
-        <p className="muted" style={{ margin: '4px 0 0' }}>
-          Campus Event Hub &middot; {view.room.name}
-        </p>
-      </div>
-
-      <div className="panel">
-        <h2>🔗 Invite teams</h2>
-        <div className="row" style={{ gap: 6 }}>
-          <input readOnly value={inviteLink} aria-label="Invite link" />
-          <button type="button" className="primary" style={{ flexShrink: 0 }} onClick={() => void copy()}>
-            {copied ? 'Copied' : 'Copy link'}
-          </button>
-        </div>
-      </div>
-
-      <div className="panel chat-panel">
-        <h2>💬 Chat</h2>
-        <div className="chat-log" ref={chatRef}>
-          {view.chat.length === 0 ? (
-            <p className="chat-empty">No messages yet</p>
-          ) : (
-            view.chat.map((message) => (
-              <div key={message.id} className="chat-msg">
-                <div className="row">
-                  <strong>{message.authorName}</strong>
-                  <span className="muted" style={{ fontSize: 10 }}>
-                    {new Date(message.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                </div>
-                <span>{message.text}</span>
+    <div className="drawer-section chat-panel">
+      <h2>Chat</h2>
+      <div className="chat-log" ref={chatRef}>
+        {view.chat.length === 0 ? (
+          <p className="chat-empty">No messages yet</p>
+        ) : (
+          view.chat.map((message) => (
+            <div key={message.id} className="chat-msg">
+              <div className="row">
+                <strong>{message.authorName}</strong>
+                <span className="muted" style={{ fontSize: 10 }}>
+                  {new Date(message.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
               </div>
-            ))
-          )}
-        </div>
-        {chatError && <p className="muted">{chatError}</p>}
-        <div className="row" style={{ marginTop: 8, gap: 6 }}>
-          <input
-            value={draft}
-            maxLength={200}
-            placeholder="Type a message"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void say();
-            }}
-          />
-          <button
-            type="button"
-            aria-label="Send message"
-            style={{ flexShrink: 0 }}
-            onClick={() => void say()}
-          >
-            &rsaquo;
-          </button>
-        </div>
+              <span>{message.text}</span>
+            </div>
+          ))
+        )}
       </div>
-
-      <div className="panel">
-        <button type="button" className="full" onClick={onOpenTrades}>
-          Open trades{openTradeCount > 0 ? ` (${openTradeCount})` : ''}
+      {chatError && <p className="muted">{chatError}</p>}
+      <div className="row" style={{ marginTop: 8, gap: 6 }}>
+        <input
+          value={draft}
+          maxLength={200}
+          placeholder="Message the room"
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') void say();
+          }}
+        />
+        <button type="button" style={{ flexShrink: 0 }} onClick={() => void say()}>
+          Send
         </button>
       </div>
     </div>
   );
 }
 
+/** The room's join link, shown in the left drawer. */
+export function InvitePanel({ view }: { view: ClientView }): JSX.Element {
+  const inviteLink = `${window.location.origin}/?room=${view.room.id}`;
+  const [copied, setCopied] = useState(false);
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="drawer-section">
+      <h2>Invite teams</h2>
+      <p className="muted" style={{ marginTop: 0 }}>Share this link; it opens {view.room.name} on the sign-in page.</p>
+      <input readOnly value={inviteLink} aria-label="Invite link" />
+      <button type="button" className="primary full" style={{ marginTop: 6 }} onClick={() => void copy()}>
+        {copied ? 'Copied' : 'Copy link'}
+      </button>
+    </div>
+  );
+}
+
 export function RightPanel({
   view,
-  onCreateTrade,
   onViewTrade,
 }: {
   view: ClientView;
-  onCreateTrade: () => void;
   onViewTrade: (threadId: string) => void;
 }): JSX.Element {
   const me = view.me;
   const myTeam = me ? view.teams.find((t) => t.id === me.id) : undefined;
   const myProperties = Object.values(view.properties).filter((p) => p.ownerId === me?.id);
-  const myLicences = view.licences.filter((l) => l.teamId === me?.id);
   const openTrades = view.trades.filter((t) => t.status === 'open' || t.status === 'countered');
-  const canManage = view.turn?.teamId === me?.id && view.turn?.phase === 'TURN_END';
   const [soundOn, setSoundOn] = useState(isSoundEnabled);
   const [volume, setVolumeState] = useState(getVolume);
   const [bgTheme, setBgTheme] = useState(getSavedBgTheme);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [bankruptOpen, setBankruptOpen] = useState(false);
-  const [pendingConfirm, setPendingConfirm] = useState<{
-    title: string;
-    message: string;
-    note?: string;
-    confirmLabel: string;
-    danger?: boolean;
-    run: () => void;
-  } | null>(null);
 
   const ownedCounts = new Map<string, number>();
   for (const prop of Object.values(view.properties)) {
-    if (prop.ownerId) {
-      ownedCounts.set(prop.ownerId, (ownedCounts.get(prop.ownerId) ?? 0) + 1);
-    }
+    if (prop.ownerId) ownedCounts.set(prop.ownerId, (ownedCounts.get(prop.ownerId) ?? 0) + 1);
   }
 
-  const openTradeCount = view.trades.filter((t) => t.status === 'open' || t.status === 'countered').length;
-
   return (
-    <div className="scroll">
+    <div className="scroll side-panel">
       <TeamsPanel view={view} ownedCounts={ownedCounts} />
 
-      {me && (
-        <div className="bankrupt-bar">
-          {view.auction?.highestBidderId === me.id && (
-            <span className="muted" style={{ fontSize: 11 }}>Highest bidder</span>
-          )}
-          <button
-            type="button"
-            className="bankrupt-pill"
-            disabled={view.auction?.highestBidderId === me.id}
-            onClick={() => setBankruptOpen(true)}
-            title={
-              view.auction?.highestBidderId === me.id
-                ? 'Disabled while you hold the highest auction bid'
-                : 'Declare bankruptcy'
-            }
-          >
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M3 2a.75.75 0 0 1 .75.75V3h8.5a.75.75 0 0 1 .6 1.2L11 6.75l1.85 2.55a.75.75 0 0 1-.6 1.2H3.75v3.75a.75.75 0 0 1-1.5 0V2.75A.75.75 0 0 1 3 2Z" />
-            </svg>
-            Bankrupt
-          </button>
+      {myTeam && myTeam.rateLimitTurns > 0 && (
+        <div className="side-note" role="status">
+          API Rate Limit: no buying on your next {myTeam.rateLimitTurns === 1 ? 'turn' : `${myTeam.rateLimitTurns} turns`}.
+        </div>
+      )}
+      {view.turn?.rateLimited && view.turn.teamId === me?.id && (
+        <div className="side-note" role="status">API Rate Limit: you cannot buy this turn.</div>
+      )}
+      {myTeam && myTeam.protectedTurns > 0 && (
+        <div className="side-note" role="status">
+          Bankruptcy protection: no rent on your next {myTeam.protectedTurns === 1 ? 'turn' : `${myTeam.protectedTurns} turns`}.
         </div>
       )}
 
-      {me && bankruptOpen && (
-        <div className="backdrop" onClick={() => setBankruptOpen(false)}>
-          <div
-            className="modal bankrupt-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="bankrupt-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="modal-close-x"
-              aria-label="Close"
-              onClick={() => setBankruptOpen(false)}
-            >
-              &times;
-            </button>
-            <h3 id="bankrupt-title">File your bankruptcy</h3>
-            <p>
-              Are you sure you want to bankrupt?
-              <br />
-              You will lose all your money and purchased properties!
-            </p>
-            <p className="bankrupt-warn">This cannot be undone.</p>
-            <div className="bankrupt-actions">
-              <button
-                type="button"
-                className="bankrupt-confirm-btn"
-                onClick={() => {
-                  setBankruptOpen(false);
-                  void send({ type: 'DECLARE_BANKRUPTCY', teamId: me.id });
-                }}
-              >
-                Bankrupt
-              </button>
-              <button
-                type="button"
-                className="bankrupt-cancel-btn"
-                onClick={() => setBankruptOpen(false)}
-              >
-                Cancel
-              </button>
-            </div>
+      <TeamQuests view={view} />
+
+      {me && (
+        <div className="panel sidebar-section">
+          <div className="row">
+            <h2 style={{ margin: 0 }}>Your properties</h2>
+            <span className="sidebar-count">{myProperties.length}</span>
           </div>
+          {myProperties.length === 0 ? (
+            <p className="muted sidebar-empty">Land on an unowned component to buy it.</p>
+          ) : (
+            <div className="owned-list">
+              {myProperties.map((property) => {
+                const component = componentAt(property.index);
+                if (!component) return null;
+                return (
+                  <span key={property.index} className={`owned-item side-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}>
+                    {component.name}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          {me.cards.length > 0 && (
+            <p className="muted sidebar-empty">Cards: {me.cards.map(cardLabel).join(', ')}</p>
+          )}
         </div>
       )}
 
       <div className="panel sidebar-section">
         <div className="row">
           <h2 style={{ margin: 0 }}>Trades</h2>
-          <button
-            type="button"
-            className="sidebar-create-btn"
-            onClick={onCreateTrade}
-            disabled={!me}
-          >
-            + Create
-          </button>
+          <span className="sidebar-count">{openTrades.length}</span>
         </div>
         {openTrades.length === 0 ? (
-          <p className="muted sidebar-empty">No open trade offers</p>
+          <p className="muted sidebar-empty">No open offers</p>
         ) : (
-          <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+          <div className="stack" style={{ gap: 4, marginTop: 6 }}>
             {openTrades.map((trade) => (
-              <div key={trade.id} className="trade-row">
+              <button key={trade.id} type="button" className="trade-row" onClick={() => onViewTrade(trade.id)}>
                 <span className="trade-row-label">
-                  {nameOf(view, trade.fromTeamId)} &rarr; {trade.toTeamId === 'ALL' ? 'All' : nameOf(view, trade.toTeamId)}
+                  {nameOf(view, trade.fromTeamId)} &rarr; {trade.toTeamId === 'ALL' ? 'everyone' : nameOf(view, trade.toTeamId)}
                 </span>
-                <button type="button" className="compact-btn" onClick={() => onViewTrade(trade.id)}>
-                  View
-                </button>
-              </div>
+                <span className="muted">View</span>
+              </button>
             ))}
           </div>
         )}
       </div>
 
-      {me && (
-        <div className="panel sidebar-section">
-          <div className="row" style={{ marginBottom: myProperties.length > 0 ? 8 : 2 }}>
-            <h2 style={{ margin: 0 }}>My properties</h2>
-            <span className="sidebar-count">{myProperties.length}</span>
-          </div>
-          {myProperties.length === 0 ? (
-            <p className="muted sidebar-empty">Click any unowned property you land on to buy it.</p>
-          ) : (
-            <div className="prop-list">
-              {myProperties.map((property) => {
-                const component = componentAt(property.index);
-                if (!component) return null;
-                const mVal = mortgageReceive(component.price);
-                const rCost = redeemCost(component.price);
-                return (
-                  <div
-                    key={property.index}
-                    className={`prop-row side-accent-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}
-                  >
-                    <span className="prop-row-icon" aria-hidden="true">
-                      <ComponentLogo index={property.index} size={20} />
-                    </span>
-                    <div className="prop-row-info">
-                      <span className="prop-row-name">{component.name}</span>
-                      <span className="prop-row-meta">
-                        {property.mortgaged ? 'Mortgaged' : <Coins value={`${component.rent} rent`} size={11} />}
-                      </span>
-                    </div>
-                    {property.mortgaged ? (
-                      <button
-                        type="button"
-                        className="prop-action-btn redeem"
-                        disabled={!canManage || (myTeam?.cash ?? 0) < rCost}
-                        onClick={() => void send({ type: 'REDEEM', teamId: me.id, index: property.index })}
-                        title={`Redeem for ${rCost} coins`}
-                      >
-                        Redeem {rCost}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="prop-action-btn"
-                        disabled={(!canManage && !view.debts[me.id]) || property.locked}
-                        onClick={() =>
-                          setPendingConfirm({
-                            title: `Mortgage ${component.name}?`,
-                            message: `Receive +${mVal} coins immediately.`,
-                            note: `Rent is paused until you redeem it for ${rCost} coins.`,
-                            confirmLabel: `Mortgage +${mVal}`,
-                            run: () => void send({ type: 'MORTGAGE', teamId: me.id, index: property.index }),
-                          })
-                        }
-                        title={`Mortgage for +${mVal} coins`}
-                      >
-                        +{mVal}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {me && (
-        <div className="panel sidebar-section">
-          <div className="row" style={{ marginBottom: 6 }}>
-            <h2 style={{ margin: 0 }}>Cards &amp; licences</h2>
-            <span className="sidebar-count">{me.cards.length}/2 · {myLicences.length}</span>
-          </div>
-          {me.cards.length === 0 && myLicences.length === 0 ? (
-            <p className="muted sidebar-empty">No power cards or build licences yet</p>
-          ) : (
-            <div className="stack" style={{ gap: 6 }}>
-              {me.cards.map((card, i) => (
-                <div key={`${card}-${i}`} className="prop-row">
-                  <div className="prop-row-info">
-                    <span className="prop-row-name">{cardLabel(card)}</span>
-                    <span className="prop-row-meta">{cardDescription(card)}</span>
-                  </div>
-                  {card === 'double_rent' && (
-                    <button
-                      type="button"
-                      className="prop-action-btn redeem"
-                      disabled={myTeam?.armedDouble}
-                      onClick={() =>
-                        setPendingConfirm({
-                          title: 'Arm Double Rent?',
-                          message: 'Your next opponent rent collection will be doubled.',
-                          confirmLabel: 'Arm Double Rent',
-                          run: () => void send({ type: 'ARM_DOUBLE_RENT', teamId: me.id }),
-                        })
-                      }
-                    >
-                      {myTeam?.armedDouble ? 'Armed' : 'Arm'}
-                    </button>
-                  )}
-                </div>
-              ))}
-              {myLicences.length > 0 && (
-                <div className="licence-chips">
-                  {myLicences.map((licence) => (
-                    <span key={licence.index} className="licence-chip">
-                      {componentAt(licence.index)?.name}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
       {me && me.twists.length > 0 && (
-        <div className="panel">
+        <div className="panel sidebar-section">
           <h2>Client twists</h2>
           {me.twists.map((twist) => (
-            <p key={twist} className="muted">
-              {twist}
-            </p>
+            <p key={twist} className="muted sidebar-empty">{twist}</p>
           ))}
         </div>
       )}
 
-      <div className="panel">
+      <div className="panel sidebar-section">
         <button
           type="button"
           className="row full settings-toggle"
           aria-expanded={settingsOpen}
           onClick={() => setSettingsOpen((v) => !v)}
         >
-          <span>⚙️ Game settings</span>
+          <span>Settings</span>
           <span className="muted">{settingsOpen ? '▲' : '▼'}</span>
         </button>
         {settingsOpen && (
           <div className="stack" style={{ marginTop: 8, gap: 4 }}>
             <div className="row"><span className="muted">Maximum teams</span><span>{view.room.settings.maxTeams}</span></div>
-            <div className="row"><span className="muted">Private room</span><span>{view.room.settings.privateRoom ? 'On' : 'Off'}</span></div>
             <div className="row"><span className="muted">Turn limit</span><span>{view.room.settings.turnLimitSeconds} sec</span></div>
             <div className="row"><span className="muted">Starting coins</span><Coins value={view.room.settings.startingCash} size={12} /></div>
-            <div className="row"><span className="muted">Market shift</span><span>{view.marketShifted ? 'Applied' : 'Round 7'}</span></div>
+            <div className="row"><span className="muted">Market shift</span><span>{view.marketShifted ? 'Applied' : 'After half time'}</span></div>
             <div className="row" style={{ marginTop: 4 }}>
-              <span className="muted">Board theme</span>
+              <span className="muted">Table colour</span>
               <div className="theme-swatches" role="group" aria-label="Background theme">
                 {BG_THEMES.map((t) => (
                   <button
@@ -459,20 +264,6 @@ export function RightPanel({
           </div>
         )}
       </div>
-      {pendingConfirm && (
-        <ConfirmModal
-          title={pendingConfirm.title}
-          message={pendingConfirm.message}
-          note={pendingConfirm.note}
-          confirmLabel={pendingConfirm.confirmLabel}
-          danger={pendingConfirm.danger}
-          onConfirm={() => {
-            pendingConfirm.run();
-            setPendingConfirm(null);
-          }}
-          onCancel={() => setPendingConfirm(null)}
-        />
-      )}
     </div>
   );
 }
@@ -601,13 +392,15 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
     };
   }, []);
 
+  // Ranked by net worth (cash plus components), so the panel doubles as the leaderboard.
+  const worth = new Map(view.standings.map((row) => [row.teamId, row.netWorth]));
   const activeTeams = [...view.teams]
     .filter((t) => t.status !== 'removed')
-    .sort((a, b) => a.order - b.order);
+    .sort((a, b) => (worth.get(b.id) ?? b.cash) - (worth.get(a.id) ?? a.cash) || a.order - b.order);
 
   return (
     <div className="panel">
-      <h2>Teams</h2>
+      <h2>Standings</h2>
       <div className="stack teams-stack" style={{ gap: 2 }}>
         {activeTeams.map((team) => {
           const delta = deltas[team.id];
@@ -622,6 +415,7 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
               }}
               className={`team-row${view.turn?.teamId === team.id ? ' active' : ''}${flashClass}`}
             >
+              <span className="team-rank">{activeTeams.indexOf(team) + 1}</span>
               <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
                 {teamInitials(team.name)}
               </span>
@@ -633,8 +427,8 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
               />
               {team.status === 'bankrupt' && <span className="tag bankrupt">bankrupt</span>}
               {view.debts[team.id] && <span className="tag debt">debt</span>}
-              <span className="team-props-pill" title="Properties owned">
-                {ownedCounts.get(team.id) ?? 0}p
+              <span className="team-props-pill" title="Components owned">
+                {ownedCounts.get(team.id) ?? 0} owned
               </span>
               <div className="team-cash-col">
                 <span className={`cash${burst ? (burst.positive ? ' bump-up' : ' bump-down') : ''}`}>
@@ -642,7 +436,7 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
                 </span>
                 {delta && (
                   <span
-                    key={delta.id}
+                    key={`delta-${delta.id}`}
                     className={`cash-delta ${delta.amount > 0 ? 'gain' : 'loss'}`}
                     aria-live="polite"
                   >
@@ -650,7 +444,7 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
                   </span>
                 )}
                 {burst && (
-                  <span key={burst.id} className="coin-burst-anchor" aria-hidden="true">
+                  <span key={`burst-${burst.id}`} className="coin-burst-anchor" aria-hidden="true">
                     {BURST_VECTORS.map((v, idx) => (
                       <span
                         key={idx}
@@ -717,7 +511,7 @@ function AnimatedCash({ value }: { value: number }): JSX.Element {
   return <>{shown}</>;
 }
 
-function cardDescription(card: string): string {
+export function cardDescription(card: string): string {
   switch (card) {
     case 'shield': return 'Skip one rent payment when landing on an owned tile.';
     case 'double_rent': return 'Double the next rent payment you collect.';

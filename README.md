@@ -36,8 +36,14 @@ anywhere else.
 ```bash
 npm install
 npm run build          # builds shared, server and client
-npm run dev            # server on :4000, client on :5173
+npm run dev            # server on :4000, client on :5173 (Windows, macOS, Linux)
 ```
+
+`npm run dev` builds `shared` once, then runs the server (with `tsx watch`) and
+the client side by side; Ctrl+C stops both. After changing anything in `shared`,
+restart it so the server picks the change up.
+
+Node 20 or newer is needed; Node 24 works.
 
 The first start creates rooms A and B and registers the default passcodes.
 **Set real codes before an event:**

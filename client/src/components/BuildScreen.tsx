@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { COMPONENTS, componentAt } from '@tm/shared';
+import { COMPONENTS, PRODUCT_PLAN_MAX_LENGTH, componentAt } from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientSubmission, ClientView } from '../useGame.js';
 import { ComponentLogo } from './ComponentLogo.js';
@@ -16,6 +16,8 @@ export function BuildScreen({ view }: { view: ClientView }): JSX.Element {
   );
 
   return (
+    <>
+    <ProductPlanPanel view={view} />
     <div className="panel">
       <h2>Build</h2>
       <p className="muted">
@@ -39,6 +41,54 @@ export function BuildScreen({ view }: { view: ClientView }): JSX.Element {
           />
         ))}
       </div>
+    </div>
+    </>
+  );
+}
+
+/** PLANNING: the team's one overall plan for the app. Required, not scored. */
+function ProductPlanPanel({ view }: { view: ClientView }): JSX.Element | null {
+  const me = view.me;
+  const saved = me?.productPlan ?? null;
+  const [text, setText] = useState(saved ?? '');
+  const [note, setNote] = useState<string | null>(null);
+  const planning = view.room.stage === 'PLANNING';
+  if (!me || (!planning && saved === null)) return null;
+
+  const submit = async (): Promise<void> => {
+    const reply = await send({ type: 'SUBMIT_PRODUCT_PLAN', teamId: me.id, plan: text });
+    setNote(reply.ok ? 'Plan sent. You can edit and send again until PLANNING ends.' : (reply.error?.message ?? 'Plan not sent'));
+  };
+
+  return (
+    <div className="panel" style={planning ? { borderColor: 'var(--accent)' } : undefined}>
+      <h2>Product plan</h2>
+      {planning ? (
+        <>
+          <p className="muted">
+            One overall plan for your Campus Event Hub: who it is for, the features you will aim for,
+            and how they fit together. Required before play, not scored.
+          </p>
+          <textarea
+            rows={6}
+            value={text}
+            maxLength={PRODUCT_PLAN_MAX_LENGTH}
+            onChange={(event) => setText(event.target.value)}
+            aria-label="Product plan"
+          />
+          <div className="row">
+            <span className="muted">
+              {text.length}/{PRODUCT_PLAN_MAX_LENGTH} {saved !== null && '· sent'}
+            </span>
+            <button type="button" className="primary" disabled={text.trim() === ''} onClick={() => void submit()}>
+              {saved === null ? 'Send plan' : 'Update plan'}
+            </button>
+          </div>
+          {note && <p className="muted">{note}</p>}
+        </>
+      ) : (
+        <p style={{ whiteSpace: 'pre-wrap' }}>{saved}</p>
+      )}
     </div>
   );
 }

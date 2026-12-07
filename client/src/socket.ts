@@ -9,6 +9,8 @@ export interface Session {
   role: string;
   roomId?: string;
   teamId?: string;
+  /** Who the server records this session's actions against (a judge's name). */
+  userId?: string;
 }
 
 export interface CommandAck {
@@ -25,9 +27,15 @@ export function connect(): Socket {
   return socket;
 }
 
+/**
+ * Each browser tab keeps its own sign-in (it survives a refresh, not a closed
+ * tab), so one browser can have a host, a team and the projector open at once.
+ */
 export function storedSession(): Session | null {
   try {
-    const raw = localStorage.getItem(TOKEN_KEY);
+    // Sessions used to be shared by every tab; drop that old copy.
+    localStorage.removeItem(TOKEN_KEY);
+    const raw = sessionStorage.getItem(TOKEN_KEY);
     return raw ? (JSON.parse(raw) as Session) : null;
   } catch {
     return null;
@@ -36,7 +44,7 @@ export function storedSession(): Session | null {
 
 export function rememberSession(session: Session): void {
   try {
-    localStorage.setItem(TOKEN_KEY, JSON.stringify(session));
+    sessionStorage.setItem(TOKEN_KEY, JSON.stringify(session));
   } catch {
     // Private windows block storage; the session simply will not survive a reload.
   }
@@ -44,7 +52,7 @@ export function rememberSession(session: Session): void {
 
 export function forgetSession(): void {
   try {
-    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
   } catch {
     // Nothing to do.
   }

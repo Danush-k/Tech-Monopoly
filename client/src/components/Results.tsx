@@ -7,7 +7,6 @@ import { nameOf } from './Panels.js';
 /** Standings, shown to two decimals and compared unrounded on the server. */
 export function Results({ view }: { view: ClientView }): JSX.Element {
   const standings = view.standings;
-  const finalists = standings.slice(0, DEMO_FINALISTS);
   const leader = standings[0];
   const leaderTeam = leader ? view.teams.find((t) => t.id === leader.teamId) : undefined;
 
@@ -95,7 +94,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ textAlign: 'left', color: 'var(--muted)', fontSize: 12 }}>
-              <th>#</th>
+              <th title="Position across every room in the event">Event #</th>
               <th>Team</th>
               <th>Provisional</th>
               <th>Final</th>
@@ -106,11 +105,11 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
             </tr>
           </thead>
           <tbody>
-            {standings.map((row, i) => {
+            {standings.map((row) => {
               const team = view.teams.find((t) => t.id === row.teamId);
               return (
                 <tr key={row.teamId} style={{ borderTop: '1px solid var(--line)' }}>
-                  <td>{i + 1}</td>
+                  <td>{row.eventRank}</td>
                   <td>
                     <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
                       {team && (
@@ -119,7 +118,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                         </span>
                       )}
                       <span>{nameOf(view, row.teamId)}</span>
-                      {finalists.includes(row) && <span className="tag">finalist</span>}
+                      {row.finalist && <span className="tag">finalist</span>}
                       {row.tied && <span className="tag">tied</span>}
                     </span>
                   </td>

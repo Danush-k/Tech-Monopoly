@@ -17,6 +17,20 @@ export interface BgTheme {
 
 export const BG_THEMES: readonly BgTheme[] = [
   {
+    id: 'plum_table',
+    label: 'Plum Table',
+    hint: 'Warm, low-contrast table that lets the board stand out',
+    swatch: '#1d1520',
+    vars: {
+      bg: '#151017',
+      glow: '#221a26',
+      panel: '#1c1520',
+      centre: '#1a1320',
+      tile: '#271e2c',
+      line: '#3a2e40',
+    },
+  },
+  {
     id: 'pcb_teal',
     label: 'PCB Teal',
     hint: 'Cool silicon undertones reduce eye strain',
@@ -195,7 +209,7 @@ export function getSavedBgTheme(): string {
   } catch {
     // ignore storage errors
   }
-  return 'pcb_teal';
+  return 'plum_table';
 }
 
 export function applyBgTheme(id: string): void {

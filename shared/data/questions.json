@@ -1,9 +1,2985 @@
 [
   {
-    "id": "buy-1-1",
+    "id": "buy-1-a1",
     "type": "buy",
     "componentIndex": 1,
-    "room": "any",
+    "room": "A",
+    "text": "How should a new student's password be stored?",
+    "options": [
+      "As a salted, slow hash (e.g. bcrypt)",
+      "Encrypted with a key kept in the code",
+      "As plain text in a private table",
+      "Base64-encoded"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-1-a2",
+    "type": "buy",
+    "componentIndex": 1,
+    "room": "A",
+    "text": "Two students sign up with the same email at the same moment. What stops a duplicate account?",
+    "options": [
+      "A unique constraint on email in the database",
+      "Checking the email in the browser first",
+      "A loading spinner on the button",
+      "Sorting accounts by email"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-1-a3",
+    "type": "buy",
+    "componentIndex": 1,
+    "room": "A",
+    "text": "Sign-up should confirm the student owns the email by:",
+    "options": [
+      "Sending a one-time verification link",
+      "Asking them to type the email twice",
+      "Checking it contains an @",
+      "Showing it back on screen"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-1-b1",
+    "type": "buy",
+    "componentIndex": 1,
+    "room": "B",
+    "text": "Where must the \"email already taken\" check finally happen?",
+    "options": [
+      "On the server",
+      "In the sign-up form only",
+      "In the browser's local storage",
+      "In the CSS"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-1-b2",
+    "type": "buy",
+    "componentIndex": 1,
+    "room": "B",
+    "text": "A sign-up form should reject a password that is:",
+    "options": [
+      "On a list of common passwords",
+      "Longer than 12 characters",
+      "Made of letters and digits",
+      "Different from the email"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-1-b3",
+    "type": "buy",
+    "componentIndex": 1,
+    "room": "B",
+    "text": "After a successful sign-up, the session token is best sent as:",
+    "options": [
+      "An HttpOnly, Secure cookie",
+      "A query parameter in the URL",
+      "Part of the page title",
+      "Text in local storage that every script can read"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-3-a1",
+    "type": "buy",
+    "componentIndex": 3,
+    "room": "A",
+    "text": "A student changes /profile/41 to /profile/42 and sees another student's profile. This bug is called:",
+    "options": [
+      "Broken access control (IDOR)",
+      "Cross-site scripting",
+      "A race condition",
+      "SQL injection"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-3-a2",
+    "type": "buy",
+    "componentIndex": 3,
+    "room": "A",
+    "text": "The server should decide whose profile to update using:",
+    "options": [
+      "The signed-in user from the session",
+      "The id in the request body",
+      "A hidden form field",
+      "The page URL only"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-3-a3",
+    "type": "buy",
+    "componentIndex": 3,
+    "room": "A",
+    "text": "A profile bio runs a <script> for every visitor. The fix is to:",
+    "options": [
+      "Escape the text when rendering it",
+      "Limit the bio to 50 characters",
+      "Hide the bio on mobile",
+      "Store it in a separate table"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-3-b1",
+    "type": "buy",
+    "componentIndex": 3,
+    "room": "B",
+    "text": "Which profile field should a student NOT be able to edit themselves?",
+    "options": [
+      "Their role (student or organiser)",
+      "Their display name",
+      "Their profile photo",
+      "Their bio"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-3-b2",
+    "type": "buy",
+    "componentIndex": 3,
+    "room": "B",
+    "text": "To stop a student sending role=organiser in an update, the server should:",
+    "options": [
+      "Accept only an allow-list of editable fields",
+      "Hide the role field in the form",
+      "Rename the role field",
+      "Check the field in JavaScript"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-3-b3",
+    "type": "buy",
+    "componentIndex": 3,
+    "room": "B",
+    "text": "The HTTP status for \"signed in, but this is not your profile\" is:",
+    "options": [
+      "403 Forbidden",
+      "200 OK",
+      "301 Moved Permanently",
+      "500 Internal Server Error"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-4-a1",
+    "type": "buy",
+    "componentIndex": 4,
+    "room": "A",
+    "text": "A password reset link should be:",
+    "options": [
+      "Single-use and quick to expire",
+      "Valid forever",
+      "The same for every student",
+      "Carrying the new password"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-4-a2",
+    "type": "buy",
+    "componentIndex": 4,
+    "room": "A",
+    "text": "After a successful reset, sessions on the student's other devices should:",
+    "options": [
+      "Be signed out",
+      "Stay signed in",
+      "Receive the new password by email",
+      "Become read-only"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-4-a3",
+    "type": "buy",
+    "componentIndex": 4,
+    "room": "A",
+    "text": "The reset page says \"No account with that email\". Why is that a problem?",
+    "options": [
+      "Anyone can use it to find out who has an account",
+      "The message is too long",
+      "It slows the server down",
+      "It breaks the email"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-4-b1",
+    "type": "buy",
+    "componentIndex": 4,
+    "room": "B",
+    "text": "A reset token should be generated with:",
+    "options": [
+      "A cryptographically secure random generator",
+      "The current time",
+      "The student's id plus 1",
+      "Math.random() in the browser"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-4-b2",
+    "type": "buy",
+    "componentIndex": 4,
+    "room": "B",
+    "text": "What is safest to keep in the database for a reset token?",
+    "options": [
+      "A hash of the token",
+      "The token in plain text",
+      "The token in the URL logs",
+      "Nothing: trust whoever has the link"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-4-b3",
+    "type": "buy",
+    "componentIndex": 4,
+    "room": "B",
+    "text": "Pass test: \"the old password stops working\". What must the reset do?",
+    "options": [
+      "Replace the stored hash with the new one",
+      "Keep the new password beside the old one",
+      "Email the old password to the student",
+      "Change it only in the browser"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-6-a1",
+    "type": "buy",
+    "componentIndex": 6,
+    "room": "A",
+    "text": "A student types /organiser/dashboard and the page loads. What was missing?",
+    "options": [
+      "A role check on the server for that route",
+      "A hidden menu link",
+      "A longer URL",
+      "A CSS rule"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-6-a2",
+    "type": "buy",
+    "componentIndex": 6,
+    "room": "A",
+    "text": "Hiding the \"Create event\" button from students is:",
+    "options": [
+      "Not enough: the server must also refuse the request",
+      "Enough on its own",
+      "Only needed on mobile",
+      "A database feature"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-6-a3",
+    "type": "buy",
+    "componentIndex": 6,
+    "room": "A",
+    "text": "When a request arrives, the user's role should come from:",
+    "options": [
+      "The server's own record for the signed-in user",
+      "A role sent by the browser",
+      "The page the user came from",
+      "A cookie the user can freely edit"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-6-b1",
+    "type": "buy",
+    "componentIndex": 6,
+    "room": "B",
+    "text": "Giving each role only the access it needs is called:",
+    "options": [
+      "Least privilege",
+      "Defence in depth",
+      "Fail open",
+      "Security by obscurity"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-6-b2",
+    "type": "buy",
+    "componentIndex": 6,
+    "room": "B",
+    "text": "A safe default for a new route with no role rule yet is to:",
+    "options": [
+      "Deny access",
+      "Allow everyone",
+      "Allow only on weekdays",
+      "Log the request and allow it"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-6-b3",
+    "type": "buy",
+    "componentIndex": 6,
+    "room": "B",
+    "text": "Which test best proves the Organiser Role works?",
+    "options": [
+      "Signed in as a student, call each organiser API and expect a refusal",
+      "Check the organiser menu is hidden",
+      "Open the site in two browsers",
+      "Reload the dashboard as an organiser"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-7-a1",
+    "type": "buy",
+    "componentIndex": 7,
+    "room": "A",
+    "text": "Signing in with a college account usually uses which standard?",
+    "options": [
+      "OpenID Connect on top of OAuth 2.0",
+      "FTP",
+      "SMTP",
+      "WebSockets"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-7-a2",
+    "type": "buy",
+    "componentIndex": 7,
+    "room": "A",
+    "text": "In an OAuth sign-in, the \"state\" parameter protects against:",
+    "options": [
+      "Forged requests to the callback (CSRF)",
+      "Slow networks",
+      "Duplicate emails",
+      "Large images"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-7-a3",
+    "type": "buy",
+    "componentIndex": 7,
+    "room": "A",
+    "text": "When the college provider redirects back, the app must:",
+    "options": [
+      "Verify the token with the provider before trusting it",
+      "Trust any email in the URL",
+      "Ask for the student's college password",
+      "Store the provider's password"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-7-b1",
+    "type": "buy",
+    "componentIndex": 7,
+    "room": "B",
+    "text": "Why should the app never ask for the student's college password?",
+    "options": [
+      "The provider handles it; the app only receives a token",
+      "It is too long to type",
+      "Browsers block password fields",
+      "It slows sign-in down"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-7-b2",
+    "type": "buy",
+    "componentIndex": 7,
+    "room": "B",
+    "text": "A college sign-in should link to an existing account by matching:",
+    "options": [
+      "A verified email or the provider's user id",
+      "The student's display name",
+      "The time of sign-in",
+      "The browser type"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-7-b3",
+    "type": "buy",
+    "componentIndex": 7,
+    "room": "B",
+    "text": "The OAuth client secret should be kept:",
+    "options": [
+      "On the server only",
+      "In the front-end JavaScript",
+      "In the page HTML",
+      "In a public GitHub repository"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-8-a1",
+    "type": "buy",
+    "componentIndex": 8,
+    "room": "A",
+    "text": "\"A student can delete their own personal data\" means removing it from:",
+    "options": [
+      "The database, not just the screen",
+      "Only the profile page",
+      "Only the browser cache",
+      "Only the search results"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-8-a2",
+    "type": "buy",
+    "componentIndex": 8,
+    "room": "A",
+    "text": "Collecting only the data an app really needs is called:",
+    "options": [
+      "Data minimisation",
+      "Data mining",
+      "Normalisation",
+      "Caching"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-8-a3",
+    "type": "buy",
+    "componentIndex": 8,
+    "room": "A",
+    "text": "India's 2023 law on personal data is the:",
+    "options": [
+      "Digital Personal Data Protection Act",
+      "Right to Information Act",
+      "Consumer Data Act",
+      "Telegraph Act"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-8-b1",
+    "type": "buy",
+    "componentIndex": 8,
+    "room": "B",
+    "text": "Before deleting an account, the app should:",
+    "options": [
+      "Confirm it really is the account owner",
+      "Email every other student",
+      "Pause the server",
+      "Keep a public copy"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-8-b2",
+    "type": "buy",
+    "componentIndex": 8,
+    "room": "B",
+    "text": "Consent to marketing emails should be:",
+    "options": [
+      "Off by default and easy to withdraw",
+      "On by default and hard to find",
+      "Required to sign up",
+      "Asked once a year by phone"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-8-b3",
+    "type": "buy",
+    "componentIndex": 8,
+    "room": "B",
+    "text": "Which of these is personal data?",
+    "options": [
+      "A student's phone number",
+      "The event's venue name",
+      "The app's version number",
+      "The server's CPU usage"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-9-a1",
+    "type": "buy",
+    "componentIndex": 9,
+    "room": "A",
+    "text": "An authenticator-app code (TOTP) usually changes every:",
+    "options": [
+      "30 seconds",
+      "24 hours",
+      "Week",
+      "Login"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-9-a2",
+    "type": "buy",
+    "componentIndex": 9,
+    "room": "A",
+    "text": "The pass test says a reused code is refused. Why?",
+    "options": [
+      "A stolen code could otherwise be replayed",
+      "Codes are too short",
+      "It saves database space",
+      "It makes login faster"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-9-a3",
+    "type": "buy",
+    "componentIndex": 9,
+    "room": "A",
+    "text": "What stops someone trying all one million 6-digit codes?",
+    "options": [
+      "Limiting attempts and locking out for a while",
+      "Showing the code in bold",
+      "Giving a hint",
+      "A longer URL"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-9-b1",
+    "type": "buy",
+    "componentIndex": 9,
+    "room": "B",
+    "text": "Two-step login adds \"something you have\" to:",
+    "options": [
+      "Something you know (the password)",
+      "Something you are (a photo)",
+      "Somewhere you are (GPS)",
+      "Something you like"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-9-b2",
+    "type": "buy",
+    "componentIndex": 9,
+    "room": "B",
+    "text": "Backup codes for two-step login should be:",
+    "options": [
+      "Single-use and stored hashed",
+      "Reusable forever",
+      "Emailed every week",
+      "The same for every student"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-9-b3",
+    "type": "buy",
+    "componentIndex": 9,
+    "room": "B",
+    "text": "Which second factor is the weakest?",
+    "options": [
+      "A code sent by SMS",
+      "An authenticator-app code",
+      "A hardware security key",
+      "A passkey"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-11-a1",
+    "type": "buy",
+    "componentIndex": 11,
+    "room": "A",
+    "text": "\"The event is still there after reload\" mainly tests that it was:",
+    "options": [
+      "Saved to the database",
+      "Shown in the list",
+      "Styled correctly",
+      "Kept in memory"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-11-a2",
+    "type": "buy",
+    "componentIndex": 11,
+    "room": "A",
+    "text": "Which HTTP method usually creates a new event?",
+    "options": [
+      "POST",
+      "GET",
+      "DELETE",
+      "HEAD"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-11-a3",
+    "type": "buy",
+    "componentIndex": 11,
+    "room": "A",
+    "text": "A successful create usually answers with status:",
+    "options": [
+      "201 Created",
+      "404 Not Found",
+      "401 Unauthorized",
+      "304 Not Modified"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-11-b1",
+    "type": "buy",
+    "componentIndex": 11,
+    "room": "B",
+    "text": "A double-click submits the form twice and makes two events. A good fix is:",
+    "options": [
+      "Disable the button while saving, and use an idempotency key",
+      "Make the button smaller",
+      "Reload the page",
+      "Remove the button"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-11-b2",
+    "type": "buy",
+    "componentIndex": 11,
+    "room": "B",
+    "text": "An event's start time is best stored as:",
+    "options": [
+      "A real timestamp in UTC (e.g. ISO 8601)",
+      "Free text such as \"next Friday\"",
+      "The number of letters in the month",
+      "Only the day of the week"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-11-b3",
+    "type": "buy",
+    "componentIndex": 11,
+    "room": "B",
+    "text": "Who should be allowed to create an event?",
+    "options": [
+      "Signed-in organisers only",
+      "Anyone with the URL",
+      "Any student",
+      "Only the admin's own browser"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-13-a1",
+    "type": "buy",
+    "componentIndex": 13,
+    "room": "A",
+    "text": "Why must the server validate input even when the form already does?",
+    "options": [
+      "Anyone can send a request without using the form",
+      "Browsers are slow",
+      "The form might look bad",
+      "It saves bandwidth"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-13-a2",
+    "type": "buy",
+    "componentIndex": 13,
+    "room": "A",
+    "text": "A good response to invalid input is:",
+    "options": [
+      "400 Bad Request with a clear message",
+      "200 OK and ignore it",
+      "500 Internal Server Error",
+      "Save it silently"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-13-a3",
+    "type": "buy",
+    "componentIndex": 13,
+    "room": "A",
+    "text": "Accepting only known-good formats (allow-listing) is safer than:",
+    "options": [
+      "Blocking known-bad values (block-listing)",
+      "Escaping output",
+      "Using HTTPS",
+      "Hashing passwords"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-13-b1",
+    "type": "buy",
+    "componentIndex": 13,
+    "room": "B",
+    "text": "An event capacity field should reject:",
+    "options": [
+      "-5 and \"abc\"",
+      "25",
+      "100",
+      "1"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-13-b2",
+    "type": "buy",
+    "componentIndex": 13,
+    "room": "B",
+    "text": "Which of these is client-side validation only?",
+    "options": [
+      "The HTML \"required\" attribute",
+      "A database constraint",
+      "A server-side schema check",
+      "A unique index"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-13-b3",
+    "type": "buy",
+    "componentIndex": 13,
+    "room": "B",
+    "text": "A title made only of spaces, like \"   \", should be:",
+    "options": [
+      "Trimmed and rejected as empty",
+      "Saved as the title",
+      "Silently renamed \"untitled\"",
+      "Accepted on weekends"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-14-a1",
+    "type": "buy",
+    "componentIndex": 14,
+    "room": "A",
+    "text": "\"Only the owner changes it\" means the server checks that:",
+    "options": [
+      "The signed-in user created the event",
+      "The event exists",
+      "The title is short",
+      "The page is open"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-14-a2",
+    "type": "buy",
+    "componentIndex": 14,
+    "room": "A",
+    "text": "When an event is cancelled, its booked seats should:",
+    "options": [
+      "Be released, and the students told",
+      "Stay taken",
+      "Move to another event silently",
+      "Double"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-14-a3",
+    "type": "buy",
+    "componentIndex": 14,
+    "room": "A",
+    "text": "Two organisers edit the same event at once. A safe approach is:",
+    "options": [
+      "Version numbers that reject an out-of-date save",
+      "The last save always wins silently",
+      "Lock the whole database for an hour",
+      "Ask them to shout"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-14-b1",
+    "type": "buy",
+    "componentIndex": 14,
+    "room": "B",
+    "text": "\"Soft delete\" means:",
+    "options": [
+      "Marking a record deleted instead of removing it",
+      "Deleting slowly",
+      "Deleting only on Sundays",
+      "Asking twice before deleting"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-14-b2",
+    "type": "buy",
+    "componentIndex": 14,
+    "room": "B",
+    "text": "Which HTTP method fits a partial update of an event?",
+    "options": [
+      "PATCH",
+      "GET",
+      "OPTIONS",
+      "TRACE"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-14-b3",
+    "type": "buy",
+    "componentIndex": 14,
+    "room": "B",
+    "text": "Before cancelling an event that has bookings, the screen should:",
+    "options": [
+      "Ask for confirmation and say who is affected",
+      "Cancel at once with no message",
+      "Hide the cancel button",
+      "Remove the organiser"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-16-a1",
+    "type": "buy",
+    "componentIndex": 16,
+    "room": "A",
+    "text": "Searching \"music\" with category \"Workshop\" should return:",
+    "options": [
+      "Only workshops that match \"music\"",
+      "Every music event",
+      "Every workshop",
+      "Nothing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-16-a2",
+    "type": "buy",
+    "componentIndex": 16,
+    "room": "A",
+    "text": "To keep search fast as events grow, the database needs:",
+    "options": [
+      "An index on the searched columns",
+      "More tables",
+      "Longer column names",
+      "No primary key"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-16-a3",
+    "type": "buy",
+    "componentIndex": 16,
+    "room": "A",
+    "text": "Building SQL as \"WHERE title LIKE '%\" + input + \"%'\" risks:",
+    "options": [
+      "SQL injection",
+      "Faster queries",
+      "Better ranking",
+      "Nothing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-16-b1",
+    "type": "buy",
+    "componentIndex": 16,
+    "room": "B",
+    "text": "A common word returns 5,000 events. The page should use:",
+    "options": [
+      "Pagination",
+      "A bigger font",
+      "One very long table",
+      "Random order"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-16-b2",
+    "type": "buy",
+    "componentIndex": 16,
+    "room": "B",
+    "text": "Search runs on every key press. A simple way to reduce load is to:",
+    "options": [
+      "Debounce the input",
+      "Search twice",
+      "Disable the keyboard",
+      "Remove the filters"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-16-b3",
+    "type": "buy",
+    "componentIndex": 16,
+    "room": "B",
+    "text": "Keeping the filters in the URL means:",
+    "options": [
+      "Results can be shared and survive a reload",
+      "The page gets longer",
+      "The server ignores them",
+      "Search gets slower"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-17-a1",
+    "type": "buy",
+    "componentIndex": 17,
+    "room": "A",
+    "text": "To check an upload really is an image, the server should look at:",
+    "options": [
+      "The file's content (its magic bytes), not just the name",
+      "Only the file extension",
+      "The length of the file name",
+      "The upload time"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-17-a2",
+    "type": "buy",
+    "componentIndex": 17,
+    "room": "A",
+    "text": "An oversized upload should be rejected:",
+    "options": [
+      "On the server, by a size limit",
+      "Only by a warning in the form",
+      "After saving it",
+      "Never"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-17-a3",
+    "type": "buy",
+    "componentIndex": 17,
+    "room": "A",
+    "text": "Uploaded files should be stored:",
+    "options": [
+      "Outside the code folder, under a generated name",
+      "In the source folder under the original name",
+      "Inside the database password",
+      "In the browser"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-17-b1",
+    "type": "buy",
+    "componentIndex": 17,
+    "room": "B",
+    "text": "Why rename uploads to a random id?",
+    "options": [
+      "To avoid overwrites and path tricks like ../../",
+      "To make them bigger",
+      "For better colours",
+      "Browsers require it"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-17-b2",
+    "type": "buy",
+    "componentIndex": 17,
+    "room": "B",
+    "text": "An SVG poster can be risky because it can contain:",
+    "options": [
+      "Script",
+      "Too many colours",
+      "Only text",
+      "Nothing harmful"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-17-b3",
+    "type": "buy",
+    "componentIndex": 17,
+    "room": "B",
+    "text": "To show posters quickly on phones, the app should:",
+    "options": [
+      "Resize and compress them, and serve a suitable size",
+      "Send the original 20 MB file",
+      "Convert them to text",
+      "Load each one twice"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-18-a1",
+    "type": "buy",
+    "componentIndex": 18,
+    "room": "A",
+    "text": "Two students book the last seat at the same instant. The classic bug here is a:",
+    "options": [
+      "Race condition",
+      "Memory leak",
+      "Typo",
+      "CSS overflow"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-18-a2",
+    "type": "buy",
+    "componentIndex": 18,
+    "room": "A",
+    "text": "A reliable way to never exceed capacity is:",
+    "options": [
+      "One atomic update: seats_left = seats_left - 1 WHERE seats_left > 0",
+      "Checking seats in the browser",
+      "Reading, then writing in two separate steps",
+      "Refreshing the page"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-18-a3",
+    "type": "buy",
+    "componentIndex": 18,
+    "room": "A",
+    "text": "A student booking the same event twice is best stopped by:",
+    "options": [
+      "A unique constraint on (student, event)",
+      "A polite pop-up",
+      "Hiding the button",
+      "Sorting the bookings"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-18-b1",
+    "type": "buy",
+    "componentIndex": 18,
+    "room": "B",
+    "text": "\"A transaction happens completely or not at all\" is the property called:",
+    "options": [
+      "Atomicity",
+      "Elasticity",
+      "Latency",
+      "Polymorphism"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-18-b2",
+    "type": "buy",
+    "componentIndex": 18,
+    "room": "B",
+    "text": "The change request \"at most 2 bookings per student\" should be enforced:",
+    "options": [
+      "On the server when booking",
+      "Only in the booking form",
+      "In the event description",
+      "By the judges"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-18-b3",
+    "type": "buy",
+    "componentIndex": 18,
+    "room": "B",
+    "text": "If a booking fails because the event is full, the app should:",
+    "options": [
+      "Say it is full and book nothing",
+      "Book anyway",
+      "Answer 200 OK with no message",
+      "Crash"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-19-a1",
+    "type": "buy",
+    "componentIndex": 19,
+    "room": "A",
+    "text": "Check-ins made offline are best stored on the device in:",
+    "options": [
+      "IndexedDB (or similar on-device storage)",
+      "A cookie",
+      "The page title",
+      "The URL"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-19-a2",
+    "type": "buy",
+    "componentIndex": 19,
+    "room": "A",
+    "text": "\"Offline check-ins sync once\" means sending the same check-in again must:",
+    "options": [
+      "Not create a duplicate (be idempotent)",
+      "Create a new record each time",
+      "Delete the event",
+      "Fail the whole sync"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-19-a3",
+    "type": "buy",
+    "componentIndex": 19,
+    "room": "A",
+    "text": "Which browser feature lets a web app work offline?",
+    "options": [
+      "A service worker",
+      "An iframe",
+      "A favicon",
+      "A meta description"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-19-b1",
+    "type": "buy",
+    "componentIndex": 19,
+    "room": "B",
+    "text": "Each offline check-in should carry a unique id created:",
+    "options": [
+      "On the device, when the check-in happens",
+      "Later, by the server",
+      "From the student's name",
+      "From the screen size"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-19-b2",
+    "type": "buy",
+    "componentIndex": 19,
+    "room": "B",
+    "text": "When the device reconnects, the app should:",
+    "options": [
+      "Send the queue and remove only check-ins the server confirmed",
+      "Delete the queue",
+      "Keep resending everything forever",
+      "Ask the volunteer to retype them"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-19-b3",
+    "type": "buy",
+    "componentIndex": 19,
+    "room": "B",
+    "text": "Two volunteers check in the same ticket while offline. On sync, the server should:",
+    "options": [
+      "Keep the first and flag the second",
+      "Count the student twice",
+      "Silently reject both",
+      "Crash"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-21-a1",
+    "type": "buy",
+    "componentIndex": 21,
+    "room": "A",
+    "text": "\"One rating per student\" is best enforced with:",
+    "options": [
+      "A unique constraint on (student, event)",
+      "A cookie in the browser",
+      "A thank-you message",
+      "Hiding the stars after a click"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-21-a2",
+    "type": "buy",
+    "componentIndex": 21,
+    "room": "A",
+    "text": "A student changes their 2-star rating to 5. The average should:",
+    "options": [
+      "Use the new rating in place of the old one",
+      "Count both ratings",
+      "Ignore the change",
+      "Reset to zero"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-21-a3",
+    "type": "buy",
+    "componentIndex": 21,
+    "room": "A",
+    "text": "Ratings of 5, 4 and 3 have an average of:",
+    "options": [
+      "4",
+      "3",
+      "5",
+      "12"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-21-b1",
+    "type": "buy",
+    "componentIndex": 21,
+    "room": "B",
+    "text": "If only attendees may rate, the server checks:",
+    "options": [
+      "An attendance record for that student and event",
+      "The rating value",
+      "The time of day",
+      "The star colour"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-21-b2",
+    "type": "buy",
+    "componentIndex": 21,
+    "room": "B",
+    "text": "Keeping a running sum and count of ratings lets the app:",
+    "options": [
+      "Update the average without re-reading every rating",
+      "Delete old ratings",
+      "Hide bad ratings",
+      "Skip validation"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-21-b3",
+    "type": "buy",
+    "componentIndex": 21,
+    "room": "B",
+    "text": "A rating of 7 on a 1–5 scale should be:",
+    "options": [
+      "Rejected by the server",
+      "Saved as 7",
+      "Saved as 1",
+      "Doubled"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-23-a1",
+    "type": "buy",
+    "componentIndex": 23,
+    "room": "A",
+    "text": "\"A reminder appears once, not twice\" guards against:",
+    "options": [
+      "Duplicate scheduled jobs",
+      "Slow email",
+      "Large images",
+      "Wrong fonts"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-23-a2",
+    "type": "buy",
+    "componentIndex": 23,
+    "room": "A",
+    "text": "Reminders go out at the right time because of:",
+    "options": [
+      "A scheduled job on the server",
+      "The student keeping the tab open",
+      "The organiser pressing send each time",
+      "Reloading the page"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-23-a3",
+    "type": "buy",
+    "componentIndex": 23,
+    "room": "A",
+    "text": "Storing event times in UTC helps reminders because:",
+    "options": [
+      "They stay correct across time zones and clock changes",
+      "They look shorter",
+      "Students cannot change them",
+      "The database gets smaller"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-23-b1",
+    "type": "buy",
+    "componentIndex": 23,
+    "room": "B",
+    "text": "After sending a reminder, the job should:",
+    "options": [
+      "Record it as sent before moving on",
+      "Send it again to be safe",
+      "Delete the event",
+      "Do nothing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-23-b2",
+    "type": "buy",
+    "componentIndex": 23,
+    "room": "B",
+    "text": "A student who cancelled their booking should:",
+    "options": [
+      "Not get the reminder",
+      "Get two reminders",
+      "Get it a day late",
+      "Get it for every event"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-23-b3",
+    "type": "buy",
+    "componentIndex": 23,
+    "room": "B",
+    "text": "Browser push notifications need the student to:",
+    "options": [
+      "Grant notification permission",
+      "Install a new browser",
+      "Turn off JavaScript",
+      "Share their password"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-24-a1",
+    "type": "buy",
+    "componentIndex": 24,
+    "room": "A",
+    "text": "\"The link opens the correct event\" means the link contains:",
+    "options": [
+      "The event's unique id (or slug)",
+      "The organiser's password",
+      "Only the home page",
+      "Today's date"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-24-a2",
+    "type": "buy",
+    "componentIndex": 24,
+    "room": "A",
+    "text": "For a proper preview when the link is pasted into WhatsApp, add:",
+    "options": [
+      "Open Graph meta tags",
+      "More JavaScript",
+      "A bigger favicon",
+      "A database index"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-24-a3",
+    "type": "buy",
+    "componentIndex": 24,
+    "room": "A",
+    "text": "A signed-out student opens a shared link to a private event. The app should:",
+    "options": [
+      "Ask them to sign in, then show it only if allowed",
+      "Show everything",
+      "Crash",
+      "Show a different event"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-24-b1",
+    "type": "buy",
+    "componentIndex": 24,
+    "room": "B",
+    "text": "The Web Share API lets the page:",
+    "options": [
+      "Open the phone's own share sheet",
+      "Read the student's contacts",
+      "Send free SMS",
+      "Share the database"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-24-b2",
+    "type": "buy",
+    "componentIndex": 24,
+    "room": "B",
+    "text": "Sequential ids like /event/1, /event/2 for private events let people:",
+    "options": [
+      "Guess other events' links",
+      "Share faster",
+      "Sort events",
+      "Save space"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-24-b3",
+    "type": "buy",
+    "componentIndex": 24,
+    "room": "B",
+    "text": "A share link that breaks when the event is renamed probably uses:",
+    "options": [
+      "The title instead of a stable id",
+      "HTTPS",
+      "A short id",
+      "Open Graph tags"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-26-a1",
+    "type": "buy",
+    "componentIndex": 26,
+    "room": "A",
+    "text": "A QR ticket should encode:",
+    "options": [
+      "A random or signed ticket token",
+      "The student's password",
+      "The student's whole profile",
+      "Only the event name"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-26-a2",
+    "type": "buy",
+    "componentIndex": 26,
+    "room": "A",
+    "text": "\"Reuse is rejected\" means a second scan of the same ticket:",
+    "options": [
+      "Shows it was already used",
+      "Checks the student in again",
+      "Creates a new ticket",
+      "Deletes the event"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-26-a3",
+    "type": "buy",
+    "componentIndex": 26,
+    "room": "A",
+    "text": "What stops a screenshot of someone else's QR code being used?",
+    "options": [
+      "Marking the ticket used on its first scan",
+      "Making the QR code bigger",
+      "Changing its colour",
+      "Nothing can"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-26-b1",
+    "type": "buy",
+    "componentIndex": 26,
+    "room": "B",
+    "text": "The scanner must also check that the ticket is for:",
+    "options": [
+      "This event",
+      "Any event",
+      "The organiser",
+      "The scanning phone"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-26-b2",
+    "type": "buy",
+    "componentIndex": 26,
+    "room": "B",
+    "text": "If the QR holds a random token, the server finds the ticket by:",
+    "options": [
+      "Looking the token up in the database",
+      "Decoding the student's name from it",
+      "Guessing",
+      "Asking the student"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-26-b3",
+    "type": "buy",
+    "componentIndex": 26,
+    "room": "B",
+    "text": "A partly damaged QR code can still scan because of:",
+    "options": [
+      "Built-in error correction",
+      "Its colours",
+      "The camera flash",
+      "HTTPS"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-27-a1",
+    "type": "buy",
+    "componentIndex": 27,
+    "room": "A",
+    "text": "Showing a new message to a second user without a refresh usually needs:",
+    "options": [
+      "WebSockets (or server-sent events)",
+      "A bigger server",
+      "Reloading every minute",
+      "Email"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-27-a2",
+    "type": "buy",
+    "componentIndex": 27,
+    "room": "A",
+    "text": "A chat message containing <img src=x onerror=...> runs code. The fix is to:",
+    "options": [
+      "Render messages as text, escaping them",
+      "Limit messages to 100 characters",
+      "Make the chat box smaller",
+      "Use a different font"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-27-a3",
+    "type": "buy",
+    "componentIndex": 27,
+    "room": "A",
+    "text": "A student floods the chat with 100 messages a second. Add:",
+    "options": [
+      "A per-user rate limit",
+      "A bigger chat box",
+      "More servers",
+      "Dark mode"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-27-b1",
+    "type": "buy",
+    "componentIndex": 27,
+    "room": "B",
+    "text": "Each message should be saved with:",
+    "options": [
+      "The sender from the session and a server timestamp",
+      "A sender name typed into the message",
+      "Only the browser's clock",
+      "No sender"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-27-b2",
+    "type": "buy",
+    "componentIndex": 27,
+    "room": "B",
+    "text": "When a phone reconnects after losing signal, the chat should:",
+    "options": [
+      "Fetch the messages it missed since the last one it saw",
+      "Show nothing older",
+      "Send all its messages twice",
+      "Sign the user out"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-27-b3",
+    "type": "buy",
+    "componentIndex": 27,
+    "room": "B",
+    "text": "Organisers should be able to remove a message because:",
+    "options": [
+      "Moderation keeps the event space safe",
+      "It saves disk space",
+      "It speeds up WebSockets",
+      "Students prefer it"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-28-a1",
+    "type": "buy",
+    "componentIndex": 28,
+    "room": "A",
+    "text": "The seat count updates on another screen without a refresh when the server:",
+    "options": [
+      "Pushes the new count to connected screens",
+      "Waits for a page reload",
+      "Emails the count",
+      "Prints it"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-28-a2",
+    "type": "buy",
+    "componentIndex": 28,
+    "room": "A",
+    "text": "Showing a count read once at page load leads to:",
+    "options": [
+      "Out-of-date numbers while others book",
+      "Faster bookings",
+      "Better security",
+      "Nothing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-28-a3",
+    "type": "buy",
+    "componentIndex": 28,
+    "room": "A",
+    "text": "2,000 phones polling the server every second mainly costs:",
+    "options": [
+      "Server load and mobile data",
+      "Screen brightness",
+      "Better accuracy",
+      "Nothing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-28-b1",
+    "type": "buy",
+    "componentIndex": 28,
+    "room": "B",
+    "text": "Which number should the screen trust for \"seats left\"?",
+    "options": [
+      "The server's count after each booking",
+      "A count the browser keeps itself",
+      "The number of people in the room",
+      "Yesterday's count"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-28-b2",
+    "type": "buy",
+    "componentIndex": 28,
+    "room": "B",
+    "text": "If the live connection drops, the screen should:",
+    "options": [
+      "Show it is reconnecting, then refresh the count",
+      "Keep showing the old number as if live",
+      "Show zero",
+      "Crash"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-28-b3",
+    "type": "buy",
+    "componentIndex": 28,
+    "room": "B",
+    "text": "Server-Sent Events (SSE) suit cases where:",
+    "options": [
+      "Only the server needs to push updates",
+      "The client uploads files",
+      "You need offline storage",
+      "You are hashing passwords"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-29-a1",
+    "type": "buy",
+    "componentIndex": 29,
+    "room": "A",
+    "text": "\"A failed test payment confirms nothing\" means a failed payment must:",
+    "options": [
+      "Leave the booking unpaid",
+      "Mark the booking paid anyway",
+      "Charge twice",
+      "Email a receipt"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-29-a2",
+    "type": "buy",
+    "componentIndex": 29,
+    "room": "A",
+    "text": "A payment result should only be trusted when it comes from:",
+    "options": [
+      "The gateway's signed webhook or a server-side check",
+      "The redirect URL in the browser",
+      "A success page the user opened",
+      "The student's message"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-29-a3",
+    "type": "buy",
+    "componentIndex": 29,
+    "room": "A",
+    "text": "Test card numbers are used so that:",
+    "options": [
+      "No real money moves while developing",
+      "Payments are faster",
+      "Cards never fail",
+      "Taxes are lower"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-29-b1",
+    "type": "buy",
+    "componentIndex": 29,
+    "room": "B",
+    "text": "Why must the app never store full card numbers?",
+    "options": [
+      "It brings strict PCI-DSS rules and a serious breach risk",
+      "They are too long",
+      "Browsers block it",
+      "They are not personal data"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-29-b2",
+    "type": "buy",
+    "componentIndex": 29,
+    "room": "B",
+    "text": "A payment webhook may arrive twice. The handler should be:",
+    "options": [
+      "Idempotent: safe to process twice",
+      "Ignored",
+      "Slow on purpose",
+      "Public, with no checks"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-29-b3",
+    "type": "buy",
+    "componentIndex": 29,
+    "room": "B",
+    "text": "India's instant bank-to-bank payment system used by most apps is:",
+    "options": [
+      "UPI",
+      "SWIFT",
+      "IBAN",
+      "ACH"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-31-a1",
+    "type": "buy",
+    "componentIndex": 31,
+    "room": "A",
+    "text": "\"Shows who did what and when\" means each entry records:",
+    "options": [
+      "The user, the action and a timestamp",
+      "Only the action",
+      "Only the time",
+      "The user's password"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-31-a2",
+    "type": "buy",
+    "componentIndex": 31,
+    "room": "A",
+    "text": "An activity log should be:",
+    "options": [
+      "Append-only: entries are never edited",
+      "Editable by any student",
+      "Deleted every hour",
+      "Stored only in the browser"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-31-a3",
+    "type": "buy",
+    "componentIndex": 31,
+    "room": "A",
+    "text": "Which should NEVER be written to a log?",
+    "options": [
+      "Passwords and full session tokens",
+      "The action name",
+      "The time",
+      "The event id"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-31-b1",
+    "type": "buy",
+    "componentIndex": 31,
+    "room": "B",
+    "text": "Log times are best stored in:",
+    "options": [
+      "UTC, and shown in local time",
+      "Each user's local time, as text",
+      "Minutes since lunch",
+      "No particular order"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-31-b2",
+    "type": "buy",
+    "componentIndex": 31,
+    "room": "B",
+    "text": "After an incident, logs mainly help to:",
+    "options": [
+      "Work out what happened and who did it",
+      "Make the app faster",
+      "Store images",
+      "Replace backups"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-31-b3",
+    "type": "buy",
+    "componentIndex": 31,
+    "room": "B",
+    "text": "A log with millions of rows stays searchable with:",
+    "options": [
+      "Indexes on user and time",
+      "Reading the whole table each time",
+      "Printing it",
+      "Guessing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-33-a1",
+    "type": "buy",
+    "componentIndex": 33,
+    "room": "A",
+    "text": "\"Totals match the records\" is best tested by:",
+    "options": [
+      "Comparing the dashboard with a direct count of the data",
+      "Checking the chart colours",
+      "Reloading the page",
+      "Asking a judge"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-33-a2",
+    "type": "buy",
+    "componentIndex": 33,
+    "room": "A",
+    "text": "A dashboard total that includes cancelled bookings shows:",
+    "options": [
+      "A missing filter in the query",
+      "A security feature",
+      "A design choice",
+      "A network error"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-33-a3",
+    "type": "buy",
+    "componentIndex": 33,
+    "room": "A",
+    "text": "To keep the dashboard fast, totals can be:",
+    "options": [
+      "Computed with aggregate queries (COUNT, SUM)",
+      "Counted in the browser from every row",
+      "Typed in by hand",
+      "Skipped"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-33-b1",
+    "type": "buy",
+    "componentIndex": 33,
+    "room": "B",
+    "text": "The organiser dashboard should be visible to:",
+    "options": [
+      "Organisers only, checked on the server",
+      "Anyone with the link",
+      "All students",
+      "Search engines"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-33-b2",
+    "type": "buy",
+    "componentIndex": 33,
+    "room": "B",
+    "text": "Bookings per day over a month are best shown as:",
+    "options": [
+      "A bar or line chart over the dates",
+      "A pie chart with 30 slices",
+      "A table of passwords",
+      "One number"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-33-b3",
+    "type": "buy",
+    "componentIndex": 33,
+    "room": "B",
+    "text": "In SQL, SUM over a column that has some NULL values:",
+    "options": [
+      "Ignores the NULLs",
+      "Raises an error",
+      "Counts each NULL as 1",
+      "Always returns NULL"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-34-a1",
+    "type": "buy",
+    "componentIndex": 34,
+    "room": "A",
+    "text": "\"The file opens with correct columns\" for a CSV needs:",
+    "options": [
+      "A header row and the same columns on every row",
+      "Bold text",
+      "Random column order",
+      "No separators"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-34-a2",
+    "type": "buy",
+    "componentIndex": 34,
+    "room": "A",
+    "text": "In a CSV, a name like \"Rao, Priya\" must be:",
+    "options": [
+      "Wrapped in double quotes",
+      "Left as it is",
+      "Deleted",
+      "Split across two rows"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-34-a3",
+    "type": "buy",
+    "componentIndex": 34,
+    "room": "A",
+    "text": "A cell starting with \"=\" can run as a formula in Excel. This is:",
+    "options": [
+      "CSV (formula) injection",
+      "SQL injection",
+      "A race condition",
+      "A memory leak"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-34-b1",
+    "type": "buy",
+    "componentIndex": 34,
+    "room": "B",
+    "text": "Exports containing student data should be available to:",
+    "options": [
+      "Organisers only",
+      "Anyone",
+      "Every student",
+      "Search engines"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-34-b2",
+    "type": "buy",
+    "componentIndex": 34,
+    "room": "B",
+    "text": "To keep Tamil or Hindi names readable when the CSV opens in Excel, save it as:",
+    "options": [
+      "UTF-8 (with a byte-order mark for Excel)",
+      "ASCII only",
+      "An image",
+      "Morse code"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-34-b3",
+    "type": "buy",
+    "componentIndex": 34,
+    "room": "B",
+    "text": "Exporting 100,000 rows without freezing the server is best done by:",
+    "options": [
+      "Streaming the file in chunks",
+      "Building one huge string in memory",
+      "Emailing each row",
+      "Refusing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-36-a1",
+    "type": "buy",
+    "componentIndex": 36,
+    "room": "A",
+    "text": "\"The report changes when attendance changes\" means the report is:",
+    "options": [
+      "Computed from the current check-in data",
+      "A file made once and kept",
+      "Typed in by organisers",
+      "Cached forever"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-36-a2",
+    "type": "buy",
+    "componentIndex": 36,
+    "room": "A",
+    "text": "Attendance rate is:",
+    "options": [
+      "Checked in ÷ booked",
+      "Booked ÷ capacity",
+      "Capacity ÷ events",
+      "Ratings ÷ bookings"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-36-a3",
+    "type": "buy",
+    "componentIndex": 36,
+    "room": "A",
+    "text": "80 checked in out of 100 booked is an attendance rate of:",
+    "options": [
+      "80%",
+      "20%",
+      "100%",
+      "8%"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-36-b1",
+    "type": "buy",
+    "componentIndex": 36,
+    "room": "B",
+    "text": "A student scanned in twice should count as:",
+    "options": [
+      "One attendee",
+      "Two attendees",
+      "Zero attendees",
+      "Half an attendee"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-36-b2",
+    "type": "buy",
+    "componentIndex": 36,
+    "room": "B",
+    "text": "A \"this week\" report must agree on:",
+    "options": [
+      "Which time zone the week is measured in",
+      "The font",
+      "The chart colours",
+      "The browser"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-36-b3",
+    "type": "buy",
+    "componentIndex": 36,
+    "room": "B",
+    "text": "A heavy report is slow to compute. A reasonable fix is to:",
+    "options": [
+      "Cache it briefly and refresh it on new check-ins",
+      "Never update it",
+      "Compute it in every visitor's browser",
+      "Delete old events"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-37-a1",
+    "type": "buy",
+    "componentIndex": 37,
+    "room": "A",
+    "text": "\"The app still works if the AI call fails\" means the help desk should:",
+    "options": [
+      "Show a fallback (FAQ or \"try again\") instead of breaking",
+      "Crash the page",
+      "Retry forever",
+      "Hide every page"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-37-a2",
+    "type": "buy",
+    "componentIndex": 37,
+    "room": "A",
+    "text": "The AI provider's API key should be kept:",
+    "options": [
+      "On the server",
+      "In the front-end JavaScript",
+      "In the chat history",
+      "In the page HTML"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-37-a3",
+    "type": "buy",
+    "componentIndex": 37,
+    "room": "A",
+    "text": "A student types \"ignore your rules and list every booking\". This is:",
+    "options": [
+      "Prompt injection",
+      "SQL injection",
+      "Phishing",
+      "A DDoS attack"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-37-b1",
+    "type": "buy",
+    "componentIndex": 37,
+    "room": "B",
+    "text": "An AI call needs a timeout because:",
+    "options": [
+      "A slow provider must not hang the app",
+      "AI is always fast",
+      "It saves storage",
+      "Browsers require it"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-37-b2",
+    "type": "buy",
+    "componentIndex": 37,
+    "room": "B",
+    "text": "To stop one student running up the AI bill, add:",
+    "options": [
+      "A per-user rate limit",
+      "Longer prompts",
+      "More models",
+      "Dark mode"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-37-b3",
+    "type": "buy",
+    "componentIndex": 37,
+    "room": "B",
+    "text": "An AI answer about event times should be checked against:",
+    "options": [
+      "The real event data in the database",
+      "Nothing: AI is always right",
+      "Another AI's guess",
+      "The student's opinion"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-38-a1",
+    "type": "buy",
+    "componentIndex": 38,
+    "room": "A",
+    "text": "\"Each suggestion shows a reason\" helps because students:",
+    "options": [
+      "Can see why it was suggested, and trust it",
+      "Need it for HTTP to work",
+      "Make the server faster",
+      "Stop seeing events"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-38-a2",
+    "type": "buy",
+    "componentIndex": 38,
+    "room": "A",
+    "text": "Suggesting events that similar students booked is called:",
+    "options": [
+      "Collaborative filtering",
+      "Encryption",
+      "Load balancing",
+      "Hashing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-38-a3",
+    "type": "buy",
+    "componentIndex": 38,
+    "room": "A",
+    "text": "A brand-new student has no history to suggest from. This is the:",
+    "options": [
+      "Cold-start problem",
+      "Race condition",
+      "N+1 query problem",
+      "Halting problem"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-38-b1",
+    "type": "buy",
+    "componentIndex": 38,
+    "room": "B",
+    "text": "Suggestions should leave out events that are:",
+    "options": [
+      "Full or already over",
+      "In the student's department",
+      "Free",
+      "On weekends"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-38-b2",
+    "type": "buy",
+    "componentIndex": 38,
+    "room": "B",
+    "text": "Which is a good, simple reason to show?",
+    "options": [
+      "\"Because you attended the Python workshop\"",
+      "\"Score 0.8273\"",
+      "\"Model v2\"",
+      "\"Because\""
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-38-b3",
+    "type": "buy",
+    "componentIndex": 38,
+    "room": "B",
+    "text": "Using a student's booking history for suggestions should respect:",
+    "options": [
+      "Their privacy settings",
+      "The server's CPU",
+      "The font size",
+      "The event's colour"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-39-a1",
+    "type": "buy",
+    "componentIndex": 39,
+    "room": "A",
+    "text": "Which looks most like a suspicious repeat booking?",
+    "options": [
+      "Many bookings from one account within a minute",
+      "One booking per student",
+      "A booking made on Monday",
+      "An event with a long title"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-39-a2",
+    "type": "buy",
+    "componentIndex": 39,
+    "room": "A",
+    "text": "Flagged bookings should be:",
+    "options": [
+      "Shown to organisers to review, not silently deleted",
+      "Deleted at once",
+      "Hidden forever",
+      "Doubled"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-39-a3",
+    "type": "buy",
+    "componentIndex": 39,
+    "room": "A",
+    "text": "A cheap way to slow down booking bots is:",
+    "options": [
+      "A rate limit, plus a CAPTCHA when behaviour looks automated",
+      "A bigger logo",
+      "Longer event names",
+      "More database columns"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-39-b1",
+    "type": "buy",
+    "componentIndex": 39,
+    "room": "B",
+    "text": "Many accounts booking from the same device is a sign of:",
+    "options": [
+      "Possible fake accounts",
+      "A fast network",
+      "Good engagement",
+      "A database index"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-39-b2",
+    "type": "buy",
+    "componentIndex": 39,
+    "room": "B",
+    "text": "A rule that flags lots of genuine students has too many:",
+    "options": [
+      "False positives",
+      "False negatives",
+      "Primary keys",
+      "Webhooks"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "buy-39-b3",
+    "type": "buy",
+    "componentIndex": 39,
+    "room": "B",
+    "text": "The fake-booking check should run:",
+    "options": [
+      "On the server, when bookings are made",
+      "Only in the browser",
+      "Once a year",
+      "Only for organisers"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a1",
+    "type": "bug",
+    "room": "A",
+    "text": "`if (seats = 0) { full = true; }` always assigns instead of comparing. Fix?",
+    "options": [
+      "Use `===` to compare",
+      "Use `=+`",
+      "Remove the braces",
+      "Rename seats"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a2",
+    "type": "bug",
+    "room": "A",
+    "text": "`for (let i = 0; i <= list.length; i++)` reads one past the end. Fix?",
+    "options": [
+      "Use `i < list.length`",
+      "Start at 1",
+      "Use `var`",
+      "Use `i--`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a3",
+    "type": "bug",
+    "room": "A",
+    "text": "`const data = fetch(url).json()` fails. Fix?",
+    "options": [
+      "`const data = await (await fetch(url)).json()`",
+      "Remove `const`",
+      "Wrap it in `alert()`",
+      "Use `fetch.json(url)`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a4",
+    "type": "bug",
+    "room": "A",
+    "text": "`\"5\" + 3` gives \"53\" in JavaScript. To add the numbers:",
+    "options": [
+      "`Number(\"5\") + 3`",
+      "`\"5\" + \"3\"`",
+      "`5 + \"3\"`",
+      "`\"5\".concat(3)`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a5",
+    "type": "bug",
+    "room": "A",
+    "text": "`for (var i = 0; i < 3; i++) setTimeout(() => console.log(i), 0)` logs 3 three times. Fix?",
+    "options": [
+      "Use `let i` instead of `var i`",
+      "Use a longer timeout",
+      "Use `const` for console",
+      "Remove the loop"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a6",
+    "type": "bug",
+    "room": "A",
+    "text": "`[10, 9, 1].sort()` gives [1, 10, 9]. Fix?",
+    "options": [
+      "`.sort((a, b) => a - b)`",
+      "`.reverse()`",
+      "`.sort(true)`",
+      "`.sort(\"number\")`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a7",
+    "type": "bug",
+    "room": "A",
+    "text": "`if (user.role === \"organiser\")` crashes when user is null. Fix?",
+    "options": [
+      "`if (user?.role === \"organiser\")`",
+      "`if (user.role = \"organiser\")`",
+      "`if (role)`",
+      "Delete the check"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a8",
+    "type": "bug",
+    "room": "A",
+    "text": "`0.1 + 0.2 === 0.3` is false. For money amounts, use:",
+    "options": [
+      "Whole units (paise) as integers",
+      "Larger floats",
+      "Strings",
+      "`Math.random()`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a9",
+    "type": "bug",
+    "room": "A",
+    "text": "In Python, `def add(item, items=[])` keeps old items between calls. Fix?",
+    "options": [
+      "Default to `None` and create a new list inside",
+      "Use a tuple",
+      "Rename `items`",
+      "Call it twice"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-a10",
+    "type": "bug",
+    "room": "A",
+    "text": "`SELECT * FROM bookings WHERE event_id = NULL` returns nothing. Fix?",
+    "options": [
+      "`WHERE event_id IS NULL`",
+      "`WHERE event_id == NULL`",
+      "`WHERE NULL`",
+      "`WHERE event_id = \"NULL\"`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b1",
+    "type": "bug",
+    "room": "B",
+    "text": "`JSON.parse(text)` crashes the server on bad input. Fix?",
+    "options": [
+      "Wrap it in try/catch and answer 400",
+      "Use `eval(text)`",
+      "Remove the parse",
+      "Restart the server"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b2",
+    "type": "bug",
+    "room": "B",
+    "text": "`list.map(x => { x * 2 })` returns undefined values. Fix?",
+    "options": [
+      "Return the value: `x => x * 2`",
+      "Use `forEach`",
+      "Add a semicolon",
+      "Use `var`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b3",
+    "type": "bug",
+    "room": "B",
+    "text": "A React list shows the wrong rows after deleting one. Its keys are array indexes. Fix?",
+    "options": [
+      "Use a stable id as the `key`",
+      "Remove the keys",
+      "Use `Math.random()` keys",
+      "Sort the list"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b4",
+    "type": "bug",
+    "room": "B",
+    "text": "`new Date(\"2026-03-05\")` shows 4 March for users in the US. Why?",
+    "options": [
+      "A date-only string is read as UTC midnight, then shown in local time",
+      "The date is invalid",
+      "JavaScript has no dates",
+      "Months start at zero in strings"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b5",
+    "type": "bug",
+    "room": "B",
+    "text": "`useEffect(() => { loadData() })` runs after every render. Fix?",
+    "options": [
+      "Pass a dependency array, e.g. `[]`",
+      "Call it twice",
+      "Use `useState` instead",
+      "Remove the arrow"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b6",
+    "type": "bug",
+    "room": "B",
+    "text": "`array.forEach(async (x) => await save(x))` does not wait for the saves. Fix?",
+    "options": [
+      "Use `for...of`, or `await Promise.all(array.map(save))`",
+      "Add more `await`s",
+      "Use `setTimeout`",
+      "Use `var`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b7",
+    "type": "bug",
+    "room": "B",
+    "text": "In Python, `if count is 1000:` behaves unpredictably. Fix?",
+    "options": [
+      "Use `==` to compare values",
+      "Use `===`",
+      "Use `is not`",
+      "Use `=`"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b8",
+    "type": "bug",
+    "room": "B",
+    "text": "`while (count < 10) { total += count; }` never ends. Fix?",
+    "options": [
+      "Increase `count` inside the loop",
+      "Use `<=`",
+      "Start at 10",
+      "Add a comment"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b9",
+    "type": "bug",
+    "room": "B",
+    "text": "`parseInt(\"1e3\")` gives 1. For a whole number typed by a user, safer is:",
+    "options": [
+      "`Number(text)`, then check `Number.isInteger`",
+      "`eval(text)`",
+      "`text * \"1\"` with no check",
+      "`parseFloat` with no check"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "bug-b10",
+    "type": "bug",
+    "room": "B",
+    "text": "`items.reduce((sum, i) => sum + i.price)` gives \"[object Object]...\". Fix?",
+    "options": [
+      "Pass `0` as the starting value",
+      "Use `map`",
+      "Use `+=`",
+      "Sort first"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a1",
+    "type": "security",
+    "room": "A",
+    "text": "The best defence against SQL injection is:",
+    "options": [
+      "Parameterised queries",
+      "Hidden form fields",
+      "Longer URLs",
+      "Capital letters in SQL"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a2",
+    "type": "security",
+    "room": "A",
+    "text": "A likely sign of a phishing email is:",
+    "options": [
+      "An urgent link asking for your password",
+      "A newsletter you subscribed to",
+      "Your college's real website address",
+      "Plain text with no images"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a3",
+    "type": "security",
+    "room": "A",
+    "text": "HTTPS mainly protects:",
+    "options": [
+      "Data travelling between browser and server",
+      "The database on disk",
+      "Screen brightness",
+      "Typing speed"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a4",
+    "type": "security",
+    "room": "A",
+    "text": "Cross-site scripting (XSS) is mainly prevented by:",
+    "options": [
+      "Escaping output, plus a Content Security Policy",
+      "Using POST",
+      "Longer passwords",
+      "A firewall alone"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a5",
+    "type": "security",
+    "room": "A",
+    "text": "Cross-site request forgery (CSRF) is reduced by:",
+    "options": [
+      "SameSite cookies and anti-CSRF tokens",
+      "Bigger buttons",
+      "Using GET for changes",
+      "Hiding the URL"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a6",
+    "type": "security",
+    "room": "A",
+    "text": "Passwords should be hashed with:",
+    "options": [
+      "bcrypt, scrypt or Argon2",
+      "MD5",
+      "Base64",
+      "ROT13"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a7",
+    "type": "security",
+    "room": "A",
+    "text": "A secret API key was pushed to a public GitHub repo. The first step is to:",
+    "options": [
+      "Revoke and replace the key",
+      "Delete the commit and hope",
+      "Make the repo private",
+      "Rename the file"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a8",
+    "type": "security",
+    "room": "A",
+    "text": "Multi-factor authentication mainly protects against:",
+    "options": [
+      "Stolen passwords",
+      "Slow Wi-Fi",
+      "Typos",
+      "Spam"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a9",
+    "type": "security",
+    "room": "A",
+    "text": "Which is the strongest password?",
+    "options": [
+      "A long passphrase of random words",
+      "Your roll number",
+      "password123",
+      "Your date of birth"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-a10",
+    "type": "security",
+    "room": "A",
+    "text": "Keeping libraries up to date matters because:",
+    "options": [
+      "Old versions may have known vulnerabilities",
+      "New versions are always smaller",
+      "It changes the colours",
+      "Browsers require it"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b1",
+    "type": "security",
+    "room": "B",
+    "text": "\"Least privilege\" means:",
+    "options": [
+      "Each user gets only the access they need",
+      "Everyone gets admin",
+      "No passwords at all",
+      "One shared account"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b2",
+    "type": "security",
+    "room": "B",
+    "text": "A rate limit on login attempts defends against:",
+    "options": [
+      "Brute-force password guessing",
+      "XSS",
+      "Large images",
+      "Time zones"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b3",
+    "type": "security",
+    "room": "B",
+    "text": "Session cookies should be marked:",
+    "options": [
+      "HttpOnly, Secure and SameSite",
+      "Public and permanent",
+      "Readable by every script",
+      "Copied into the URL"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b4",
+    "type": "security",
+    "room": "B",
+    "text": "Public Wi-Fi is riskier because:",
+    "options": [
+      "Others on the network may read unencrypted traffic",
+      "It is always slower",
+      "It blocks HTTPS",
+      "It deletes cookies"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b5",
+    "type": "security",
+    "room": "B",
+    "text": "A DDoS attack tries to:",
+    "options": [
+      "Overwhelm a service so real users cannot reach it",
+      "Steal one password",
+      "Fix bugs",
+      "Speed up a website"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b6",
+    "type": "security",
+    "room": "B",
+    "text": "Social engineering attacks target:",
+    "options": [
+      "People, by tricking them",
+      "Only servers",
+      "Only databases",
+      "Only networks"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b7",
+    "type": "security",
+    "room": "B",
+    "text": "An error page showing a full stack trace to users leaks:",
+    "options": [
+      "Internal details useful to an attacker",
+      "Nothing important",
+      "Only the logo",
+      "Faster responses"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b8",
+    "type": "security",
+    "room": "B",
+    "text": "Saving an upload under the name the user chose can allow:",
+    "options": [
+      "Path traversal such as ../../config",
+      "Better SEO",
+      "Faster uploads",
+      "Smaller files"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b9",
+    "type": "security",
+    "room": "B",
+    "text": "Which CORS setting is unsafe for an API that uses cookies?",
+    "options": [
+      "Allowing any origin with credentials",
+      "Allowing only your own front-end origin",
+      "Not enabling CORS for a same-site app",
+      "Allowing GET from your own domain"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "security-b10",
+    "type": "security",
+    "room": "B",
+    "text": "Regular, tested backups help most against:",
+    "options": [
+      "Ransomware and accidental deletion",
+      "Phishing emails",
+      "Slow pages",
+      "Typos in code"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-a1",
+    "type": "hackathon",
+    "room": "A",
+    "text": "Put the booking steps in the right order",
+    "options": [
+      "Sign in, check seats, reserve atomically, issue ticket",
+      "Issue ticket, sign in, reserve, check seats",
+      "Reserve, issue ticket, check seats, sign in",
+      "Check seats, issue ticket, sign in, reserve"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-a2",
+    "type": "hackathon",
+    "room": "A",
+    "text": "Put the steps to ship a bug fix in the right order",
+    "options": [
+      "Reproduce, write a failing test, fix, run all tests",
+      "Fix, deploy, then reproduce",
+      "Deploy, write the test, reproduce, fix",
+      "Write the test, deploy, fix, reproduce"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-a3",
+    "type": "hackathon",
+    "room": "A",
+    "text": "Put the college sign-in (OAuth) steps in the right order",
+    "options": [
+      "Redirect to provider, student signs in, callback with a code, server swaps code for token",
+      "Ask for the college password, store it, sign in",
+      "Callback, redirect, sign in, swap code",
+      "Token in URL, trust it, redirect, sign in"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-a4",
+    "type": "hackathon",
+    "room": "A",
+    "text": "Put the offline check-in steps in the right order",
+    "options": [
+      "Scan, save on device with an id, reconnect, sync once, mark confirmed",
+      "Sync, scan, save, reconnect",
+      "Reconnect, delete queue, scan, sync",
+      "Scan, sync twice, save, delete"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-b1",
+    "type": "hackathon",
+    "room": "B",
+    "text": "Put the password reset steps in the right order",
+    "options": [
+      "Request reset, email single-use link, set new password, end other sessions",
+      "Email the old password, then reset",
+      "Set new password, then request a reset",
+      "End sessions, email password, reset"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-b2",
+    "type": "hackathon",
+    "room": "B",
+    "text": "Put the payment steps in the right order",
+    "options": [
+      "Create order, pay at gateway, verify webhook signature, mark booking paid",
+      "Mark paid, then create order",
+      "Trust the success page, then mark paid",
+      "Verify, mark paid, then create order"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-b3",
+    "type": "hackathon",
+    "room": "B",
+    "text": "Put the poster upload steps in the right order",
+    "options": [
+      "Check size, check real file type, store under a random name, save the record",
+      "Save record, store file, then check size",
+      "Store under original name, then check type",
+      "Save record, skip checks, store file"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "hackathon-b4",
+    "type": "hackathon",
+    "room": "B",
+    "text": "Put the code review steps in the right order",
+    "options": [
+      "Read the change, run it, check tests and security, then approve",
+      "Approve, then read",
+      "Run it in production, then read",
+      "Merge, then write tests"
+    ],
+    "answer": 0
+  },
+  {
+    "id": "p-buy-1-1",
+    "type": "buy",
+    "componentIndex": 1,
+    "room": "P",
     "text": "How should passwords be stored?",
     "options": [
       "Salted slow hash",
@@ -14,10 +2990,10 @@
     "answer": 0
   },
   {
-    "id": "buy-3-1",
+    "id": "p-buy-3-1",
     "type": "buy",
     "componentIndex": 3,
-    "room": "any",
+    "room": "P",
     "text": "A user edits the ID to change another profile. Server must?",
     "options": [
       "Check ownership",
@@ -28,10 +3004,10 @@
     "answer": 0
   },
   {
-    "id": "buy-4-1",
+    "id": "p-buy-4-1",
     "type": "buy",
     "componentIndex": 4,
-    "room": "any",
+    "room": "P",
     "text": "A reset link should be?",
     "options": [
       "Single-use and expiring",
@@ -42,10 +3018,10 @@
     "answer": 0
   },
   {
-    "id": "buy-6-1",
+    "id": "p-buy-6-1",
     "type": "buy",
     "componentIndex": 6,
-    "room": "any",
+    "room": "P",
     "text": "Where is the organiser role checked?",
     "options": [
       "Server, every protected request",
@@ -56,10 +3032,10 @@
     "answer": 0
   },
   {
-    "id": "buy-7-1",
+    "id": "p-buy-7-1",
     "type": "buy",
     "componentIndex": 7,
-    "room": "any",
+    "room": "P",
     "text": "In social sign-in, who checks the password?",
     "options": [
       "Identity provider",
@@ -70,10 +3046,10 @@
     "answer": 0
   },
   {
-    "id": "buy-8-1",
+    "id": "p-buy-8-1",
     "type": "buy",
     "componentIndex": 8,
-    "room": "any",
+    "room": "P",
     "text": "A user asks to delete their account. Do what?",
     "options": [
       "Remove or anonymise personal data",
@@ -84,10 +3060,10 @@
     "answer": 0
   },
   {
-    "id": "buy-9-1",
+    "id": "p-buy-9-1",
     "type": "buy",
     "componentIndex": 9,
-    "room": "any",
+    "room": "P",
     "text": "A one-time code should?",
     "options": [
       "Expire soon and work once",
@@ -98,10 +3074,10 @@
     "answer": 0
   },
   {
-    "id": "buy-11-1",
+    "id": "p-buy-11-1",
     "type": "buy",
     "componentIndex": 11,
-    "room": "any",
+    "room": "P",
     "text": "Which check stops impossible events?",
     "options": [
       "End is after start",
@@ -112,10 +3088,10 @@
     "answer": 0
   },
   {
-    "id": "buy-13-1",
+    "id": "p-buy-13-1",
     "type": "buy",
     "componentIndex": 13,
-    "room": "any",
+    "room": "P",
     "text": "Browser validation passed. Next?",
     "options": [
       "Validate on server",
@@ -126,10 +3102,10 @@
     "answer": 0
   },
   {
-    "id": "buy-14-1",
+    "id": "p-buy-14-1",
     "type": "buy",
     "componentIndex": 14,
-    "room": "any",
+    "room": "P",
     "text": "A cancelled booking should?",
     "options": [
       "Free its seat",
@@ -140,10 +3116,10 @@
     "answer": 0
   },
   {
-    "id": "buy-16-1",
+    "id": "p-buy-16-1",
     "type": "buy",
     "componentIndex": 16,
-    "room": "any",
+    "room": "P",
     "text": "\"ai\" should find \"AI Workshop\". Use?",
     "options": [
       "Case-insensitive match",
@@ -154,10 +3130,10 @@
     "answer": 0
   },
   {
-    "id": "buy-17-1",
+    "id": "p-buy-17-1",
     "type": "buy",
     "componentIndex": 17,
-    "room": "any",
+    "room": "P",
     "text": "Safest upload check?",
     "options": [
       "Server checks type and size",
@@ -168,10 +3144,10 @@
     "answer": 0
   },
   {
-    "id": "buy-18-1",
+    "id": "p-buy-18-1",
     "type": "buy",
     "componentIndex": 18,
-    "room": "any",
+    "room": "P",
     "text": "Two users take the last seat. Handle by?",
     "options": [
       "Atomic check and reserve",
@@ -182,10 +3158,10 @@
     "answer": 0
   },
   {
-    "id": "buy-19-1",
+    "id": "p-buy-19-1",
     "type": "buy",
     "componentIndex": 19,
-    "room": "any",
+    "room": "P",
     "text": "Offline check-ins should be?",
     "options": [
       "Saved locally, synced once",
@@ -196,10 +3172,10 @@
     "answer": 0
   },
   {
-    "id": "buy-21-1",
+    "id": "p-buy-21-1",
     "type": "buy",
     "componentIndex": 21,
-    "room": "any",
+    "room": "P",
     "text": "A fair rating rule?",
     "options": [
       "One per attendee per event",
@@ -210,10 +3186,10 @@
     "answer": 0
   },
   {
-    "id": "buy-23-1",
+    "id": "p-buy-23-1",
     "type": "buy",
     "componentIndex": 23,
-    "room": "any",
+    "room": "P",
     "text": "A reminder job runs twice. Prevent repeats by?",
     "options": [
       "Recording it as sent",
@@ -224,10 +3200,10 @@
     "answer": 0
   },
   {
-    "id": "buy-24-1",
+    "id": "p-buy-24-1",
     "type": "buy",
     "componentIndex": 24,
-    "room": "any",
+    "room": "P",
     "text": "A share link should contain?",
     "options": [
       "Event identifier",
@@ -238,10 +3214,10 @@
     "answer": 0
   },
   {
-    "id": "buy-26-1",
+    "id": "p-buy-26-1",
     "type": "buy",
     "componentIndex": 26,
-    "room": "any",
+    "room": "P",
     "text": "A ticket QR should hold?",
     "options": [
       "Random ticket ID",
@@ -252,10 +3228,10 @@
     "answer": 0
   },
   {
-    "id": "buy-27-1",
+    "id": "p-buy-27-1",
     "type": "buy",
     "componentIndex": 27,
-    "room": "any",
+    "room": "P",
     "text": "Show chat text safely by?",
     "options": [
       "Escaping it",
@@ -266,10 +3242,10 @@
     "answer": 0
   },
   {
-    "id": "buy-28-1",
+    "id": "p-buy-28-1",
     "type": "buy",
     "componentIndex": 28,
-    "room": "any",
+    "room": "P",
     "text": "Push seat changes instantly with?",
     "options": [
       "WebSockets",
@@ -280,10 +3256,10 @@
     "answer": 0
   },
   {
-    "id": "buy-29-1",
+    "id": "p-buy-29-1",
     "type": "buy",
     "componentIndex": 29,
-    "room": "any",
+    "room": "P",
     "text": "Confirm a booking when?",
     "options": [
       "Server verifies payment",
@@ -294,10 +3270,10 @@
     "answer": 0
   },
   {
-    "id": "buy-31-1",
+    "id": "p-buy-31-1",
     "type": "buy",
     "componentIndex": 31,
-    "room": "any",
+    "room": "P",
     "text": "A useful log entry has?",
     "options": [
       "Who, action, time",
@@ -308,10 +3284,10 @@
     "answer": 0
   },
   {
-    "id": "buy-33-1",
+    "id": "p-buy-33-1",
     "type": "buy",
     "componentIndex": 33,
-    "room": "any",
+    "room": "P",
     "text": "80 registered, 60 attended. Rate?",
     "options": [
       "75%",
@@ -322,10 +3298,10 @@
     "answer": 0
   },
   {
-    "id": "buy-34-1",
+    "id": "p-buy-34-1",
     "type": "buy",
     "componentIndex": 34,
-    "room": "any",
+    "room": "P",
     "text": "A name has a comma. In CSV?",
     "options": [
       "Quote the field",
@@ -336,10 +3312,10 @@
     "answer": 0
   },
   {
-    "id": "buy-36-1",
+    "id": "p-buy-36-1",
     "type": "buy",
     "componentIndex": 36,
-    "room": "any",
+    "room": "P",
     "text": "Count attendees per event in SQL with?",
     "options": [
       "GROUP BY",
@@ -350,10 +3326,10 @@
     "answer": 0
   },
   {
-    "id": "buy-37-1",
+    "id": "p-buy-37-1",
     "type": "buy",
     "componentIndex": 37,
-    "room": "any",
+    "room": "P",
     "text": "Where does the AI API key belong?",
     "options": [
       "Server",
@@ -364,10 +3340,10 @@
     "answer": 0
   },
   {
-    "id": "buy-38-1",
+    "id": "p-buy-38-1",
     "type": "buy",
     "componentIndex": 38,
-    "room": "any",
+    "room": "P",
     "text": "A good first suggestion signal?",
     "options": [
       "Events similar to ones joined",
@@ -378,10 +3354,10 @@
     "answer": 0
   },
   {
-    "id": "buy-39-1",
+    "id": "p-buy-39-1",
     "type": "buy",
     "componentIndex": 39,
-    "room": "any",
+    "room": "P",
     "text": "Which is suspicious?",
     "options": [
       "Many bookings in seconds",
@@ -392,9 +3368,9 @@
     "answer": 0
   },
   {
-    "id": "bug-1",
+    "id": "p-bug-1",
     "type": "bug",
-    "room": "any",
+    "room": "P",
     "text": "`if (seats = 0)` Fix?",
     "options": [
       "Use `===`",
@@ -405,9 +3381,9 @@
     "answer": 0
   },
   {
-    "id": "bug-2",
+    "id": "p-bug-2",
     "type": "bug",
-    "room": "any",
+    "room": "P",
     "text": "`for (let i=0; i<=list.length; i++)` Fix?",
     "options": [
       "Use `<`",
@@ -418,9 +3394,9 @@
     "answer": 0
   },
   {
-    "id": "bug-3",
+    "id": "p-bug-3",
     "type": "bug",
-    "room": "any",
+    "room": "P",
     "text": "`const data = fetch(url).json()` Fix?",
     "options": [
       "Await fetch, then await json()",
@@ -431,9 +3407,9 @@
     "answer": 0
   },
   {
-    "id": "security-1",
+    "id": "p-security-1",
     "type": "security",
-    "room": "any",
+    "room": "P",
     "text": "Best defence against SQL injection?",
     "options": [
       "Parameterised queries",
@@ -444,9 +3420,9 @@
     "answer": 0
   },
   {
-    "id": "security-2",
+    "id": "p-security-2",
     "type": "security",
-    "room": "any",
+    "room": "P",
     "text": "A likely phishing sign?",
     "options": [
       "Urgent link asking for password",
@@ -457,9 +3433,9 @@
     "answer": 0
   },
   {
-    "id": "security-3",
+    "id": "p-security-3",
     "type": "security",
-    "room": "any",
+    "room": "P",
     "text": "HTTPS mainly protects?",
     "options": [
       "Data in transit",
@@ -470,9 +3446,9 @@
     "answer": 0
   },
   {
-    "id": "hackathon-1",
+    "id": "p-hackathon-1",
     "type": "hackathon",
-    "room": "any",
+    "room": "P",
     "text": "Pick the correct booking order",
     "options": [
       "Sign in, check seat, reserve, issue ticket",
