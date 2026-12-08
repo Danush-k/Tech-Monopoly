@@ -160,8 +160,18 @@ export function useGame() {
   }, []);
 
   const signIn = useCallback(
-    async (payload: { role: string; roomId?: string; teamId?: string; secret: string; name?: string }) => {
-      const reply = await emit<{ ok: boolean; error?: string } & Session>('login', payload);
+    async (payload: {
+      role: string;
+      roomId?: string;
+      teamId?: string;
+      teamName?: string;
+      roomPin?: string;
+      action?: 'create' | 'join' | 'create_room';
+      secret: string;
+      name?: string;
+    }) => {
+      const eventName = payload.action === 'create_room' ? 'room:create' : 'login';
+      const reply = await emit<{ ok: boolean; error?: string } & Session>(eventName, payload);
       if (!reply?.ok) {
         setError(reply?.error ?? 'Could not sign in');
         return false;
