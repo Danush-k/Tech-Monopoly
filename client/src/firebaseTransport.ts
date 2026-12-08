@@ -413,10 +413,11 @@ class FirebaseSocketAdapter {
 
         this.lastWatchdogAt = now;
         void runTransaction(snapRef, (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
-          if (!current?.stateJson) return current;
-          const curState = JSON.parse(current.stateJson) as RoomState;
+          const stateJson = current?.stateJson ?? (this.latestState ? JSON.stringify(this.latestState) : null);
+          if (!stateJson) return current;
+          const curState = JSON.parse(stateJson) as RoomState;
           const tickRes = apply(curState, { type: 'TICK' }, Date.now());
-          if (!tickRes.ok) return current;
+          if (!tickRes.ok) return undefined;
           const next = tickRes.state;
           const changed =
             tickRes.events.length > 0 ||
@@ -426,10 +427,10 @@ class FirebaseSocketAdapter {
             JSON.stringify(next.debts) !== JSON.stringify(curState.debts) ||
             JSON.stringify(next.hackathon) !== JSON.stringify(curState.hackathon) ||
             JSON.stringify(next.trades) !== JSON.stringify(curState.trades);
-          if (!changed) return;
+          if (!changed) return undefined;
           return {
             stateJson: JSON.stringify(next),
-            eventsSeq: (current.eventsSeq ?? 0) + (tickRes.events.length > 0 ? 1 : 0),
+            eventsSeq: (current?.eventsSeq ?? this.eventsSeq) + (tickRes.events.length > 0 ? 1 : 0),
             eventsJson: JSON.stringify(tickRes.events),
             updatedAt: Date.now(),
           };
@@ -567,63 +568,41 @@ class FirebaseSocketAdapter {
       if (!session?.roomId) {
         return { ok: false, error: { code: 'UNAUTHENTICATED', message: 'Sign in first' } } as T;
       }
-      const { commandId, command } = payload as { commandId: string; command: Command };
+      const { command } = payload as { commandId: string; command: Command };
       const roomId = session.roomId;
+      const snapRef = ref(this.db, `rooms/${roomId}/snapshot`);
 
-      // Host / Organiser can apply immediately without round-trip delay
-      if ((session.role === 'host' || session.role === 'organiser') && this.latestState) {
-        const result = apply(this.latestState, command, Date.now());
-        if (result.ok) {
-          this.latestState = result.state;
-          this.eventsSeq += 1;
-          await set(ref(this.db, `rooms/${roomId}/snapshot`), {
-            stateJson: JSON.stringify(result.state),
-            eventsSeq: this.eventsSeq,
-            eventsJson: JSON.stringify(result.events),
+      // Apply atomically via Firebase transaction so any player/judge/host move
+      // commits immediately without waiting on a backgrounded Host tab.
+      let txResult: CommandAck = {
+        ok: false,
+        error: { code: 'TX_ABORTED', message: 'Could not apply action, please try again' },
+      };
+      await runTransaction(
+        snapRef,
+        (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
+          const stateJson = current?.stateJson ?? (this.latestState ? JSON.stringify(this.latestState) : null);
+          if (!stateJson) return current;
+          const curState = JSON.parse(stateJson) as RoomState;
+          const res = apply(curState, command, Date.now());
+          if (!res.ok) {
+            txResult = {
+              ok: false,
+              error: { code: res.error.code, message: res.error.message },
+            };
+            return undefined;
+          }
+          txResult = { ok: true };
+          const nextSeq = (current?.eventsSeq ?? this.eventsSeq) + (res.events.length > 0 ? 1 : 0);
+          return {
+            stateJson: JSON.stringify(res.state),
+            eventsSeq: nextSeq,
+            eventsJson: JSON.stringify(res.events),
             updatedAt: Date.now(),
-          });
-        }
-        return (
-          result.ok
-            ? { ok: true }
-            : { ok: false, error: { code: result.error.code, message: result.error.message } }
-        ) as T;
-      }
-
-      // Players & Judges queue the command and await the Host's ack
-      const ackRef = ref(this.db, `rooms/${roomId}/acks/${commandId}`);
-      const ackPromise = new Promise<CommandAck>((resolve) => {
-        let settled = false;
-        const timer = window.setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          unsub();
-          resolve({
-            ok: false,
-            error: { code: 'HOST_OFFLINE', message: 'Host screen must be open to process moves' },
-          });
-        }, 6000);
-        const unsub = onValue(ackRef, (snap) => {
-          const val = snap.val() as CommandAck | null;
-          if (!val || settled) return;
-          settled = true;
-          window.clearTimeout(timer);
-          unsub();
-          void remove(ackRef);
-          resolve(val);
-        });
-      });
-
-      await push(ref(this.db, `rooms/${roomId}/commands`), {
-        commandId,
-        command,
-        role: session.role as Role,
-        ...(session.teamId ? { teamId: session.teamId } : {}),
-        userId: session.userId,
-        at: Date.now(),
-      } satisfies PendingCommand);
-
-      return (await ackPromise) as T;
+          };
+        },
+      );
+      return txResult as T;
     }
 
     return { ok: false, error: `Unknown event: ${event}` } as T;

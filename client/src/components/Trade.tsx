@@ -33,6 +33,7 @@ export function TradeComposer({
   const [theirs, setTheirs] = useState<TradeSide>(empty());
   const [note, setNote] = useState('');
   const [showNote, setShowNote] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const myTeam = view.teams.find((t) => t.id === me?.id);
@@ -57,25 +58,32 @@ export function TradeComposer({
   const liveIssue = valueProblem(mine, theirs);
 
   const submit = async (): Promise<void> => {
-    const ack = existing
-      ? await send({
-          type: 'COUNTER_TRADE',
-          teamId: me.id,
-          threadId: existing.id,
-          from: mine,
-          to: theirs,
-          note,
-        })
-      : await send({
-          type: 'SEND_TRADE',
-          teamId: me.id,
-          toTeamId: partner,
-          from: mine,
-          to: theirs,
-          note,
-        });
-    if (ack.ok) onClose();
-    else setError(ack.error?.message ?? 'The server refused that offer');
+    if (sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      const ack = existing
+        ? await send({
+            type: 'COUNTER_TRADE',
+            teamId: me.id,
+            threadId: existing.id,
+            from: mine,
+            to: theirs,
+            note,
+          })
+        : await send({
+            type: 'SEND_TRADE',
+            teamId: me.id,
+            toTeamId: partner,
+            from: mine,
+            to: theirs,
+            note,
+          });
+      if (ack.ok) onClose();
+      else setError(ack.error?.message ?? 'The server refused that offer');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -174,10 +182,10 @@ export function TradeComposer({
           <button
             type="button"
             className="buy-btn cta-btn"
-            disabled={Boolean(liveIssue) || !partner}
+            disabled={sending || Boolean(liveIssue) || !partner}
             onClick={() => void submit()}
           >
-            ✈ Send trade
+            {sending ? 'Sending...' : '✈ Send trade'}
           </button>
         </div>
       </div>
