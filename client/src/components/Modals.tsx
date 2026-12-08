@@ -506,7 +506,7 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
           )}
           {AUCTION_STEPS.map((step) => {
             const target = base + step;
-            const disabled = pendingBid !== null || target > myCash || isLeader;
+            const disabled = pendingBid !== null || target > myCash;
             return (
               <button
                 key={step}
