@@ -371,8 +371,17 @@ class FirebaseSocketAdapter {
 
       this.tickTimer = window.setInterval(() => {
         const state = this.latestState;
-        if (!state) return;
-        const result = apply(state, { type: 'TICK' }, Date.now());
+        if (!state || state.paused) return;
+        const now = Date.now();
+        const due =
+          (state.auction && now >= state.auction.deadline) ||
+          (state.hackathon && now >= state.hackathon.deadline) ||
+          (state.turn && state.stage === 'PLAY' && now >= state.turn.deadline) ||
+          Object.values(state.debts).some((d) => now >= d.deadline) ||
+          state.trades.some((t) => (t.status === 'open' || t.status === 'countered') && now >= t.deadline);
+        if (!due) return;
+
+        const result = apply(state, { type: 'TICK' }, now);
         if (!result.ok) return;
         const next = result.state;
         const changed =
@@ -393,21 +402,20 @@ class FirebaseSocketAdapter {
             updatedAt: Date.now(),
           });
         }
-      }, 1000);
+      }, 300);
     } else {
-      // Deadline watchdog: if an auction/turn/hackathon expires and the Host tab
-      // was backgrounded or closed, nudge Host or settle atomically via transaction.
+      // Deadline watchdog: settles auctions/timers immediately at 0s even if Host tab is backgrounded.
       this.watchdogTimer = window.setInterval(() => {
         const state = this.latestState;
         if (!state || state.paused || state.stage !== 'PLAY') return;
         const now = Date.now();
-        if (now - this.lastWatchdogAt < 1800) return;
+        if (now - this.lastWatchdogAt < 900) return;
 
         const overdueDeadline =
-          (state.auction && now >= state.auction.deadline + 800 ? state.auction.deadline : null) ??
-          (state.hackathon && now >= state.hackathon.deadline + 800 ? state.hackathon.deadline : null) ??
-          (state.turn && now >= state.turn.deadline + 1200 ? state.turn.deadline : null) ??
-          Object.values(state.debts).find((d) => now >= d.deadline + 1000)?.deadline ??
+          (state.auction && now >= state.auction.deadline + 100 ? state.auction.deadline : null) ??
+          (state.hackathon && now >= state.hackathon.deadline + 400 ? state.hackathon.deadline : null) ??
+          (state.turn && now >= state.turn.deadline + 900 ? state.turn.deadline : null) ??
+          Object.values(state.debts).find((d) => now >= d.deadline + 700)?.deadline ??
           null;
         if (overdueDeadline === null) return;
 
@@ -435,7 +443,7 @@ class FirebaseSocketAdapter {
             updatedAt: Date.now(),
           };
         });
-      }, 1000);
+      }, 300);
     }
   }
 

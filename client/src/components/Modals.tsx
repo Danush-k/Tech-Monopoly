@@ -7,7 +7,7 @@ import {
   type PowerCard,
 } from '@tm/shared';
 import { send } from '../socket.js';
-import { playCoinStep, playWrongAnswer } from '../sound.js';
+import { playAuctionTick, playCoinBid, playWrongAnswer } from '../sound.js';
 import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -384,27 +384,58 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
   );
 }
 
+const AUCTION_STEPS = [10, 20, 50, 100] as const;
+
 function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
   const auction = view.auction;
   const me = view.me;
-  const minimum = auction
-    ? auction.highestBid === null
-      ? auction.openingBid
-      : auction.highestBid + AUCTION_BID_INCREMENT
-    : 0;
-  const [amount, setAmount] = useState(minimum);
+  const [pendingBid, setPendingBid] = useState<number | null>(null);
+  const [bidError, setBidError] = useState<string | null>(null);
+  const lastTickSecRef = useRef<number | null>(null);
+
+  const secondsLeft = auction ? Math.max(0, Math.ceil((auction.deadline - now) / 1000)) : 0;
 
   useEffect(() => {
-    setAmount(minimum);
-  }, [minimum]);
+    if (!auction) {
+      lastTickSecRef.current = null;
+      return;
+    }
+    if (secondsLeft >= 1 && secondsLeft <= 3 && lastTickSecRef.current !== secondsLeft) {
+      lastTickSecRef.current = secondsLeft;
+      playAuctionTick(secondsLeft);
+    }
+  }, [auction, secondsLeft]);
+
+  useEffect(() => {
+    setBidError(null);
+  }, [auction?.highestBid]);
 
   if (!auction || !me) return null;
+  const minimum =
+    auction.highestBid === null ? auction.openingBid : auction.highestBid + AUCTION_BID_INCREMENT;
+  const base = auction.highestBid ?? auction.openingBid;
   const component = componentAt(auction.index);
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
   const leaderTeam = auction.highestBidderId
     ? view.teams.find((t) => t.id === auction.highestBidderId)
     : undefined;
   const leaderColour = leaderTeam ? teamColour(leaderTeam.order, leaderTeam.id) : 'var(--accent)';
+  const isLeader = auction.highestBidderId === me.id;
+
+  const placeBid = async (target: number): Promise<void> => {
+    if (pendingBid !== null || target < minimum || target > myCash) return;
+    playCoinBid();
+    setBidError(null);
+    setPendingBid(target);
+    try {
+      const ack = await send({ type: 'BID', teamId: me.id, amount: target });
+      if (!ack.ok) {
+        setBidError(ack.error?.message ?? 'Bid rejected');
+      }
+    } finally {
+      setPendingBid(null);
+    }
+  };
 
   return (
     <div className="backdrop">
@@ -446,58 +477,46 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
           </div>
         </div>
 
-        <div className="row" style={{ gap: 6, marginBottom: 10, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
-          {[10, 50, 100].map((step) => {
-            const nextVal = Math.max(minimum, amount + step);
+        <div className="auction-quick-grid">
+          {auction.highestBid === null && (
+            <button
+              type="button"
+              className="primary auction-open-btn"
+              disabled={pendingBid !== null || myCash < auction.openingBid}
+              onClick={() => void placeBid(auction.openingBid)}
+            >
+              Bid <Coins value={auction.openingBid} size={13} />
+            </button>
+          )}
+          {AUCTION_STEPS.map((step) => {
+            const target = base + step;
+            const disabled = pendingBid !== null || target > myCash || isLeader;
             return (
               <button
                 key={step}
                 type="button"
-                className="compact-btn"
-                disabled={nextVal > myCash}
-                onClick={() => {
-                  playCoinStep();
-                  setAmount(nextVal);
-                }}
+                className="auction-step-btn"
+                disabled={disabled}
+                onClick={() => void placeBid(target)}
               >
-                +{step}
+                <span className="auction-step-delta">+{step}</span>
+                <Coins value={target} size={12} />
               </button>
             );
           })}
-          <button
-            type="button"
-            className="compact-btn"
-            disabled={myCash < minimum}
-            onClick={() => setAmount(minimum)}
-          >
-            Min ({minimum})
-          </button>
         </div>
 
-        <div className="row" style={{ gap: 8 }}>
-          <input
-            type="number"
-            min={minimum}
-            max={myCash}
-            value={amount}
-            onChange={(event) => setAmount(Number(event.target.value))}
-          />
-          <button
-            type="button"
-            className="primary"
-            style={{ flexShrink: 0, padding: '8px 18px' }}
-            disabled={!Number.isFinite(amount) || amount < minimum || amount > myCash}
-            onClick={() => void send({ type: 'BID', teamId: me.id, amount })}
-          >
-            Bid <Coins value={Number.isFinite(amount) ? amount : ''} size={13} />
-          </button>
-        </div>
-        {myCash < minimum ? (
+        {bidError && (
+          <p className="muted" style={{ color: 'var(--danger)', marginTop: 6 }}>{bidError}</p>
+        )}
+        {isLeader ? (
+          <p className="muted" style={{ color: '#4ade80' }}>You hold the highest bid!</p>
+        ) : myCash < minimum ? (
           <p className="muted" style={{ color: 'var(--danger)' }}>
             You need at least <Coins value={minimum} size={12} /> to bid (you hold <Coins value={myCash} size={12} />).
           </p>
         ) : (
-          <p className="muted">You hold <Coins value={myCash} size={12} />. A bid is reserved until the auction closes.</p>
+          <p className="muted">Tap a coin chip to bid immediately &middot; You hold <Coins value={myCash} size={12} />.</p>
         )}
         <Countdown deadline={auction.deadline} now={now} total={PHASE_SECONDS.auction} />
       </div>

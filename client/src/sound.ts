@@ -290,6 +290,20 @@ export function playWrongAnswer(): void {
   tone(165, 0.22, 'sawtooth', 0.048, 0.1, 125);
 }
 
+/** Crisp urgent countdown tick during the final 3 seconds of an auction. */
+export function playAuctionTick(secondsLeft: number): void {
+  if (!isSoundEnabled()) return;
+  const freq = secondsLeft <= 1 ? 1174.66 : 880;
+  tone(freq, 0.055, 'triangle', 0.045, 0);
+}
+
+/** Soft wooden gavel tap when an auction closes with no buyer. */
+export function playAuctionPassed(): void {
+  if (!isSoundEnabled()) return;
+  tone(180, 0.09, 'triangle', 0.075, 0, 95);
+  noiseBurst(0.025, 820, 1.5, 0.035, 0);
+}
+
 /** Plays the appropriate sound effect for a game event based on the viewer's role. */
 export function playEventSound(event: GameEvent, role: string, myTeamId?: string): void {
   if (!isSoundEnabled()) return;
@@ -319,6 +333,9 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
       return;
     case 'AUCTION_WON':
       playAuctionWon();
+      return;
+    case 'AUCTION_PASSED':
+      playAuctionPassed();
       return;
     case 'BOUGHT':
     case 'LICENCE_BOUGHT':
