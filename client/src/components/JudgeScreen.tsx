@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { COMBOS, STEP_MARKS, componentAt } from '@tm/shared';
 import { send } from '../socket.js';
+import { playJudgeStamp } from '../sound.js';
 import type { ClientSubmission, ClientView } from '../useGame.js';
 import { ComponentLogo } from './ComponentLogo.js';
 import { nameOf } from './Panels.js';
@@ -93,7 +94,10 @@ function ApprovalRow({
         <button
           type="button"
           className="primary"
-          onClick={() => void send({ type: 'JUDGE_APPROVE', judgeId, teamId: submission.teamId, index: submission.index })}
+          onClick={() => {
+            playJudgeStamp();
+            void send({ type: 'JUDGE_APPROVE', judgeId, teamId: submission.teamId, index: submission.index });
+          }}
         >
           Approve
         </button>

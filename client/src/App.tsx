@@ -9,7 +9,7 @@ import {
   teamInitials,
 } from './components/Board.js';
 import { describeEvent, EventLog } from './components/EventLog.js';
-import { playPurchase, playRentPaid, playTurnStart } from './sound.js';
+import { playEventSound } from './sound.js';
 import { Join } from './components/Join.js';
 import { ActiveModal, Countdown, DebtBanner } from './components/Modals.js';
 import { Coins } from './components/CoinIcon.js';
@@ -126,20 +126,18 @@ export function App(): JSX.Element {
     if (fresh.some((e) => e.type === 'DICE_ROLLED')) {
       setRollSeq((n) => n + 1);
     }
+    const role = session?.role ?? 'team';
+    const myTeamId = view.me?.id;
+    for (const event of fresh) {
+      playEventSound(event, role, myTeamId);
+    }
     const important = fresh.find((e) =>
       [
-        'TURN_STARTED', 'BOUGHT', 'RENT_PAID', 'TRADE_ACCEPTED', 'BANKRUPT', 'HACKATHON_WON',
+        'TURN_STARTED', 'BOUGHT', 'AUCTION_WON', 'RENT_PAID', 'TRADE_ACCEPTED', 'BANKRUPT', 'HACKATHON_WON',
         'CHANCE_DRAWN', 'QUEST_POSTED', 'QUEST_COMPLETED', 'ROOM_RESET',
       ].includes(e.type),
     );
     if (!important) return;
-    if (important.type === 'BOUGHT' || important.type === 'TRADE_ACCEPTED') {
-      playPurchase();
-    } else if (important.type === 'RENT_PAID') {
-      playRentPaid();
-    } else if (important.type === 'TURN_STARTED') {
-      playTurnStart();
-    }
     const msg =
       important.type === 'TURN_STARTED'
         ? `${nameOf(view, important.teamId).toUpperCase()}'S TURN`

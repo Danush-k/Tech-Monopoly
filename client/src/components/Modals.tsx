@@ -7,6 +7,7 @@ import {
   type PowerCard,
 } from '@tm/shared';
 import { send } from '../socket.js';
+import { playCoinStep } from '../sound.js';
 import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -336,7 +337,10 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
                 type="button"
                 className="compact-btn"
                 disabled={nextVal > myCash}
-                onClick={() => setAmount(nextVal)}
+                onClick={() => {
+                  playCoinStep();
+                  setAmount(nextVal);
+                }}
               >
                 +{step}
               </button>
