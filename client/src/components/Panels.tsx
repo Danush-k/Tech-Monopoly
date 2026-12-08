@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { componentAt } from '@tm/shared';
 import { emit } from '../socket.js';
-import { getVolume, isSoundEnabled, setSoundEnabled, setVolume } from '../sound.js';
+import {
+  getVolume,
+  isSoundEnabled,
+  playError,
+  playSend,
+  playUiClick,
+  playUiSelect,
+  setSoundEnabled,
+  setVolume,
+} from '../sound.js';
 import { BG_THEMES, applyBgTheme, getSavedBgTheme } from '../themes.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -24,9 +33,11 @@ export function ChatPanel({ view }: { view: ClientView }): JSX.Element {
     if (text.length === 0) return;
     const reply = await emit<{ ok: boolean; error?: string }>('chat', { text });
     if (reply?.ok) {
+      playSend();
       setDraft('');
       setChatError(null);
     } else {
+      playError();
       setChatError(reply?.error ?? 'Could not send');
     }
   };
@@ -77,9 +88,11 @@ export function InvitePanel({ view }: { view: ClientView }): JSX.Element {
   const copy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(inviteLink);
+      playUiClick();
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
+      playError();
       setCopied(false);
     }
   };
@@ -210,7 +223,10 @@ export function RightPanel({
           type="button"
           className="row full settings-toggle"
           aria-expanded={settingsOpen}
-          onClick={() => setSettingsOpen((v) => !v)}
+          onClick={() => {
+            playUiClick();
+            setSettingsOpen((v) => !v);
+          }}
         >
           <span>Settings</span>
           <span className="muted">{settingsOpen ? '▲' : '▼'}</span>
@@ -234,6 +250,7 @@ export function RightPanel({
                     aria-label={t.label}
                     aria-pressed={bgTheme === t.id}
                     onClick={() => {
+                      playUiSelect();
                       applyBgTheme(t.id);
                       setBgTheme(t.id);
                     }}
@@ -250,6 +267,8 @@ export function RightPanel({
                   const next = !soundOn;
                   setSoundEnabled(next);
                   setSoundOn(next);
+                  // Turning sound back on confirms itself so the level is audible.
+                  if (next) playUiSelect();
                 }}
               >
                 {soundOn ? 'On' : 'Off'}
@@ -270,6 +289,8 @@ export function RightPanel({
                     const next = Number(event.target.value);
                     setVolume(next);
                     setVolumeState(next);
+                    // A tick at the new level previews what the change sounds like.
+                    playUiClick();
                   }}
                 />
               </div>

@@ -7,7 +7,19 @@ import {
   type PowerCard,
 } from '@tm/shared';
 import { send } from '../socket.js';
-import { playAuctionTick, playCoinBid, playWrongAnswer } from '../sound.js';
+import {
+  playAuctionTick,
+  playCoinBid,
+  playError,
+  playMystery,
+  playPowerCard,
+  playTimeUp,
+  playUiClick,
+  playUiClose,
+  playUiOpen,
+  playWarning,
+  playWrongAnswer,
+} from '../sound.js';
 import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -29,6 +41,9 @@ export function Countdown({ deadline, now, total }: { deadline: number; now: num
     if (left >= 1 && left <= 5 && lastTickRef.current !== left) {
       lastTickRef.current = left;
       playAuctionTick(left);
+    } else if (left === 0 && lastTickRef.current !== 0) {
+      lastTickRef.current = 0;
+      playTimeUp();
     }
   }, [left]);
 
@@ -209,6 +224,7 @@ function QuestionModal({
 
   const submitAnswer = async (idx: number): Promise<void> => {
     if (!me || picked !== null || heldResult) return;
+    playUiClick();
     setPicked(idx);
     onPickOption?.(idx);
     await send({ type: 'ANSWER', teamId: me.id, option: idx });
@@ -275,7 +291,14 @@ function QuestionModal({
               {heldResult.correct ? '✓ Correct answer!' : '✕ Wrong answer!'}
             </p>
             {onDismissHold && (
-              <button type="button" className="compact-btn" onClick={onDismissHold}>
+              <button
+                type="button"
+                className="compact-btn"
+                onClick={() => {
+                  playUiClose();
+                  onDismissHold();
+                }}
+              >
                 Continue
               </button>
             )}
@@ -284,12 +307,24 @@ function QuestionModal({
           <>
             <div className="row" style={{ marginTop: 12 }}>
               {canHint && (
-                <button type="button" onClick={() => void send({ type: 'USE_HINT', teamId: me.id })}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPowerCard();
+                    void send({ type: 'USE_HINT', teamId: me.id });
+                  }}
+                >
                   Use Hint
                 </button>
               )}
               {canJailPass && (
-                <button type="button" onClick={() => void send({ type: 'USE_JAIL_PASS', teamId: me.id })}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPowerCard();
+                    void send({ type: 'USE_JAIL_PASS', teamId: me.id });
+                  }}
+                >
                   Use Jail Pass
                 </button>
               )}
@@ -319,6 +354,11 @@ function BuyModal({ view, now }: ModalProps): JSX.Element | null {
   const turn = view.turn;
   const index = turn?.resolveIndex;
   const component = index !== null && index !== undefined ? componentAt(index) : null;
+
+  useEffect(() => {
+    if (component) playUiOpen();
+  }, [component?.index]);
+
   if (!me || !turn || !component) return null;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
   const canAfford = myCash >= component.price;
@@ -335,14 +375,20 @@ function BuyModal({ view, now }: ModalProps): JSX.Element | null {
             type="button"
             className="deed-buy"
             disabled={!canAfford}
-            onClick={() => void send({ type: 'BUY', teamId: me.id })}
+            onClick={() => {
+              playUiClick();
+              void send({ type: 'BUY', teamId: me.id });
+            }}
           >
             Buy for <Coins value={component.price} size={13} />
           </button>
           <button
             type="button"
             className="deed-pass"
-            onClick={() => void send({ type: 'PASS_BUY', teamId: me.id })}
+            onClick={() => {
+              playUiClick();
+              void send({ type: 'PASS_BUY', teamId: me.id });
+            }}
           >
             Pass to auction
           </button>
@@ -358,6 +404,7 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
   const turn = view.turn;
   const index = turn?.resolveIndex;
   const component = index !== null && index !== undefined ? componentAt(index) : null;
+
   if (!me || !turn || !component) return null;
   const ownerId = view.properties[component.index]?.ownerId;
   const ownerTeam = ownerId ? view.teams.find((t) => t.id === ownerId) : undefined;
@@ -392,17 +439,26 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
         </p>
 
         <div className="options">
-          <button type="button" className="option primary" onClick={() => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'pay' })}>
+          <button type="button" className="option primary" onClick={() => {
+              playUiClick();
+              void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'pay' });
+            }}>
             Pay <Coins value={amount} size={13} /> &mdash; transfer rent &amp; receive a build licence
           </button>
-          <button type="button" className="option" onClick={() => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'duel' })}>
+          <button type="button" className="option" onClick={() => {
+              playUiClick();
+              void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'duel' });
+            }}>
             Duel &mdash; answer a question; wrong doubles the rent
           </button>
           <button
             type="button"
             className="option"
             disabled={!me.cards.includes('shield')}
-            onClick={() => void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'shield' })}
+            onClick={() => {
+              playUiClick();
+              void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'shield' });
+            }}
           >
             Shield &mdash; skip this rent{me.cards.includes('shield') ? '' : ' (you hold none)'}
           </button>
@@ -446,6 +502,7 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
     try {
       const ack = await send({ type: 'BID', teamId: me.id, amount: target });
       if (!ack.ok) {
+        playError();
         setBidError(ack.error?.message ?? 'Bid rejected');
       }
     } finally {
@@ -543,6 +600,12 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
 function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
+  const mysteryIndex = turn?.resolveIndex ?? null;
+
+  useEffect(() => {
+    if (mysteryIndex !== null) playMystery();
+  }, [mysteryIndex]);
+
   if (!me || !turn || turn.resolveIndex === null) return null;
   const tile = tileAt(turn.resolveIndex);
   const isBlackMarket = tile.kind === 'mystery' && tile.mystery === 'black_market';
@@ -574,11 +637,20 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
             type="button"
             className="primary"
             disabled={myCash < cost}
-            onClick={() => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: true })}
+            onClick={() => {
+              playUiClick();
+              void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: true });
+            }}
           >
             Pay <Coins value={cost} size={13} />
           </button>
-          <button type="button" onClick={() => void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: false })}>
+          <button
+            type="button"
+            onClick={() => {
+              playUiClose();
+              void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: false });
+            }}
+          >
             Walk away
           </button>
         </div>
@@ -596,6 +668,11 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
 function DiscardModal({ view, now }: ModalProps): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
+
+  useEffect(() => {
+    playUiOpen();
+  }, []);
+
   if (!me || !turn) return null;
   return (
     <div className="backdrop">
@@ -618,7 +695,10 @@ function DiscardModal({ view, now }: ModalProps): JSX.Element | null {
               key={`${card}-${i}`}
               type="button"
               className="option"
-              onClick={() => void send({ type: 'DISCARD_CARD', teamId: me.id, card: card as PowerCard })}
+              onClick={() => {
+                playUiClick();
+                void send({ type: 'DISCARD_CARD', teamId: me.id, card: card as PowerCard });
+              }}
             >
               {cardLabel(card)}
             </button>
@@ -634,6 +714,11 @@ function DiscardModal({ view, now }: ModalProps): JSX.Element | null {
 function RerollModal({ view, now }: ModalProps): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
+
+  useEffect(() => {
+    playPowerCard();
+  }, []);
+
   if (!me || !turn) return null;
   return (
     <div className="backdrop">
@@ -653,10 +738,23 @@ function RerollModal({ view, now }: ModalProps): JSX.Element | null {
           You rolled {turn.dice?.[0]} and {turn.dice?.[1]}. A Re-roll replaces it, and the second result is final.
         </p>
         <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="primary" onClick={() => void send({ type: 'USE_REROLL', teamId: me.id })}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              playUiClick();
+              void send({ type: 'USE_REROLL', teamId: me.id });
+            }}
+          >
             Use Re-roll
           </button>
-          <button type="button" onClick={() => void send({ type: 'KEEP_ROLL', teamId: me.id })}>
+          <button
+            type="button"
+            onClick={() => {
+              playUiClick();
+              void send({ type: 'KEEP_ROLL', teamId: me.id });
+            }}
+          >
             Keep this roll
           </button>
         </div>
@@ -714,7 +812,10 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
             <button
               type="button"
               className="compact-btn"
-              onClick={() => setMinimized(true)}
+              onClick={() => {
+                playUiClose();
+                setMinimized(true);
+              }}
               aria-label="Minimize hackathon challenge"
             >
               Hide
@@ -742,6 +843,7 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
                 className={`option${stateClass}`}
                 disabled={alreadyTried || hackathon.winnerId !== null}
                 onClick={() => {
+                  playUiClick();
                   setPicked(position);
                   void send({ type: 'HACKATHON_ANSWER', teamId: me.id, option: position });
                 }}
@@ -783,14 +885,24 @@ export function DebtBanner({
       </p>
       <div className="row" style={{ gap: 8, marginBottom: 10 }}>
         {onOpenTrade && (
-          <button type="button" className="primary" onClick={onOpenTrade}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              playUiOpen();
+              onOpenTrade();
+            }}
+          >
             Create Trade
           </button>
         )}
         <button
           type="button"
           className="danger"
-          onClick={() => void send({ type: 'DECLARE_BANKRUPTCY', teamId: me.id })}
+          onClick={() => {
+            playWarning();
+            void send({ type: 'DECLARE_BANKRUPTCY', teamId: me.id });
+          }}
         >
           Declare Bankruptcy
         </button>

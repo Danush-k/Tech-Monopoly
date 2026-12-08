@@ -8,6 +8,7 @@ import {
   STAGE_ORDER,
 } from '@tm/shared';
 import { emit, send } from '../socket.js';
+import { playError, playPause, playResume, playStamp, playTeamJoined, playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { nameOf } from './Panels.js';
 import { Coins } from './CoinIcon.js';
@@ -106,15 +107,34 @@ export function HostScreen({
               type="button"
               className="primary"
               disabled={!canStartPlay || playing < MIN_TEAMS_TO_START}
-              onClick={() => run({ type: 'START_PLAY' })}
+              onClick={() => {
+                playUiClick();
+                run({ type: 'START_PLAY' });
+              }}
             >
               Start play
             </button>
           )}
           {view.room.paused ? (
-            <button type="button" onClick={() => void send({ type: 'RESUME' })}>Resume</button>
+            <button
+              type="button"
+              onClick={() => {
+                playResume();
+                void send({ type: 'RESUME' });
+              }}
+            >
+              Resume
+            </button>
           ) : (
-            <button type="button" onClick={() => void send({ type: 'PAUSE' })}>Pause everything</button>
+            <button
+              type="button"
+              onClick={() => {
+                playPause();
+                void send({ type: 'PAUSE' });
+              }}
+            >
+              Pause everything
+            </button>
           )}
           <button
             type="button"
@@ -200,7 +220,10 @@ export function HostScreen({
               type="button"
               className="primary"
               disabled={maxTeams === view.room.settings.maxTeams}
-              onClick={() => run({ type: 'SET_MAX_TEAMS', maxTeams })}
+              onClick={() => {
+                playStamp();
+                run({ type: 'SET_MAX_TEAMS', maxTeams });
+              }}
             >
               Save
             </button>
@@ -220,7 +243,10 @@ export function HostScreen({
             type="button"
             className="primary full"
             style={{ marginTop: 6 }}
-            onClick={() => void send({ type: 'SET_CHANGE_REQUEST', text: changeText })}
+            onClick={() => {
+              playStamp();
+              void send({ type: 'SET_CHANGE_REQUEST', text: changeText });
+            }}
           >
             Publish to every team
           </button>
@@ -241,9 +267,11 @@ export function HostScreen({
                 const id = teamId.trim();
                 const ack = await send({ type: 'ADD_TEAM', teamId: id, name: teamName.trim() || id });
                 if (!ack.ok) {
+                  playError();
                   setPinNote(ack.error?.message ?? 'Could not add that team');
                   return;
                 }
+                playTeamJoined();
                 const pinned = await emit<{ ok: boolean; error?: string }>('team:pin', { teamId: id, pin: teamPin.trim() });
                 setPinNote(pinned.ok ? `${id} can sign in with that PIN.` : (pinned.error ?? 'PIN not set'));
                 setTeamId('');
@@ -268,7 +296,13 @@ export function HostScreen({
               )}
             </span>
             {team.status === 'removed' ? (
-              <button type="button" onClick={() => void send({ type: 'READMIT_TEAM', teamId: team.id })}>
+              <button
+                type="button"
+                onClick={() => {
+                  playTeamJoined();
+                  void send({ type: 'READMIT_TEAM', teamId: team.id });
+                }}
+              >
                 Re-admit
               </button>
             ) : (
@@ -311,7 +345,10 @@ export function HostScreen({
           className="full"
           style={{ marginTop: 6 }}
           disabled={target === '' || detail.trim() === ''}
-          onClick={() => void send({ type: 'HOST_ADJUST_CASH', teamId: target, delta, detail })}
+          onClick={() => {
+            playStamp();
+            void send({ type: 'HOST_ADJUST_CASH', teamId: target, delta, detail });
+          }}
         >
           Apply and record in the ledger
         </button>

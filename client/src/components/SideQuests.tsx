@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SIDE_QUEST_MAX_OPEN, SIDE_QUEST_MAX_REWARD, SIDE_QUEST_MIN_REWARD, SIDE_QUEST_TEXT_MAX_LENGTH } from '@tm/shared';
 import { send } from '../socket.js';
+import { playCancel, playError, playQuestPosted, playSend, playStamp } from '../sound.js';
 import type { ClientView, SideQuest } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
 import { nameOf } from './Panels.js';
@@ -29,9 +30,11 @@ export function TeamQuests({ view }: { view: ClientView }): JSX.Element | null {
                   className={claimed ? '' : 'primary'}
                   disabled={claimed}
                   onClick={() =>
-                    void send({ type: 'CLAIM_QUEST', teamId: me.id, questId: quest.id }).then((ack) =>
-                      setNote(ack.ok ? 'Claim sent. The host will check it.' : (ack.error?.message ?? 'Could not claim')),
-                    )
+                    void send({ type: 'CLAIM_QUEST', teamId: me.id, questId: quest.id }).then((ack) => {
+                      if (ack.ok) playSend();
+                      else playError();
+                      setNote(ack.ok ? 'Claim sent. The host will check it.' : (ack.error?.message ?? 'Could not claim'));
+                    })
                   }
                 >
                   {claimed ? 'Waiting for host' : 'We did it'}
@@ -94,6 +97,7 @@ export function HostQuests({ view }: { view: ClientView }): JSX.Element {
           disabled={!playing || text.trim() === '' || open.length >= SIDE_QUEST_MAX_OPEN}
           title={playing ? undefined : 'Side quests run during PLAY'}
           onClick={() => {
+            playQuestPosted();
             run({ type: 'POST_QUEST', text, reward });
             setText('');
           }}
@@ -119,10 +123,23 @@ export function HostQuests({ view }: { view: ClientView }): JSX.Element {
               <div key={teamId} className="row" style={{ gap: 6 }}>
                 <span>{nameOf(view, teamId)} says they did it</span>
                 <span className="row" style={{ gap: 4 }}>
-                  <button type="button" className="primary" onClick={() => run({ type: 'AWARD_QUEST', questId: quest.id, teamId })}>
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => {
+                      playStamp();
+                      run({ type: 'AWARD_QUEST', questId: quest.id, teamId });
+                    }}
+                  >
                     Award
                   </button>
-                  <button type="button" onClick={() => run({ type: 'REJECT_QUEST_CLAIM', questId: quest.id, teamId })}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playCancel();
+                      run({ type: 'REJECT_QUEST_CLAIM', questId: quest.id, teamId });
+                    }}
+                  >
                     Not yet
                   </button>
                 </span>
@@ -143,11 +160,21 @@ export function HostQuests({ view }: { view: ClientView }): JSX.Element {
             <button
               type="button"
               disabled={!awardTo[quest.id]}
-              onClick={() => run({ type: 'AWARD_QUEST', questId: quest.id, teamId: awardTo[quest.id]! })}
+              onClick={() => {
+                playStamp();
+                run({ type: 'AWARD_QUEST', questId: quest.id, teamId: awardTo[quest.id]! });
+              }}
             >
               Award
             </button>
-            <button type="button" className="danger" onClick={() => run({ type: 'CANCEL_QUEST', questId: quest.id })}>
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                playCancel();
+                run({ type: 'CANCEL_QUEST', questId: quest.id });
+              }}
+            >
               Cancel quest
             </button>
           </div>

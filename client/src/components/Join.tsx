@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { emit } from '../socket.js';
+import { playError, playTeamJoined, playUiSelect, unlockAudio } from '../sound.js';
 import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 import { Die } from './DieSvg.js';
 
@@ -32,14 +33,18 @@ export function Join({
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
+    // The sign-in press is the first gesture, so it is where audio unlocks.
+    unlockAudio();
     setBusy(true);
-    await onSignIn({
+    const ok = await onSignIn({
       role,
       roomId,
       ...(role === 'team' ? { teamId } : {}),
       ...(role === 'judge' ? { name: judgeName } : {}),
       secret,
     });
+    if (ok) playTeamJoined();
+    else playError();
     setBusy(false);
   };
 
@@ -73,7 +78,10 @@ export function Join({
                 type="button"
                 className={`room-pill${roomId === room.id ? ' active' : ''}${room.practice ? ' practice' : ''}`}
                 title={room.practice ? 'A short practice game that never counts in the results' : undefined}
-                onClick={() => setRoomId(room.id)}
+                onClick={() => {
+                  playUiSelect();
+                  setRoomId(room.id);
+                }}
               >
                 {room.practice ? 'Practice' : `Room ${room.id}`}
               </button>
@@ -144,7 +152,10 @@ export function Join({
               key={value}
               type="button"
               className={`role-chip${role === value ? ' active' : ''}`}
-              onClick={() => setRole(value)}
+              onClick={() => {
+                playUiSelect();
+                setRole(value);
+              }}
             >
               {label}
             </button>

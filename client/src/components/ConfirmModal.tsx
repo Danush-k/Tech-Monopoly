@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { playUiClick, playUiClose, playUiOpen, playWarning } from '../sound.js';
 import { useFocusTrap } from '../useFocusTrap.js';
 
 interface ConfirmModalProps {
@@ -24,16 +25,31 @@ export function ConfirmModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(modalRef);
 
+  // The dialog owns its own cues, so every caller gets them for free.
+  useEffect(() => {
+    if (danger) playWarning();
+    else playUiOpen();
+  }, [danger]);
+
+  const cancel = (): void => {
+    playUiClose();
+    onCancel();
+  };
+  const confirm = (): void => {
+    playUiClick();
+    onConfirm();
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === 'Escape') cancel();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onCancel]);
 
   return (
-    <div className="backdrop" onClick={onCancel}>
+    <div className="backdrop" onClick={cancel}>
       <div
         ref={modalRef}
         className="modal bankrupt-modal"
@@ -46,7 +62,7 @@ export function ConfirmModal({
           type="button"
           className="modal-close-x"
           aria-label="Close"
-          onClick={onCancel}
+          onClick={cancel}
         >
           &times;
         </button>
@@ -58,14 +74,14 @@ export function ConfirmModal({
             type="button"
             className={danger ? 'bankrupt-confirm-btn' : 'primary'}
             style={danger ? undefined : { padding: '8px 20px', borderRadius: 8, fontWeight: 700 }}
-            onClick={onConfirm}
+            onClick={confirm}
           >
             {confirmLabel}
           </button>
           <button
             type="button"
             className="bankrupt-cancel-btn"
-            onClick={onCancel}
+            onClick={cancel}
           >
             Cancel
           </button>

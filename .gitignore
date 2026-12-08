@@ -13,3 +13,4 @@ data/*.sqlite-shm
 server/data/
 client/dist-types/
 *.tsbuildinfo
+.firebase/

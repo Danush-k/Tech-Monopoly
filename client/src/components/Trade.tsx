@@ -7,6 +7,14 @@ import {
   type TradeSide,
 } from '@tm/shared';
 import { send } from '../socket.js';
+import {
+  playCancel,
+  playError,
+  playSend,
+  playUiClick,
+  playUiOpen,
+  playUiSelect,
+} from '../sound.js';
 import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -79,8 +87,13 @@ export function TradeComposer({
             to: theirs,
             note,
           });
-      if (ack.ok) onClose();
-      else setError(ack.error?.message ?? 'The server refused that offer');
+      if (ack.ok) {
+        playSend();
+        onClose();
+      } else {
+        playError();
+        setError(ack.error?.message ?? 'The server refused that offer');
+      }
     } finally {
       setSending(false);
     }
@@ -89,7 +102,12 @@ export function TradeComposer({
   return (
     <div className="backdrop" onClick={onClose}>
       <div ref={modalRef} className="modal trade-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="trade-close" aria-label="Close" onClick={onClose}>
+        <button
+          type="button"
+          className="trade-close"
+          aria-label="Close"
+          onClick={onClose}
+        >
           &times;
         </button>
         <h3 style={{ textAlign: 'center', margin: '0 0 18px' }}>
@@ -177,7 +195,10 @@ export function TradeComposer({
             className={`trade-note-btn${showNote ? ' active' : ''}`}
             title="Add a note"
             aria-label="Toggle trade note"
-            onClick={() => setShowNote((v) => !v)}
+            onClick={() => {
+              playUiClick();
+              setShowNote((v) => !v);
+            }}
           >
             💬
           </button>
@@ -287,7 +308,10 @@ function SideEditor({
               key={index}
               type="button"
               className={`trade-item-pill${selected ? ' selected' : ''}`}
-              onClick={() => toggle(index)}
+              onClick={() => {
+                playUiSelect();
+                toggle(index);
+              }}
             >
               <span className="row" style={{ gap: 6, justifyContent: 'flex-start' }}>
                 <ComponentLogo index={index} size={18} />
@@ -307,7 +331,10 @@ function SideEditor({
               key={`${card}-${i}`}
               type="button"
               className={`trade-item-pill${isChecked ? ' selected' : ''}`}
-              onClick={() => toggleCard(card, isChecked)}
+              onClick={() => {
+                playUiSelect();
+                toggleCard(card, isChecked);
+              }}
             >
               <span>🃏 {cardLabel(card)}</span>
               <Coins value={100} size={12} />
@@ -347,7 +374,12 @@ export function TradeInbox({
       >
         <div className="row">
           <h3 style={{ margin: 0 }}>Open trades</h3>
-          <button type="button" onClick={onClose}>Close</button>
+          <button
+            type="button"
+            onClick={onClose}
+          >
+            Close
+          </button>
         </div>
         {live.length === 0 && <p className="muted">Nothing on the table.</p>}
         {live.map((trade) => {
@@ -386,13 +418,21 @@ export function TradeInbox({
               <div className="row" style={{ justifyContent: 'flex-start', gap: 8, marginTop: 6 }}>
                 {iRespond && !trade.broadcast && (
                   <>
-                    <button type="button" className="primary" onClick={() => void send({ type: 'ACCEPT_TRADE', teamId: me.id, threadId: trade.id })}>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => {
+                        playUiClick();
+                        void send({ type: 'ACCEPT_TRADE', teamId: me.id, threadId: trade.id });
+                      }}
+                    >
                       Accept
                     </button>
                     {onCounter && (
                       <button
                         type="button"
                         onClick={() => {
+                          playUiOpen();
                           onClose();
                           onCounter(trade.id);
                         }}
@@ -400,7 +440,13 @@ export function TradeInbox({
                         Counter
                       </button>
                     )}
-                    <button type="button" onClick={() => void send({ type: 'REJECT_TRADE', teamId: me.id, threadId: trade.id })}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playCancel();
+                        void send({ type: 'REJECT_TRADE', teamId: me.id, threadId: trade.id });
+                      }}
+                    >
                       Reject
                     </button>
                   </>
@@ -409,13 +455,22 @@ export function TradeInbox({
                   <button
                     type="button"
                     className="primary"
-                    onClick={() => void send({ type: 'BROADCAST_RESPOND', teamId: me.id, threadId: trade.id, cash: trade.to.cash, accepted: true })}
+                    onClick={() => {
+                      playSend();
+                      void send({ type: 'BROADCAST_RESPOND', teamId: me.id, threadId: trade.id, cash: trade.to.cash, accepted: true });
+                    }}
                   >
                     Offer <Coins value={trade.to.cash} size={13} />
                   </button>
                 )}
                 {trade.fromTeamId === me.id && (
-                  <button type="button" onClick={() => void send({ type: 'CANCEL_TRADE', teamId: me.id, threadId: trade.id })}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playCancel();
+                      void send({ type: 'CANCEL_TRADE', teamId: me.id, threadId: trade.id });
+                    }}
+                  >
                     Cancel
                   </button>
                 )}
@@ -427,7 +482,10 @@ export function TradeInbox({
                       <span>{nameOf(view, response.teamId)} offers <Coins value={response.cash} size={13} /></span>
                       <button
                         type="button"
-                        onClick={() => void send({ type: 'BROADCAST_PICK', teamId: me.id, threadId: trade.id, responderId: response.teamId })}
+                        onClick={() => {
+                          playUiClick();
+                          void send({ type: 'BROADCAST_PICK', teamId: me.id, threadId: trade.id, responderId: response.teamId });
+                        }}
                       >
                         Take it
                       </button>

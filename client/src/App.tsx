@@ -9,7 +9,18 @@ import {
   teamInitials,
 } from './components/Board.js';
 import { describeEvent, EventLog } from './components/EventLog.js';
-import { playAuctionTick, playEventSound, unlockAudio } from './sound.js';
+import {
+  playAuctionTick,
+  playChatMessage,
+  playError,
+  playEventSounds,
+  playTimeUp,
+  playUiClick,
+  playUiClose,
+  playUiOpen,
+  playUiSelect,
+  unlockAudio,
+} from './sound.js';
 import { Join } from './components/Join.js';
 import { ActiveModal, Countdown, DebtBanner } from './components/Modals.js';
 import { Coins } from './components/CoinIcon.js';
@@ -89,6 +100,7 @@ export function App(): JSX.Element {
   const [answerFeedback, setAnswerFeedback] = useState<{ id: number; correct: boolean; text: string } | null>(null);
   const answerSeqRef = useRef(0);
   const seenLogRef = useRef(0);
+  const logSeededRef = useRef(false);
 
   const [rollSeq, setRollSeq] = useState(0);
   const [diceRolling, setDiceRolling] = useState(false);
@@ -133,6 +145,13 @@ export function App(): JSX.Element {
       seenLogRef.current = log.length;
       return;
     }
+    // History already in the room when this client connects is not news: it
+    // must not fire a burst of cues, toasts or dice animations on entry.
+    if (!logSeededRef.current) {
+      logSeededRef.current = true;
+      seenLogRef.current = log.length;
+      return;
+    }
     const fresh = log.slice(seenLogRef.current);
     seenLogRef.current = log.length;
     if (fresh.some((e) => e.type === 'DICE_ROLLED')) {
@@ -140,9 +159,7 @@ export function App(): JSX.Element {
     }
     const role = session?.role ?? 'team';
     const myTeamId = view.me?.id;
-    for (const event of fresh) {
-      playEventSound(event, role, myTeamId);
-    }
+    playEventSounds(fresh, role, myTeamId);
     const answered = fresh.find((e) => e.type === 'ANSWERED');
     if (answered && answered.type === 'ANSWERED' && (role === 'spectator' || answered.teamId === myTeamId)) {
       const who = answered.teamId === myTeamId ? '' : `${nameOf(view, answered.teamId)}: `;
@@ -178,6 +195,7 @@ export function App(): JSX.Element {
   // Chat already in the room when this screen opens is not "unread"; nor is
   // anything that arrives while the chat drawer is open.
   const chatSeeded = useRef(false);
+  const knownChatRef = useRef(0);
   const chatCount = view?.chat.length ?? 0;
   useEffect(() => {
     if (!view) return;
@@ -186,6 +204,21 @@ export function App(): JSX.Element {
       setSeenChat(chatCount);
     }
   }, [view, chatCount, drawer]);
+
+  // A chat message from anyone else pings, even with the drawer closed.
+  useEffect(() => {
+    if (!view) return;
+    if (!chatSeeded.current || chatCount <= knownChatRef.current) {
+      knownChatRef.current = chatCount;
+      return;
+    }
+    const arrived = view.chat.slice(knownChatRef.current);
+    knownChatRef.current = chatCount;
+    const mine = view.me?.id ?? null;
+    if (arrived.some((m) => m.teamId !== mine)) {
+      playChatMessage();
+    }
+  }, [view, chatCount]);
 
   const isPaused = view?.room.paused ?? false;
   useEffect(() => {
@@ -244,6 +277,9 @@ export function App(): JSX.Element {
     if (turnEndSecsLeft >= 1 && turnEndSecsLeft <= 5 && turnEndTickRef.current !== turnEndSecsLeft) {
       turnEndTickRef.current = turnEndSecsLeft;
       playAuctionTick(turnEndSecsLeft);
+    } else if (turnEndSecsLeft === 0 && turnEndTickRef.current !== 0) {
+      turnEndTickRef.current = 0;
+      playTimeUp();
     }
   }, [canEndTurn, turnEndSecsLeft]);
 
@@ -253,6 +289,7 @@ export function App(): JSX.Element {
     const ack = await send(command);
     setActionBusy(false);
     if (!ack.ok && ack.error?.message) {
+      playError();
       setActionError(ack.error.message);
     }
   }, []);
@@ -277,10 +314,14 @@ export function App(): JSX.Element {
     return () => window.removeEventListener('keydown', onKey);
   }, [canRoll, canRollAgain, canEndTurn, actionBusy, me, selectedTile, showComposer, showInbox, showManage, runAction]);
 
-  const handleSelectTile = useCallback(
-    (index: number) => setSelectedTile((prev) => (prev === index ? null : index)),
-    [],
-  );
+  const handleSelectTile = useCallback((index: number) => {
+    setSelectedTile((prev) => {
+      const next = prev === index ? null : index;
+      if (next === null) playUiClose();
+      else playUiOpen();
+      return next;
+    });
+  }, []);
 
   if (!session) return <Join onSignIn={signIn} error={error} />;
 
@@ -368,7 +409,10 @@ export function App(): JSX.Element {
               type="button"
               className={`nav-item${tab === entry.id ? ' active' : ''}`}
               aria-current={tab === entry.id ? 'page' : undefined}
-              onClick={() => setTab(entry.id)}
+              onClick={() => {
+                playUiClick();
+                setTab(entry.id);
+              }}
             >
               <NavIcon name={entry.id} />
               {entry.label}
@@ -380,7 +424,12 @@ export function App(): JSX.Element {
             className={`nav-item${drawer === 'chat' ? ' active' : ''}`}
             aria-expanded={drawer === 'chat'}
             onClick={() => {
-              setDrawer((d) => (d === 'chat' ? null : 'chat'));
+              setDrawer((d) => {
+                const next = d === 'chat' ? null : 'chat';
+                if (next === null) playUiClose();
+                else playUiOpen();
+                return next;
+              });
               setSeenChat(view.chat.length);
             }}
           >
@@ -392,7 +441,14 @@ export function App(): JSX.Element {
             type="button"
             className={`nav-item${drawer === 'invite' ? ' active' : ''}`}
             aria-expanded={drawer === 'invite'}
-            onClick={() => setDrawer((d) => (d === 'invite' ? null : 'invite'))}
+            onClick={() =>
+              setDrawer((d) => {
+                const next = d === 'invite' ? null : 'invite';
+                if (next === null) playUiClose();
+                else playUiOpen();
+                return next;
+              })
+            }
           >
             <NavIcon name="invite" />
             Invite
@@ -404,7 +460,15 @@ export function App(): JSX.Element {
         </nav>
         {drawer && (
           <aside className="drawer" aria-label={drawer === 'chat' ? 'Chat' : 'Invite teams'}>
-            <button type="button" className="drawer-close" aria-label="Close panel" onClick={() => setDrawer(null)}>
+            <button
+              type="button"
+              className="drawer-close"
+              aria-label="Close panel"
+              onClick={() => {
+                playUiClose();
+                setDrawer(null);
+              }}
+            >
               &times;
             </button>
             {drawer === 'chat' ? <ChatPanel view={view} /> : <InvitePanel view={view} />}
@@ -517,7 +581,10 @@ export function App(): JSX.Element {
             type="button"
             className="primary cta-btn"
             disabled={actionBusy || view.teams.filter((t) => t.status !== 'removed').length < MIN_TEAMS_TO_START}
-            onClick={() => void runAction({ type: 'START_PLAY' })}
+            onClick={() => {
+              playUiClick();
+              void runAction({ type: 'START_PLAY' });
+            }}
           >
             {actionBusy ? 'Starting...' : 'Start game'}
           </button>
@@ -564,6 +631,7 @@ export function App(): JSX.Element {
                       className={`swatch${current === colour ? ' selected' : ''}${usedByOther ? ' taken' : ''}`}
                       style={{ background: colour }}
                       onClick={() => {
+                        playUiSelect();
                         saveAppearance(me.id, colour);
                         setMyColour(colour);
                       }}
@@ -578,6 +646,7 @@ export function App(): JSX.Element {
                 className="primary"
                 disabled={isTaken}
                 onClick={() => {
+                  playUiClick();
                   saveAppearance(me.id, current);
                   setMyColour(current);
                   setColourConfirmed(true);
@@ -601,6 +670,7 @@ export function App(): JSX.Element {
               type="button"
               style={{ padding: '2px 8px', fontSize: 11 }}
               onClick={() => {
+                playUiClick();
                 setColourConfirmed(false);
                 try {
                   localStorage.removeItem(`tm.colourConfirmed.${session.roomId}.${me.id}`);
@@ -633,7 +703,14 @@ export function App(): JSX.Element {
                     <NavIcon name="dice" />
                     {canRollAgain ? 'Roll again' : 'Roll dice'}
                   </button>
-                  <button type="button" className="action" onClick={() => setShowComposer(true)}>
+                  <button
+                    type="button"
+                    className="action"
+                    onClick={() => {
+                      playUiOpen();
+                      setShowComposer(true);
+                    }}
+                  >
                     <NavIcon name="trade" />
                     Trade
                     {incomingTrades > 0 && <span className="nav-badge">{incomingTrades}</span>}
@@ -641,7 +718,10 @@ export function App(): JSX.Element {
                   <button
                     type="button"
                     className={`action${inDebt ? ' ready' : ''}`}
-                    onClick={() => setShowManage(true)}
+                    onClick={() => {
+                      playUiOpen();
+                      setShowManage(true);
+                    }}
                   >
                     <NavIcon name="properties" />
                     Properties
@@ -667,10 +747,25 @@ export function App(): JSX.Element {
         )}
       </Board>
 
-      <RightPanel view={view} onViewTrade={() => setShowInbox(true)} onSelectTile={handleSelectTile} />
+      <RightPanel
+        view={view}
+        onViewTrade={() => {
+          playUiOpen();
+          setShowInbox(true);
+        }}
+        onSelectTile={handleSelectTile}
+      />
 
       {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} lastAnswer={answerFeedback} />}
-      {showManage && <ManageModal view={view} onClose={() => setShowManage(false)} />}
+      {showManage && (
+        <ManageModal
+          view={view}
+          onClose={() => {
+            playUiClose();
+            setShowManage(false);
+          }}
+        />
+      )}
       {confirmRestart && (
         <ConfirmModal
           title="Start a fresh game?"
@@ -690,6 +785,7 @@ export function App(): JSX.Element {
           view={view}
           threadId={counterThreadId}
           onClose={() => {
+            playUiClose();
             setShowComposer(false);
             setCounterThreadId(undefined);
           }}
@@ -702,7 +798,10 @@ export function App(): JSX.Element {
             setCounterThreadId(threadId);
             setShowComposer(true);
           }}
-          onClose={() => setShowInbox(false)}
+          onClose={() => {
+            playUiClose();
+            setShowInbox(false);
+          }}
         />
       )}
       </div>
@@ -752,7 +851,10 @@ function Tabs({
           key={entry.id}
           type="button"
           className={`tab${current === entry.id ? ' active' : ''}`}
-          onClick={() => onChange(entry.id)}
+          onClick={() => {
+            playUiClick();
+            onChange(entry.id);
+          }}
         >
           {entry.label}
         </button>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { COMBOS, STEP_MARKS, componentAt } from '@tm/shared';
 import { send } from '../socket.js';
-import { playJudgeStamp } from '../sound.js';
+import { playJudgeStamp, playReturned, playStamp, playUiClick } from '../sound.js';
 import type { ClientSubmission, ClientView } from '../useGame.js';
 import { ComponentLogo } from './ComponentLogo.js';
 import { nameOf } from './Panels.js';
@@ -109,9 +109,10 @@ function ApprovalRow({
         <button
           type="button"
           disabled={comment.trim().length === 0}
-          onClick={() =>
-            void send({ type: 'JUDGE_RETURN', judgeId, teamId: submission.teamId, index: submission.index, comment })
-          }
+          onClick={() => {
+            playReturned();
+            void send({ type: 'JUDGE_RETURN', judgeId, teamId: submission.teamId, index: submission.index, comment });
+          }}
         >
           Return
         </button>
@@ -181,7 +182,8 @@ function ScoreCard({
         <button
           type="button"
           className="primary"
-          onClick={() =>
+          onClick={() => {
+            playStamp();
             void send({
               type: 'JUDGE_SCORE',
               judgeId,
@@ -189,8 +191,8 @@ function ScoreCard({
               index: submission.index,
               marks: marks as never,
               passTestYes: passed,
-            })
-          }
+            });
+          }}
         >
           Save marks
         </button>
@@ -222,9 +224,10 @@ function TeamMarks({ view, judgeId }: { view: ClientView; judgeId: string }): JS
                 <input
                   type="number" min={0} max={20} style={{ width: 80 }}
                   defaultValue={scoring?.changeMarks ?? 0}
-                  onBlur={(event) =>
-                    void send({ type: 'JUDGE_CHANGE_SCORE', judgeId, teamId: team.id, marks: Number(event.target.value) })
-                  }
+                  onBlur={(event) => {
+                    playUiClick();
+                    void send({ type: 'JUDGE_CHANGE_SCORE', judgeId, teamId: team.id, marks: Number(event.target.value) });
+                  }}
                 />
               </div>
               <div className="row">
@@ -232,9 +235,10 @@ function TeamMarks({ view, judgeId }: { view: ClientView; judgeId: string }): JS
                 <input
                   type="number" min={0} max={team.twistCount} style={{ width: 80 }}
                   defaultValue={scoring?.twistsVerified ?? 0}
-                  onBlur={(event) =>
-                    void send({ type: 'JUDGE_VERIFY_TWIST', judgeId, teamId: team.id, count: Number(event.target.value) })
-                  }
+                  onBlur={(event) => {
+                    playUiClick();
+                    void send({ type: 'JUDGE_VERIFY_TWIST', judgeId, teamId: team.id, count: Number(event.target.value) });
+                  }}
                 />
               </div>
               <div className="row">
@@ -242,9 +246,10 @@ function TeamMarks({ view, judgeId }: { view: ClientView; judgeId: string }): JS
                 <input
                   type="number" min={0} max={10} style={{ width: 80 }}
                   defaultValue={scoring?.demoMarks ?? 0}
-                  onBlur={(event) =>
-                    void send({ type: 'JUDGE_DEMO_SCORE', judgeId, teamId: team.id, marks: Number(event.target.value) })
-                  }
+                  onBlur={(event) => {
+                    playUiClick();
+                    void send({ type: 'JUDGE_DEMO_SCORE', judgeId, teamId: team.id, marks: Number(event.target.value) });
+                  }}
                 />
               </div>
               <p className="muted" style={{ margin: '8px 0 4px' }}>Combos working as one flow (15 each, two count)</p>
@@ -257,15 +262,17 @@ function TeamMarks({ view, judgeId }: { view: ClientView; judgeId: string }): JS
                     type="checkbox"
                     style={{ width: 'auto' }}
                     checked={scoring?.combosConfirmed.includes(combo.id) ?? false}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      if (event.target.checked) playStamp();
+                      else playUiClick();
                       void send({
                         type: 'JUDGE_CONFIRM_COMBO',
                         judgeId,
                         teamId: team.id,
                         comboId: combo.id,
                         confirmed: event.target.checked,
-                      })
-                    }
+                      });
+                    }}
                   />
                 </label>
               ))}

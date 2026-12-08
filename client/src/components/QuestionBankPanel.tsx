@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Question } from '@tm/shared';
 import { send } from '../socket.js';
+import { playError, playStamp } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 
 /**
@@ -21,12 +22,15 @@ export function QuestionBankPanel({ view }: { view: ClientView }): JSX.Element |
     try {
       parsed = JSON.parse(await file.text());
     } catch {
+      playError();
       setNote({ ok: false, text: `${file.name} is not valid JSON.` });
       return;
     }
     setBusy(true);
     const ack = await send({ type: 'LOAD_QUESTIONS', questions: parsed as Question[] });
     setBusy(false);
+    if (ack.ok) playStamp();
+    else playError();
     setNote(
       ack.ok
         ? { ok: true, text: `Loaded ${Array.isArray(parsed) ? parsed.length : 0} questions from ${file.name}.` }

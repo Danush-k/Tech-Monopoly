@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { componentAt, mortgageReceive, redeemCost } from '@tm/shared';
 import { send } from '../socket.js';
+import { playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
 import { ConfirmModal } from './ConfirmModal.js';
@@ -60,7 +61,10 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
                     <button
                       type="button"
                       disabled={!ownTurnEnd || inDebt || cash < rCost}
-                      onClick={() => void send({ type: 'REDEEM', teamId: me.id, index: property.index })}
+                      onClick={() => {
+                        playUiClick();
+                        void send({ type: 'REDEEM', teamId: me.id, index: property.index });
+                      }}
                     >
                       Redeem &minus;{rCost}
                     </button>

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { PASS_START_BONUS, componentAt, licencePrice, mortgageReceive, redeemCost, tileAt } from '@tm/shared';
 import { send } from '../socket.js';
+import { playMortgage, playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
 import { PropertyCard } from './PropertyCard.js';
@@ -92,6 +93,7 @@ export function TileCard({
               title={canMortgage ? 'Mortgage this component for coins' : 'Available on your turn or while settling debt'}
               onClick={() => {
                 if (!me) return;
+                playMortgage();
                 void send({ type: 'MORTGAGE', teamId: me.id, index });
                 onClose();
               }}
@@ -112,6 +114,7 @@ export function TileCard({
               title={canRedeem ? 'Pay mortgage amount to regain this component' : 'Available on your turn with enough coins'}
               onClick={() => {
                 if (!me) return;
+                playUiClick();
                 void send({ type: 'REDEEM', teamId: me.id, index });
                 onClose();
               }}
@@ -124,6 +127,7 @@ export function TileCard({
               type="button"
               className="deed-buy"
               onClick={() => {
+                playUiClick();
                 void send({ type: 'BUY_LICENCE', teamId: me.id, index });
                 onClose();
               }}

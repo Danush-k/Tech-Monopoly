@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { COMPONENTS, PRODUCT_PLAN_MAX_LENGTH, componentAt } from '@tm/shared';
 import { send } from '../socket.js';
+import { playError, playSend } from '../sound.js';
 import type { ClientSubmission, ClientView } from '../useGame.js';
 import { ComponentLogo } from './ComponentLogo.js';
 
@@ -57,6 +58,8 @@ function ProductPlanPanel({ view }: { view: ClientView }): JSX.Element | null {
 
   const submit = async (): Promise<void> => {
     const reply = await send({ type: 'SUBMIT_PRODUCT_PLAN', teamId: me.id, plan: text });
+    if (reply.ok) playSend();
+    else playError();
     setNote(reply.ok ? 'Plan sent. You can edit and send again until PLANNING ends.' : (reply.error?.message ?? 'Plan not sent'));
   };
 
@@ -128,6 +131,8 @@ function SubmissionCard({
 
   const sendPlanDesign = async (): Promise<void> => {
     const ack = await send({ type: 'SUBMIT_PLAN_DESIGN', teamId: me.id, index, plan, design });
+    if (ack.ok) playSend();
+    else playError();
     setError(ack.ok ? null : (ack.error?.message ?? 'Refused'));
   };
 
@@ -141,6 +146,8 @@ function SubmissionCard({
       testNormal,
       testFailure,
     });
+    if (ack.ok) playSend();
+    else playError();
     setError(ack.ok ? null : (ack.error?.message ?? 'Refused'));
   };
 
