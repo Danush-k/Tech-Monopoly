@@ -39,7 +39,7 @@ const DEFAULT_FIREBASE_CONFIG = {
   measurementId: 'G-LJHD5C2BMG',
 };
 
-const DEFAULT_HOST_CODE = import.meta.env['VITE_TM_HOST_CODE'] || 'host@ssn';
+const DEFAULT_HOST_CODE = import.meta.env['VITE_TM_HOST_CODE'] || 'host';
 const DEFAULT_JUDGE_CODE = import.meta.env['VITE_TM_JUDGE_CODE'] || 'judge';
 const DEFAULT_ORGANISER_CODE = import.meta.env['VITE_TM_ORGANISER_CODE'] || 'organiser';
 
@@ -392,193 +392,51 @@ class FirebaseSocketAdapter {
   async emitRequest<T>(event: string, payload: unknown): Promise<T> {
     if (event === 'rooms') {
       await this.ensureDefaultRooms();
-      const [roomsSnap, credsSnap] = await Promise.all([
-        get(ref(this.db, 'rooms')),
-        get(ref(this.db, 'credentials')),
-      ]);
-      const raw = (roomsSnap.val() as Record<string, { snapshot?: { stateJson?: string } }> | null) ?? {};
-      const creds = (credsSnap.val() as Record<string, { roomPin?: string }> | null) ?? {};
-      const list: {
-        id: string;
-        name: string;
-        practice: boolean;
-        teamCount: number;
-        maxTeams: number;
-        stage: string;
-        hasPin: boolean;
-        teams: { id: string; name: string }[];
-      }[] = [];
+      const snap = await get(ref(this.db, 'rooms'));
+      const raw = (snap.val() as Record<string, { snapshot?: { stateJson?: string } }> | null) ?? {};
+      const list: { id: string; name: string; practice: boolean }[] = [];
       for (const [id, entry] of Object.entries(raw)) {
         if (entry?.snapshot?.stateJson) {
           try {
             const s = JSON.parse(entry.snapshot.stateJson) as RoomState;
-            const activeTeams = Object.values(s.teams)
-              .filter((t) => t.status !== 'removed')
-              .sort((a, b) => a.order - b.order);
-            list.push({
-              id: s.id,
-              name: s.name,
-              practice: Boolean(s.settings.practice),
-              teamCount: activeTeams.length,
-              maxTeams: s.settings.maxTeams ?? 6,
-              stage: s.stage,
-              hasPin: Boolean(creds[id]?.roomPin),
-              teams: activeTeams.map((t) => ({ id: t.id, name: t.name })),
-            });
+            list.push({ id: s.id, name: s.name, practice: Boolean(s.settings.practice) });
           } catch {
             // ignore
           }
         }
       }
-      list.sort((a, b) => {
-        if (a.practice !== b.practice) return a.practice ? 1 : -1;
-        return a.id.localeCompare(b.id);
-      });
       return list as T;
-    }
-
-    if (event === 'room:create') {
-      await this.ensureDefaultRooms();
-      const req = payload as { roomId?: string; roomPin?: string; secret?: string };
-      const secret = (req.secret ?? '').trim();
-      if (secret !== DEFAULT_HOST_CODE) {
-        return { ok: false, error: 'Wrong host passcode' } as T;
-      }
-      const cleanId = (req.roomId ?? '')
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z0-9-]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 12);
-      if (cleanId.length < 2) {
-        return { ok: false, error: 'Room code must be at least 2 characters (e.g. HALL-A)' } as T;
-      }
-      const existing = await get(ref(this.db, `rooms/${cleanId}/snapshot`));
-      if (existing.exists()) {
-        return { ok: false, error: `Room ${cleanId} already exists` } as T;
-      }
-      const roomPin = (req.roomPin ?? '').trim();
-      if (roomPin && roomPin.length < 4) {
-        return { ok: false, error: 'Room PIN must be at least 4 characters (or leave blank)' } as T;
-      }
-
-      const questions = getQuestions([cleanId, 'A']);
-      const state = createRoom({
-        id: cleanId,
-        eventId: 'csi-event',
-        name: `Room ${cleanId}`,
-        seed: `${cleanId}-${Date.now()}`,
-        questions,
-      });
-      await set(ref(this.db, `rooms/${cleanId}/snapshot`), {
-        stateJson: JSON.stringify(state),
-        eventsSeq: 0,
-        eventsJson: '[]',
-        updatedAt: Date.now(),
-      });
-      await set(ref(this.db, `credentials/${cleanId}`), {
-        host: secret,
-        judge: DEFAULT_JUDGE_CODE,
-        ...(roomPin ? { roomPin } : {}),
-      });
-
-      const token = randomToken();
-      const session: Session & { userId: string } = {
-        token,
-        role: 'host',
-        roomId: cleanId,
-        userId: `host-${cleanId}`,
-      };
-      await set(ref(this.db, `sessions/${token}`), session);
-      this.startRoomSession(session);
-      return { ok: true, ...session } as T;
     }
 
     if (event === 'login') {
       await this.ensureDefaultRooms();
-      const req = payload as {
-        role: Role;
-        roomId?: string;
-        teamId?: string;
-        teamName?: string;
-        roomPin?: string;
-        action?: 'create' | 'join';
-        secret?: string;
-        name?: string;
-      };
-      const roomId = (req.roomId ?? 'A').trim().toUpperCase();
+      const req = payload as { role: Role; roomId?: string; teamId?: string; secret?: string; name?: string };
+      const roomId = req.roomId ?? 'A';
       const secret = (req.secret ?? '').trim();
-      let resolvedTeamId = req.teamId?.trim();
 
       if (req.role === 'organiser') {
         const expected = ((await get(ref(this.db, 'credentials/organiser'))).val() as string | null) ?? DEFAULT_ORGANISER_CODE;
         if (secret !== expected) return { ok: false, error: 'Wrong organiser passcode' } as T;
       } else if (req.role === 'host') {
         const expected = ((await get(ref(this.db, `credentials/${roomId}/host`))).val() as string | null) ?? DEFAULT_HOST_CODE;
-        if (secret !== expected && secret !== DEFAULT_HOST_CODE) return { ok: false, error: 'Wrong host passcode' } as T;
+        if (secret !== expected) return { ok: false, error: 'Wrong host passcode' } as T;
       } else if (req.role === 'judge') {
         if (!req.name?.trim()) return { ok: false, error: 'Enter your judge name' } as T;
         const expected = ((await get(ref(this.db, `credentials/${roomId}/judge`))).val() as string | null) ?? DEFAULT_JUDGE_CODE;
         if (secret !== expected) return { ok: false, error: 'Wrong judge passcode' } as T;
       } else if (req.role === 'team') {
-        const snapRef = ref(this.db, `rooms/${roomId}/snapshot`);
-        const snap = await get(snapRef);
-        const snapVal = snap.val() as { stateJson?: string; eventsSeq?: number } | null;
-        if (!snapVal?.stateJson) return { ok: false, error: `Room ${roomId} not found` } as T;
-        const state = JSON.parse(snapVal.stateJson) as RoomState;
-
-        if (req.action === 'create') {
-          const teamName = (req.teamName ?? '').trim().slice(0, 24);
-          if (!teamName) return { ok: false, error: 'Enter a team name' } as T;
-          if (secret.length < 4) return { ok: false, error: 'Choose a Team PIN of at least 4 characters' } as T;
-          if (state.stage !== 'LOBBY') return { ok: false, error: 'Game already started — join an existing team instead' } as T;
-
-          const requiredRoomPin = (await get(ref(this.db, `credentials/${roomId}/roomPin`))).val() as string | null;
-          if (requiredRoomPin && (req.roomPin ?? '').trim() !== requiredRoomPin) {
-            return { ok: false, error: 'Wrong Room PIN (ask the Host for the room PIN)' } as T;
-          }
-
-          const activeTeams = Object.values(state.teams).filter((t) => t.status !== 'removed');
-          const cap = Math.min(6, state.settings.maxTeams ?? 6);
-          if (activeTeams.length >= cap) {
-            return { ok: false, error: `Room is full (max ${cap} teams)` } as T;
-          }
-
-          const usedIds = new Set(Object.keys(state.teams));
-          let nextId = '';
-          for (let i = 1; i <= 6; i += 1) {
-            const candidate = `T${i}`;
-            if (!usedIds.has(candidate)) {
-              nextId = candidate;
-              break;
-            }
-          }
-          if (!nextId) return { ok: false, error: 'No team slots left in this room' } as T;
-
-          const result = apply(state, { type: 'ADD_TEAM', teamId: nextId, name: teamName }, Date.now());
-          if (!result.ok) {
-            return { ok: false, error: result.error.message } as T;
-          }
-          const nextSeq = (snapVal.eventsSeq ?? 0) + 1;
-          await set(snapRef, {
-            stateJson: JSON.stringify(result.state),
-            eventsSeq: nextSeq,
-            eventsJson: JSON.stringify(result.events),
-            updatedAt: Date.now(),
-          });
-          await set(ref(this.db, `credentials/${roomId}/teams/${nextId}`), secret);
-          resolvedTeamId = nextId;
-        } else {
-          if (!resolvedTeamId) return { ok: false, error: 'Select or enter your Team ID' } as T;
-          if (!state.teams[resolvedTeamId]) {
-            return { ok: false, error: 'Team not found in this room. Switch to "Create Team" to start one!' } as T;
-          }
-          const savedPin = (await get(ref(this.db, `credentials/${roomId}/teams/${resolvedTeamId}`))).val() as string | null;
-          if (savedPin && secret !== savedPin) return { ok: false, error: 'Wrong team PIN' } as T;
-          if (!savedPin && secret !== '1234' && secret !== resolvedTeamId) {
-            if (secret.length < 4) return { ok: false, error: 'Enter at least a 4-character team PIN' } as T;
-            await set(ref(this.db, `credentials/${roomId}/teams/${resolvedTeamId}`), secret);
-          }
+        if (!req.teamId) return { ok: false, error: 'Enter your Team ID' } as T;
+        const snap = await get(ref(this.db, `rooms/${roomId}/snapshot`));
+        const stateJson = (snap.val() as { stateJson?: string } | null)?.stateJson;
+        if (!stateJson) return { ok: false, error: 'Room not found' } as T;
+        const state = JSON.parse(stateJson) as RoomState;
+        if (!state.teams[req.teamId]) return { ok: false, error: 'Team not found in this room. Ask the host to set up teams first.' } as T;
+        const savedPin = (await get(ref(this.db, `credentials/${roomId}/teams/${req.teamId}`))).val() as string | null;
+        if (savedPin && secret !== savedPin) return { ok: false, error: 'Wrong team PIN' } as T;
+        if (!savedPin && secret !== '1234' && secret !== req.teamId) {
+          // If host hasn't set a custom PIN yet, accept '1234' or register first PIN
+          if (secret.length < 4) return { ok: false, error: 'Enter at least a 4-character team PIN' } as T;
+          await set(ref(this.db, `credentials/${roomId}/teams/${req.teamId}`), secret);
         }
       }
 
@@ -586,12 +444,12 @@ class FirebaseSocketAdapter {
       const userId =
         req.role === 'judge'
           ? `judge-${roomId}-${(req.name ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
-          : `${req.role}-${resolvedTeamId ?? roomId}`;
+          : `${req.role}-${req.teamId ?? roomId}`;
       const session: Session & { userId: string } = {
         token,
         role: req.role,
         roomId,
-        ...(resolvedTeamId ? { teamId: resolvedTeamId } : {}),
+        ...(req.teamId ? { teamId: req.teamId } : {}),
         userId,
       };
       await set(ref(this.db, `sessions/${token}`), session);
