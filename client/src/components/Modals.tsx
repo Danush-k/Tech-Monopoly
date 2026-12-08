@@ -7,7 +7,7 @@ import {
   type PowerCard,
 } from '@tm/shared';
 import { send } from '../socket.js';
-import { playCoinStep } from '../sound.js';
+import { playCoinStep, playWrongAnswer } from '../sound.js';
 import { useFocusTrap } from '../useFocusTrap.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -89,6 +89,17 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
   const question = view.question;
   const me = view.me;
   const turn = view.turn;
+  const [picked, setPicked] = useState<number | null>(null);
+
+  useEffect(() => {
+    setPicked(null);
+  }, [question?.id]);
+
+  const submitAnswer = async (idx: number): Promise<void> => {
+    if (!me || picked !== null) return;
+    setPicked(idx);
+    await send({ type: 'ANSWER', teamId: me.id, option: idx });
+  };
 
   useEffect(() => {
     if (!question || !me) return;
@@ -99,11 +110,11 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
       const idx = Number(event.key) - 1;
       if (idx < 0 || idx >= question.options.length) return;
       if (question.hiddenOptions.includes(idx)) return;
-      void send({ type: 'ANSWER', teamId: me.id, option: idx });
+      void submitAnswer(idx);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [question, me]);
+  }, [question, me, picked]);
 
   if (!question || !me || !turn) return null;
   const canHint = turn.resolveKind === 'buy_question' && me.cards.includes('hint');
@@ -125,9 +136,9 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
               <button
                 key={`${question.id}-${position}`}
                 type="button"
-                className={`option${removed ? ' removed' : ''}`}
-                disabled={removed}
-                onClick={() => void send({ type: 'ANSWER', teamId: me.id, option: position })}
+                className={`option${removed ? ' removed' : ''}${picked === position ? ' option-pending' : ''}`}
+                disabled={removed || picked !== null}
+                onClick={() => void submitAnswer(position)}
               >
                 <strong style={{ color: 'var(--accent)', marginRight: 8 }}>{position + 1}.</strong>
                 {option}
@@ -518,13 +529,26 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
   const question = view.question;
   const hackathon = view.hackathon;
   const [minimized, setMinimized] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
+  const wrongPlayedRef = useRef(false);
 
   useEffect(() => {
     setMinimized(false);
+    setPicked(null);
+    wrongPlayedRef.current = false;
   }, [hackathon?.deadline]);
 
+  const alreadyTried = Boolean(me && hackathon?.attempted.includes(me.id));
+  const wonByMe = Boolean(me && hackathon?.winnerId === me.id);
+
+  useEffect(() => {
+    if (alreadyTried && hackathon && hackathon.winnerId !== me?.id && !wrongPlayedRef.current) {
+      wrongPlayedRef.current = true;
+      playWrongAnswer();
+    }
+  }, [alreadyTried, hackathon, me?.id]);
+
   if (!me || !question || !hackathon) return null;
-  const alreadyTried = hackathon.attempted.includes(me.id);
   const canDismiss = alreadyTried || hackathon.winnerId !== null;
   if (minimized && canDismiss) return null;
 
@@ -561,21 +585,35 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
         </p>
         <p>{question.text}</p>
         <div className="options">
-          {question.options.map((option, position) => (
-            <button
-              key={position}
-              type="button"
-              className="option"
-              disabled={alreadyTried || hackathon.winnerId !== null}
-              onClick={() => void send({ type: 'HACKATHON_ANSWER', teamId: me.id, option: position })}
-            >
-              {option}
-            </button>
-          ))}
+          {question.options.map((option, position) => {
+            const isPicked = picked === position;
+            const stateClass =
+              isPicked && alreadyTried
+                ? wonByMe
+                  ? ' option-correct'
+                  : ' option-wrong'
+                : '';
+            return (
+              <button
+                key={position}
+                type="button"
+                className={`option${stateClass}`}
+                disabled={alreadyTried || hackathon.winnerId !== null}
+                onClick={() => {
+                  setPicked(position);
+                  void send({ type: 'HACKATHON_ANSWER', teamId: me.id, option: position });
+                }}
+              >
+                {option}
+              </button>
+            );
+          })}
         </div>
         {alreadyTried && (
-          <p className="muted" style={{ color: 'var(--accent)' }}>
-            Attempt used.{waitingOn > 0 ? ` Waiting on ${waitingOn} other team${waitingOn === 1 ? '' : 's'}…` : ' Closing…'}
+          <p className={`answer-inline-status ${wonByMe ? 'correct' : 'wrong'}`}>
+            {wonByMe
+              ? '✓ Correct! You won 200 coins!'
+              : `✕ Wrong answer.${waitingOn > 0 ? ` Waiting on ${waitingOn} other team${waitingOn === 1 ? '' : 's'}…` : ' Closing…'}`}
           </p>
         )}
         <Countdown deadline={hackathon.deadline} now={now} total={120} />

@@ -86,6 +86,7 @@ export function App(): JSX.Element {
     }
   });
   const [toast, setToast] = useState<string | null>(null);
+  const [answerFeedback, setAnswerFeedback] = useState<{ id: number; correct: boolean; text: string } | null>(null);
   const seenLogRef = useRef(0);
 
   const [rollSeq, setRollSeq] = useState(0);
@@ -130,6 +131,16 @@ export function App(): JSX.Element {
     const myTeamId = view.me?.id;
     for (const event of fresh) {
       playEventSound(event, role, myTeamId);
+    }
+    const answered = fresh.find((e) => e.type === 'ANSWERED');
+    if (answered && answered.type === 'ANSWERED' && (role === 'spectator' || answered.teamId === myTeamId)) {
+      const who = answered.teamId === myTeamId ? '' : `${nameOf(view, answered.teamId)}: `;
+      setAnswerFeedback({
+        id: Date.now(),
+        correct: answered.correct,
+        text: answered.correct ? `${who}✓ Correct Answer!` : `${who}✕ Wrong Answer!`,
+      });
+      window.setTimeout(() => setAnswerFeedback(null), 2200);
     }
     const important = fresh.find((e) =>
       [
@@ -386,6 +397,16 @@ export function App(): JSX.Element {
         {!connected && (
           <div className="reconnect-banner" role="status" aria-live="polite">
             Connection lost &mdash; reconnecting to room&hellip;
+          </div>
+        )}
+        {answerFeedback && (
+          <div
+            key={answerFeedback.id}
+            className={`answer-feedback-banner ${answerFeedback.correct ? 'correct' : 'wrong'}`}
+            role="status"
+            aria-live="assertive"
+          >
+            {answerFeedback.text}
           </div>
         )}
         {toast && (

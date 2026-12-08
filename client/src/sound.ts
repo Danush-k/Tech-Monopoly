@@ -275,6 +275,21 @@ export function playJudgeStamp(): void {
   tone(783.99, 0.15, 'sine', 0.052, 0.06);
 }
 
+/** Bright ascending chime when answering a question correctly. */
+export function playCorrectAnswer(): void {
+  if (!isSoundEnabled()) return;
+  tone(587.33, 0.08, 'sine', 0.055, 0);
+  tone(880.0, 0.09, 'sine', 0.06, 0.065);
+  tone(1174.66, 0.18, 'sine', 0.065, 0.13);
+}
+
+/** Distinct low game-show buzzer when answering a question wrong. */
+export function playWrongAnswer(): void {
+  if (!isSoundEnabled()) return;
+  tone(220, 0.14, 'sawtooth', 0.045, 0, 165);
+  tone(165, 0.22, 'sawtooth', 0.048, 0.1, 125);
+}
+
 /** Plays the appropriate sound effect for a game event based on the viewer's role. */
 export function playEventSound(event: GameEvent, role: string, myTeamId?: string): void {
   if (!isSoundEnabled()) return;
@@ -297,6 +312,10 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
   switch (event.type) {
     case 'BID_PLACED':
       playCoinBid();
+      return;
+    case 'ANSWERED':
+      if (event.correct) playCorrectAnswer();
+      else playWrongAnswer();
       return;
     case 'AUCTION_WON':
       playAuctionWon();
