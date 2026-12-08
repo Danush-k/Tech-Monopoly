@@ -1,7 +1,9 @@
 import { io, type Socket } from 'socket.io-client';
 import type { Command } from '@tm/shared';
+import { getFirebaseTransport } from './firebaseTransport.js';
 
 const SERVER = import.meta.env['VITE_TM_SERVER'] ?? '';
+const USE_FIREBASE = import.meta.env['VITE_USE_FIREBASE'] === 'true';
 const TOKEN_KEY = 'tm.session';
 
 export interface Session {
@@ -23,6 +25,7 @@ let socket: Socket | null = null;
 let counter = 0;
 
 export function connect(): Socket {
+  if (USE_FIREBASE) return getFirebaseTransport() as unknown as Socket;
   socket ??= io(SERVER, { transports: ['websocket', 'polling'] });
   return socket;
 }
@@ -65,6 +68,9 @@ export function nextCommandId(): string {
 }
 
 export function send(command: Command): Promise<CommandAck> {
+  if (USE_FIREBASE) {
+    return getFirebaseTransport().emitRequest<CommandAck>('command', { commandId: nextCommandId(), command });
+  }
   return new Promise((resolve) => {
     connect().emit('command', { commandId: nextCommandId(), command }, (ack: CommandAck) => {
       resolve(ack ?? { ok: false, error: { code: 'NO_ACK', message: 'No reply from the server' } });
@@ -73,6 +79,9 @@ export function send(command: Command): Promise<CommandAck> {
 }
 
 export function emit<T>(event: string, payload: unknown): Promise<T> {
+  if (USE_FIREBASE) {
+    return getFirebaseTransport().emitRequest<T>(event, payload);
+  }
   return new Promise((resolve) => {
     connect().emit(event, payload, (reply: T) => resolve(reply));
   });

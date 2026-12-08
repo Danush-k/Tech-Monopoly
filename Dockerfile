@@ -16,6 +16,7 @@ COPY shared/ shared/
 COPY server/ server/
 COPY client/ client/
 
+ENV VITE_USE_FIREBASE=false
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim AS runner
