@@ -96,7 +96,12 @@ export function TileCard({
                 onClose();
               }}
             >
-              Mortgage &middot; +<Coins value={mortgageReceive(component.price)} size={13} />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="14" cy="7" r="4" />
+                <path d="M14 5.5v3M12.5 7h3" />
+                <path d="M3 16h6l4 2h5a2 2 0 0 1 0 4H9l-6-2z" />
+              </svg>
+              <span>Mortgage for <Coins value={mortgageReceive(component.price)} size={13} /></span>
             </button>
           )}
           {isOwner && property?.mortgaged && (
@@ -111,7 +116,7 @@ export function TileCard({
                 onClose();
               }}
             >
-              Redeem &middot; <Coins value={redeemCost(component.price)} size={13} />
+              <span>Redeem for <Coins value={redeemCost(component.price)} size={13} /></span>
             </button>
           )}
           {canBuyLicence && (

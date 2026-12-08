@@ -199,7 +199,7 @@ export const PHASE_SECONDS = {
   penaltyQuestion: 30,
   mysteryChoice: 10,
   cardDiscard: 10,
-  turnEnd: 15,
+  turnEnd: 120,
 } as const;
 
 /**
@@ -362,8 +362,8 @@ export function licencePrice(price: number): number {
   return Math.floor(price * LICENCE_PRICE_MULTIPLIER);
 }
 
-export function auctionOpeningBid(price: number): number {
-  return Math.floor(price * AUCTION_OPENING_MULTIPLIER);
+export function auctionOpeningBid(_price: number): number {
+  return 1;
 }
 
 export function mortgageReceive(price: number): number {

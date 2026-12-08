@@ -2149,8 +2149,12 @@ a {
   grid-column: 1 / -1;
   padding: 10px 14px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   border-radius: 10px;
+  background: var(--accent);
+  color: #17222a;
+  border: 0;
+  box-shadow: 0 4px 14px rgba(242, 180, 65, 0.28);
 }
 
 .auction-step-btn {
@@ -2161,27 +2165,36 @@ a {
   gap: 3px;
   padding: 9px 6px;
   border-radius: 10px;
-  background: rgba(242, 180, 65, 0.12);
-  border: 1px solid rgba(242, 180, 65, 0.38);
-  color: var(--text);
-  font-weight: 700;
-  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+  background: var(--accent);
+  border: 0;
+  color: #17222a;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(242, 180, 65, 0.24);
+  transition: transform 0.12s ease, filter 0.15s ease;
 }
 
-.auction-step-btn:hover:not(:disabled) {
-  background: rgba(242, 180, 65, 0.24);
-  border-color: var(--accent);
+.auction-step-btn:hover:not(:disabled),
+.auction-open-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
   transform: translateY(-1px);
 }
 
-.auction-step-btn:active:not(:disabled) {
+.auction-step-btn:active:not(:disabled),
+.auction-open-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
 
+.auction-step-btn:disabled,
+.auction-open-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
 .auction-step-delta {
-  font-size: 11px;
-  color: var(--accent);
-  font-weight: 800;
+  font-size: 12px;
+  color: #17222a;
+  font-weight: 900;
 }
 
 @keyframes answerPop {
@@ -4076,15 +4089,20 @@ body {
 }
 
 .deed-actions button.deed-mortgage {
-  background: rgba(196, 112, 24, 0.12);
-  color: #7c3a04;
-  border: 1px solid rgba(196, 112, 24, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(145, 118, 86, 0.24);
+  color: #5c462c;
+  border: 1px solid rgba(145, 118, 86, 0.42);
+  border-radius: 10px;
   font-weight: 700;
 }
 
 .deed-actions button.deed-mortgage:hover:not(:disabled) {
-  background: rgba(196, 112, 24, 0.22);
-  border-color: #9a4706;
+  background: rgba(145, 118, 86, 0.36);
+  border-color: rgba(145, 118, 86, 0.65);
 }
 
 .deed-actions button:disabled {

@@ -9,7 +9,7 @@ import {
   teamInitials,
 } from './components/Board.js';
 import { describeEvent, EventLog } from './components/EventLog.js';
-import { playEventSound } from './sound.js';
+import { playAuctionTick, playEventSound } from './sound.js';
 import { Join } from './components/Join.js';
 import { ActiveModal, Countdown, DebtBanner } from './components/Modals.js';
 import { Coins } from './components/CoinIcon.js';
@@ -216,6 +216,20 @@ export function App(): JSX.Element {
       !view?.room.paused,
   );
   const canEndTurn = Boolean(myTurn && turn?.phase === 'TURN_END');
+  const turnEndTickRef = useRef<number | null>(null);
+  const turnEndSecsLeft =
+    canEndTurn && turn ? Math.max(0, Math.ceil((turn.deadline - effectiveNow) / 1000)) : 0;
+
+  useEffect(() => {
+    if (!canEndTurn) {
+      turnEndTickRef.current = null;
+      return;
+    }
+    if (turnEndSecsLeft >= 1 && turnEndSecsLeft <= 5 && turnEndTickRef.current !== turnEndSecsLeft) {
+      turnEndTickRef.current = turnEndSecsLeft;
+      playAuctionTick(turnEndSecsLeft);
+    }
+  }, [canEndTurn, turnEndSecsLeft]);
 
   const runAction = useCallback(async (command: Parameters<typeof send>[0]): Promise<void> => {
     setActionBusy(true);

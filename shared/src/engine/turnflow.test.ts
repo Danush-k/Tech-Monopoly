@@ -85,8 +85,11 @@ describe('turn order and rounds', () => {
     for (let i = 0; i < 4000 && h.state.stage === 'PLAY'; i++) {
       h.dice(1, 2);
       h.advance(1);
-      if (h.state.turn?.phase === 'RESOLVE' || h.state.turn?.phase === 'TURN_END') {
+      if (h.state.turn?.phase === 'RESOLVE') {
         h.advance(PHASE_SECONDS.buyQuestion + MAX_MOVE_ALLOWANCE_SECONDS + 1);
+      }
+      if (h.state.turn?.phase === 'TURN_END') {
+        h.run({ type: 'END_TURN', teamId: h.state.turn.teamId });
       }
       highest = Math.max(highest, h.state.turn?.round ?? 0);
     }
@@ -102,8 +105,11 @@ describe('turn order and rounds', () => {
     for (let i = 0; i < 400 && h.state.stage === 'PLAY'; i++) {
       h.dice(1, 2);
       h.advance(1);
-      if (h.state.turn?.phase === 'RESOLVE' || h.state.turn?.phase === 'TURN_END') {
+      if (h.state.turn?.phase === 'RESOLVE') {
         h.advance(PHASE_SECONDS.buyQuestion + MAX_MOVE_ALLOWANCE_SECONDS + 1);
+      }
+      if (h.state.turn?.phase === 'TURN_END') {
+        h.run({ type: 'END_TURN', teamId: h.state.turn.teamId });
       }
       highest = Math.max(highest, h.state.turn?.round ?? 0);
     }

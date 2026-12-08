@@ -23,6 +23,15 @@ function secondsLeft(deadline: number, now: number): number {
 export function Countdown({ deadline, now, total }: { deadline: number; now: number; total: number }): JSX.Element {
   const left = secondsLeft(deadline, now);
   const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - now) / (total * 1000))) : 0;
+  const lastTickRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (left >= 1 && left <= 5 && lastTickRef.current !== left) {
+      lastTickRef.current = left;
+      playAuctionTick(left);
+    }
+  }, [left]);
+
   return (
     <div>
       <div className="row">
@@ -384,27 +393,13 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
   );
 }
 
-const AUCTION_STEPS = [10, 20, 50, 100] as const;
+const AUCTION_STEPS = [10, 30, 50, 100] as const;
 
 function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
   const auction = view.auction;
   const me = view.me;
   const [pendingBid, setPendingBid] = useState<number | null>(null);
   const [bidError, setBidError] = useState<string | null>(null);
-  const lastTickSecRef = useRef<number | null>(null);
-
-  const secondsLeft = auction ? Math.max(0, Math.ceil((auction.deadline - now) / 1000)) : 0;
-
-  useEffect(() => {
-    if (!auction) {
-      lastTickSecRef.current = null;
-      return;
-    }
-    if (secondsLeft >= 1 && secondsLeft <= 3 && lastTickSecRef.current !== secondsLeft) {
-      lastTickSecRef.current = secondsLeft;
-      playAuctionTick(secondsLeft);
-    }
-  }, [auction, secondsLeft]);
 
   useEffect(() => {
     setBidError(null);
