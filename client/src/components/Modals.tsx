@@ -517,12 +517,23 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
   const me = view.me;
   const question = view.question;
   const hackathon = view.hackathon;
+  const [minimized, setMinimized] = useState(false);
+
+  useEffect(() => {
+    setMinimized(false);
+  }, [hackathon?.deadline]);
+
   if (!me || !question || !hackathon) return null;
   const alreadyTried = hackathon.attempted.includes(me.id);
+  const canDismiss = alreadyTried || hackathon.winnerId !== null;
+  if (minimized && canDismiss) return null;
+
+  const activeCount = view.teams.filter((t) => t.status !== 'removed' && t.status !== 'bankrupt').length;
+  const waitingOn = Math.max(0, activeCount - hackathon.attempted.length);
 
   return (
-    <div className="backdrop">
-      <div className="modal property-modal">
+    <div className="backdrop" onClick={canDismiss ? () => setMinimized(true) : undefined}>
+      <div className="modal property-modal" onClick={(event) => event.stopPropagation()}>
         <div className="property-modal-head">
           <span className="property-modal-icon" aria-hidden="true">
             <CornerLogo corner="hackathon" />
@@ -533,6 +544,16 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
             </span>
             <h3 style={{ marginTop: 4 }}>Hackathon Challenge</h3>
           </div>
+          {canDismiss && (
+            <button
+              type="button"
+              className="compact-btn"
+              onClick={() => setMinimized(true)}
+              aria-label="Minimize hackathon challenge"
+            >
+              Hide
+            </button>
+          )}
         </div>
         <p className="muted">
           First correct answer wins <Coins value={200} size={12} />. One attempt each.
@@ -552,7 +573,11 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
             </button>
           ))}
         </div>
-        {alreadyTried && <p className="muted">You have used your attempt.</p>}
+        {alreadyTried && (
+          <p className="muted" style={{ color: 'var(--accent)' }}>
+            Attempt used.{waitingOn > 0 ? ` Waiting on ${waitingOn} other team${waitingOn === 1 ? '' : 's'}…` : ' Closing…'}
+          </p>
+        )}
         <Countdown deadline={hackathon.deadline} now={now} total={120} />
       </div>
     </div>
