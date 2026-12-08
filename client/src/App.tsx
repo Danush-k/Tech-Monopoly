@@ -637,7 +637,7 @@ export function App(): JSX.Element {
         )}
       </Board>
 
-      <RightPanel view={view} onViewTrade={() => setShowInbox(true)} />
+      <RightPanel view={view} onViewTrade={() => setShowInbox(true)} onSelectTile={handleSelectTile} />
 
       {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} lastAnswer={answerFeedback} />}
       {showManage && <ManageModal view={view} onClose={() => setShowManage(false)} />}

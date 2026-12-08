@@ -60,7 +60,7 @@ export function TileCard({
       const target = event.target as HTMLElement | null;
       if (!target) return;
       if (cardRef.current?.contains(target)) return;
-      if (target.closest('.tile')) return;
+      if (target.closest('.tile, .owned-item')) return;
       onClose();
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -87,7 +87,7 @@ export function TileCard({
           {isOwner && property && !property.mortgaged && (
             <button
               type="button"
-              className="deed-pass"
+              className="deed-mortgage"
               disabled={!canMortgage}
               title={canMortgage ? 'Mortgage this component for coins' : 'Available on your turn or while settling debt'}
               onClick={() => {

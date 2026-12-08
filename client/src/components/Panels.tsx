@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { componentAt, mortgageReceive, redeemCost } from '@tm/shared';
-import { emit, send } from '../socket.js';
+import { componentAt } from '@tm/shared';
+import { emit } from '../socket.js';
 import { getVolume, isSoundEnabled, setSoundEnabled, setVolume } from '../sound.js';
 import { BG_THEMES, applyBgTheme, getSavedBgTheme } from '../themes.js';
 import type { ClientView } from '../useGame.js';
@@ -98,9 +98,11 @@ export function InvitePanel({ view }: { view: ClientView }): JSX.Element {
 export function RightPanel({
   view,
   onViewTrade,
+  onSelectTile,
 }: {
   view: ClientView;
   onViewTrade: (threadId: string) => void;
+  onSelectTile?: (index: number) => void;
 }): JSX.Element {
   const me = view.me;
   const myTeam = me ? view.teams.find((t) => t.id === me.id) : undefined;
@@ -149,40 +151,20 @@ export function RightPanel({
               {myProperties.map((property) => {
                 const component = componentAt(property.index);
                 if (!component) return null;
-                const inDebt = Boolean(view.debts[me.id]);
-                const ownTurn = view.turn?.teamId === me.id;
-                const openResolve = Boolean(ownTurn && !inDebt && view.turn?.phase === 'RESOLVE' && view.turn.resolveKind !== null);
-                const canMortgage = !property.mortgaged && !property.locked && (ownTurn || inDebt) && !openResolve;
-                const redeemAmount = redeemCost(component.price);
-                const canRedeem = property.mortgaged && ownTurn && !inDebt && !openResolve && (myTeam?.cash ?? 0) >= redeemAmount;
                 return (
-                  <div key={property.index} className={`owned-item side-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}>
+                  <button
+                    key={property.index}
+                    type="button"
+                    className={`owned-item side-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}
+                    title={`Inspect or manage ${component.name}`}
+                    onClick={() => onSelectTile?.(property.index)}
+                  >
                     <span className="owned-logo" aria-hidden="true">
                       <ComponentLogo index={property.index} size={18} />
                     </span>
                     <span className="owned-name">{component.name}</span>
-                    {property.mortgaged ? (
-                      <button
-                        type="button"
-                        className="compact-btn owned-action"
-                        disabled={!canRedeem}
-                        title={canRedeem ? `Redeem for ${redeemAmount} coins` : 'Redeem on your turn when you have enough coins'}
-                        onClick={() => void send({ type: 'REDEEM', teamId: me.id, index: property.index })}
-                      >
-                        Redeem {redeemAmount}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="compact-btn owned-action"
-                        disabled={!canMortgage}
-                        title={canMortgage ? `Mortgage for +${mortgageReceive(component.price)} coins` : 'Mortgage on your turn or in debt'}
-                        onClick={() => void send({ type: 'MORTGAGE', teamId: me.id, index: property.index })}
-                      >
-                        +{mortgageReceive(component.price)}
-                      </button>
-                    )}
-                  </div>
+                    {property.mortgaged && <span className="owned-mortgaged-tag">Mortgaged</span>}
+                  </button>
                 );
               })}
             </div>
