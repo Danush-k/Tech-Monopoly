@@ -69,7 +69,6 @@ export function validateTrade(
       if (!c) return `Tile ${index} is not a component`;
       const p = property(state, index);
       if (p.ownerId !== teamId) return `${t.name} no longer owns ${c.name}`;
-      if (p.mortgaged) return `${c.name} is mortgaged and cannot be traded`;
       if (p.locked) return `${c.name} is locked while rent is being resolved`;
     }
     const hand = [...t.cards];

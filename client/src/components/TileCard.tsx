@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { PASS_START_BONUS, componentAt, licencePrice, tileAt } from '@tm/shared';
+import { PASS_START_BONUS, componentAt, licencePrice, mortgageReceive, redeemCost, tileAt } from '@tm/shared';
 import { send } from '../socket.js';
 import type { ClientView } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
@@ -30,6 +30,23 @@ export function TileCard({
   const me = view.me;
   const haveBuildRight =
     property?.ownerId === me?.id || view.licences.some((l) => l.teamId === me?.id && l.index === index);
+  const isOwner = Boolean(me && property?.ownerId === me.id);
+  const myCash = me ? (view.teams.find((t) => t.id === me.id)?.cash ?? 0) : 0;
+  const inDebt = Boolean(me && view.debts[me.id]);
+  const ownTurn = Boolean(me && view.turn?.teamId === me.id);
+  const inOpenResolve = Boolean(ownTurn && !inDebt && view.turn?.phase === 'RESOLVE' && view.turn.resolveKind !== null);
+  const canMortgage =
+    Boolean(component && isOwner && property && !property.mortgaged && !property.locked && (ownTurn || inDebt) && !inOpenResolve);
+  const canRedeem =
+    Boolean(
+      component &&
+        isOwner &&
+        property?.mortgaged &&
+        ownTurn &&
+        !inDebt &&
+        !inOpenResolve &&
+        myCash >= redeemCost(component.price),
+    );
   const canBuyLicence =
     component !== null &&
     me !== null &&
@@ -67,6 +84,36 @@ export function TileCard({
 
       {component ? (
         <PropertyCard view={view} index={index}>
+          {isOwner && property && !property.mortgaged && (
+            <button
+              type="button"
+              className="deed-pass"
+              disabled={!canMortgage}
+              title={canMortgage ? 'Mortgage this component for coins' : 'Available on your turn or while settling debt'}
+              onClick={() => {
+                if (!me) return;
+                void send({ type: 'MORTGAGE', teamId: me.id, index });
+                onClose();
+              }}
+            >
+              Mortgage &middot; +<Coins value={mortgageReceive(component.price)} size={13} />
+            </button>
+          )}
+          {isOwner && property?.mortgaged && (
+            <button
+              type="button"
+              className="deed-buy"
+              disabled={!canRedeem}
+              title={canRedeem ? 'Pay mortgage amount to regain this component' : 'Available on your turn with enough coins'}
+              onClick={() => {
+                if (!me) return;
+                void send({ type: 'REDEEM', teamId: me.id, index });
+                onClose();
+              }}
+            >
+              Redeem &middot; <Coins value={redeemCost(component.price)} size={13} />
+            </button>
+          )}
           {canBuyLicence && (
             <button
               type="button"
@@ -79,7 +126,11 @@ export function TileCard({
               Buy bank licence &middot; <Coins value={licencePrice(component.price)} size={13} />
             </button>
           )}
-          {haveBuildRight && <p className="deed-balance">You may build this component.</p>}
+          {haveBuildRight && (
+            <p className="deed-balance">
+              {property?.mortgaged ? 'Mortgaged — redeem to collect rent.' : 'You may build this component.'}
+            </p>
+          )}
         </PropertyCard>
       ) : (
         <>

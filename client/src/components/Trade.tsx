@@ -42,11 +42,11 @@ export function TradeComposer({
   const theirCash = theirTeam?.cash ?? 0;
 
   const myComponents = useMemo(
-    () => Object.values(view.properties).filter((p) => p.ownerId === me?.id && !p.mortgaged && !p.locked),
+    () => Object.values(view.properties).filter((p) => p.ownerId === me?.id && !p.locked),
     [view.properties, me?.id],
   );
   const theirComponents = useMemo(
-    () => Object.values(view.properties).filter((p) => p.ownerId === partner && !p.mortgaged && !p.locked),
+    () => Object.values(view.properties).filter((p) => p.ownerId === partner && !p.locked),
     [view.properties, partner],
   );
 
@@ -112,6 +112,7 @@ export function TradeComposer({
             setSide={setMine}
             maxCash={myCash}
             components={myComponents.map((p) => p.index)}
+            mortgagedSet={new Set(myComponents.filter((p) => p.mortgaged).map((p) => p.index))}
             cards={me.cards as PowerCard[]}
             disableCash={theirs.cash > 0}
           />
@@ -147,6 +148,7 @@ export function TradeComposer({
             setSide={setTheirs}
             maxCash={theirCash}
             components={theirComponents.map((p) => p.index)}
+            mortgagedSet={new Set(theirComponents.filter((p) => p.mortgaged).map((p) => p.index))}
             cards={[]}
             disableCash={mine.cash > 0}
           />
@@ -203,6 +205,7 @@ function SideEditor({
   setSide,
   maxCash,
   components,
+  mortgagedSet,
   cards,
   disableCash,
 }: {
@@ -211,6 +214,7 @@ function SideEditor({
   setSide: (next: TradeSide) => void;
   maxCash: number;
   components: number[];
+  mortgagedSet: Set<number>;
   cards: PowerCard[];
   disableCash: boolean;
 }): JSX.Element {
@@ -288,6 +292,7 @@ function SideEditor({
               <span className="row" style={{ gap: 6, justifyContent: 'flex-start' }}>
                 <ComponentLogo index={index} size={18} />
                 <span>{comp?.name}</span>
+                {mortgagedSet.has(index) && <span className="tag">Mortgaged</span>}
               </span>
               <Coins value={comp?.price ?? 0} size={12} />
             </button>

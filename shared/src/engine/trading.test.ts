@@ -121,7 +121,7 @@ describe('trade validity', () => {
     ).toBeNull();
   });
 
-  it('rejects a mortgaged or locked component', () => {
+  it('allows trading a mortgaged component and rejects a locked component', () => {
     const h = twoTeams();
     h.state.properties[9]!.mortgaged = true;
     expect(
@@ -132,11 +132,11 @@ describe('trade validity', () => {
         from: side({ components: [9] }),
         to: side({ components: [11, 13] }),
       }),
-    ).toBe('TRADE_INVALID');
-    h.state.properties[9]!.mortgaged = false;
-    h.state.properties[9]!.locked = true;
+    ).toBeNull();
+    const h2 = twoTeams();
+    h2.state.properties[9]!.locked = true;
     expect(
-      h.tryRun({
+      h2.tryRun({
         type: 'SEND_TRADE',
         teamId: 'A',
         toTeamId: 'B',

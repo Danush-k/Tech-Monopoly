@@ -26,7 +26,7 @@ export const AUCTION_OPENING_MULTIPLIER = 0.5;
 /** Mortgaging pays out half the component price. */
 export const MORTGAGE_RECEIVE_MULTIPLIER = 0.5;
 /** Redeeming costs the mortgage amount plus this flat interest. */
-export const MORTGAGE_REDEEM_INTEREST = 50;
+export const MORTGAGE_REDEEM_INTEREST = 0;
 /** Each new auction bid must beat the current bid by at least this much. */
 export const AUCTION_BID_INCREMENT = 10;
 

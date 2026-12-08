@@ -3859,6 +3859,13 @@ body {
   text-overflow: ellipsis;
 }
 
+.owned-action {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
 .owned-item.side-ACCESS { --band: var(--access); }
 .owned-item.side-CORE { --band: var(--core); }
 .owned-item.side-ENGAGE { --band: var(--engage); }
