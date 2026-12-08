@@ -1,4 +1,7 @@
-import { createServer, type Server as HttpServer } from 'node:http';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import type { Command, Role } from '@tm/shared';
 import { RateLimiter, actsAsSelf, login, maySend, needsOrganiser, registerCredential } from './auth.js';
@@ -8,6 +11,68 @@ import { RoomManager } from './room-manager.js';
 import { viewFor } from './views.js';
 
 const TICK_MS = 250;
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+};
+
+const DEFAULT_CLIENT_DIST = resolve(fileURLToPath(new URL('../../client/dist', import.meta.url)));
+
+function serveStaticClient(req: IncomingMessage, res: ServerResponse, distDir: string): boolean {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const indexFile = resolve(distDir, 'index.html');
+  if (!existsSync(indexFile)) return false;
+
+  const rawPath = (req.url ?? '/').split('?')[0] || '/';
+  let decodedPath = '/';
+  try {
+    decodedPath = decodeURIComponent(rawPath);
+  } catch {
+    res.writeHead(400);
+    res.end();
+    return true;
+  }
+
+  const rel = decodedPath.replace(/^\/+/, '');
+  const candidate = rel ? resolve(distDir, rel) : indexFile;
+  const isInside = candidate === distDir || candidate.startsWith(distDir + sep);
+  if (!isInside) {
+    res.writeHead(403);
+    res.end();
+    return true;
+  }
+
+  let target = candidate;
+  let isAsset = false;
+  if (!existsSync(target) || !statSync(target).isFile()) {
+    if (extname(rel)) return false;
+    target = indexFile;
+  } else {
+    isAsset = rel.startsWith('assets/');
+  }
+
+  const ext = extname(target).toLowerCase();
+  res.writeHead(200, {
+    'content-type': MIME_TYPES[ext] ?? 'application/octet-stream',
+    'cache-control': isAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
+  });
+  if (req.method === 'HEAD') {
+    res.end();
+    return true;
+  }
+  res.end(readFileSync(target));
+  return true;
+}
 
 export interface AppOptions {
   store: Store;
@@ -45,6 +110,7 @@ export function createApp(options: AppOptions): App {
       res.end(JSON.stringify({ ok: true, rooms: rooms.ids() }));
       return;
     }
+    if (serveStaticClient(req, res, DEFAULT_CLIENT_DIST)) return;
     res.writeHead(404);
     res.end();
   });

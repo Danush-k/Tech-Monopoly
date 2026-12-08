@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+.git
+.gitignore
+data
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+**/dist
+**/dist-types
+*.tsbuildinfo
+.DS_Store
+*.pdf
