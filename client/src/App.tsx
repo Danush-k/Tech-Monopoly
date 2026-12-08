@@ -87,6 +87,7 @@ export function App(): JSX.Element {
   });
   const [toast, setToast] = useState<string | null>(null);
   const [answerFeedback, setAnswerFeedback] = useState<{ id: number; correct: boolean; text: string } | null>(null);
+  const answerSeqRef = useRef(0);
   const seenLogRef = useRef(0);
 
   const [rollSeq, setRollSeq] = useState(0);
@@ -136,18 +137,23 @@ export function App(): JSX.Element {
     if (answered && answered.type === 'ANSWERED' && (role === 'spectator' || answered.teamId === myTeamId)) {
       const who = answered.teamId === myTeamId ? '' : `${nameOf(view, answered.teamId)}: `;
       setAnswerFeedback({
-        id: Date.now(),
+        id: ++answerSeqRef.current,
         correct: answered.correct,
         text: answered.correct ? `${who}✓ Correct Answer!` : `${who}✕ Wrong Answer!`,
       });
       window.setTimeout(() => setAnswerFeedback(null), 2200);
     }
-    const important = fresh.find((e) =>
-      [
-        'TURN_STARTED', 'BOUGHT', 'AUCTION_WON', 'RENT_PAID', 'TRADE_ACCEPTED', 'BANKRUPT', 'HACKATHON_WON',
-        'CHANCE_DRAWN', 'QUEST_POSTED', 'QUEST_COMPLETED', 'ROOM_RESET',
-      ].includes(e.type),
-    );
+    const important =
+      fresh.find((e) =>
+        [
+          'BOUGHT', 'AUCTION_WON', 'RENT_PAID', 'TRADE_ACCEPTED', 'BANKRUPT', 'HACKATHON_WON',
+          'CHANCE_DRAWN', 'CARD_DRAWN', 'TWIST_RECEIVED', 'MISSION_ASSIGNED', 'GLITCH_JUMP',
+          'RATE_LIMITED', 'PROMPT_INJECTION', 'OPEN_SOURCE_PAID', 'PREMIUM_PLAN_PAID',
+          'QUEST_POSTED', 'QUEST_COMPLETED', 'ROOM_RESET', 'MYSTERY_RESULT',
+        ].includes(e.type) ||
+        (e.type === 'MOVED' && e.passedStart) ||
+        (e.type === 'CASH_CHANGED' && e.reason === 'tax_audit'),
+      ) ?? fresh.find((e) => e.type === 'TURN_STARTED');
     if (!important) return;
     const msg =
       important.type === 'TURN_STARTED'

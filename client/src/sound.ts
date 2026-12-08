@@ -381,6 +381,16 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
     case 'PROMPT_INJECTION':
       playWarning();
       return;
+    case 'CASH_CHANGED':
+      if (event.reason === 'tax_audit') playWarning();
+      return;
+    case 'CARD_DRAWN':
+    case 'TWIST_RECEIVED':
+    case 'MISSION_ASSIGNED':
+    case 'OPEN_SOURCE_PAID':
+    case 'PREMIUM_PLAN_PAID':
+      playMystery();
+      return;
     case 'TURN_STARTED':
       if (role === 'team' && event.teamId === myTeamId) playTurnStart();
       else if (role === 'spectator') playTurnStart();

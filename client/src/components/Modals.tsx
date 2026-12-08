@@ -62,8 +62,9 @@ interface HeldQuestionResult {
 /** Picks whichever modal the current state calls for, if any. */
 export function ActiveModal({ view, now, lastAnswer }: ModalProps): JSX.Element | null {
   const trapRef = useRef<HTMLDivElement | null>(null);
-  const [pickedOption, setPickedOption] = useState<number | null>(null);
+  const pickedOptionRef = useRef<number | null>(null);
   const [heldResult, setHeldResult] = useState<HeldQuestionResult | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
   const lastQuestionRef = useRef<{
     question: NonNullable<ClientView['question']>;
     resolveKind: string | null;
@@ -82,7 +83,7 @@ export function ActiveModal({ view, now, lastAnswer }: ModalProps): JSX.Element 
   useEffect(() => {
     if (isTurnQuestion && view.question && view.turn) {
       if (lastQuestionRef.current?.question.id !== view.question.id) {
-        setPickedOption(null);
+        pickedOptionRef.current = null;
       }
       lastQuestionRef.current = {
         question: view.question,
@@ -96,29 +97,49 @@ export function ActiveModal({ view, now, lastAnswer }: ModalProps): JSX.Element 
     if (!lastAnswer || lastAnswer.id === lastHandledAnswerId.current) return;
     lastHandledAnswerId.current = lastAnswer.id;
     const snap = lastQuestionRef.current;
-    if (!snap || pickedOption === null) return;
+    const picked = pickedOptionRef.current;
+    if (!snap) return;
+    lastQuestionRef.current = null;
+    pickedOptionRef.current = null;
     setHeldResult({
       question: snap.question,
       resolveKind: snap.resolveKind,
       resolveIndex: snap.resolveIndex,
-      picked: pickedOption,
+      picked: picked ?? -1,
       correct: lastAnswer.correct,
     });
-    lastQuestionRef.current = null;
-    setPickedOption(null);
-    const timer = window.setTimeout(() => setHeldResult(null), 1300);
-    return () => window.clearTimeout(timer);
-  }, [lastAnswer, pickedOption]);
+    if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null;
+      setHeldResult(null);
+    }, 1400);
+  }, [lastAnswer]);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+    };
+  }, []);
+
+  const dismissHold = (): void => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setHeldResult(null);
+  };
 
   const modal = heldResult ? (
     <QuestionModal
       view={view}
       now={now}
       heldResult={heldResult}
-      onDismissHold={() => setHeldResult(null)}
+      onDismissHold={dismissHold}
     />
   ) : (
-    pickActiveModal(view, now, setPickedOption)
+    pickActiveModal(view, now, (idx) => {
+      pickedOptionRef.current = idx;
+    })
   );
   useFocusTrap(trapRef);
   if (!modal) return null;

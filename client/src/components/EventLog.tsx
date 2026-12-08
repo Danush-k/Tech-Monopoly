@@ -41,6 +41,12 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
     case 'QUEST_COMPLETED': return `${who(event.teamId)} completed a side quest for ${event.reward} coins.`;
     case 'ROOM_RESET': return `The room was reset for game ${event.gameNumber}.`;
     case 'TWIST_RECEIVED': return `${who(event.teamId)} received a Client Twist.`;
+    case 'MISSION_ASSIGNED': return `${who(event.teamId)} received a Secret Mission.`;
+    case 'MYSTERY_RESULT': return `${who(event.teamId)}: ${event.detail}`;
+    case 'CASH_CHANGED':
+      return event.reason === 'tax_audit'
+        ? `${who(event.teamId)} paid ${Math.abs(event.delta)} coins for Tax Audit.`
+        : null;
     case 'GLITCH_JUMP': return `${who(event.teamId)} was thrown to another tile by a Server Glitch.`;
     case 'HACKATHON_STARTED': return 'Hackathon: every team has two minutes.';
     case 'HACKATHON_WON': return `${who(event.teamId)} won the hackathon and 200 coins.`;
