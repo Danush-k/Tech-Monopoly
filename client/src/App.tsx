@@ -614,7 +614,7 @@ export function App(): JSX.Element {
           </div>
         )}
 
-        {me && <DebtBanner view={view} now={effectiveNow} />}
+        {me && <DebtBanner view={view} now={effectiveNow} onOpenTrade={() => setShowComposer(true)} />}
         <EventLog log={log} view={view} />
 
         {me && view.room.stage === 'PLAY' && (

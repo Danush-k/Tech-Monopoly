@@ -300,7 +300,6 @@ describe('emergency broadcast', () => {
     h.state.teams['A']!.position = 15;
     h.dice(2, 2);
     h.run({ type: 'ROLL', teamId: 'A' });
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     return h;
   }
 

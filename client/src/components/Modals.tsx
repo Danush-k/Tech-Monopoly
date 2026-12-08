@@ -765,7 +765,11 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
 }
 
 /** Shown to a team with an open debt, wherever it is on the board. */
-export function DebtBanner({ view, now }: ModalProps): JSX.Element | null {
+export function DebtBanner({
+  view,
+  now,
+  onOpenTrade,
+}: ModalProps & { onOpenTrade?: () => void }): JSX.Element | null {
   const me = view.me;
   if (!me) return null;
   const debt = view.debts[me.id];
@@ -774,9 +778,23 @@ export function DebtBanner({ view, now }: ModalProps): JSX.Element | null {
     <div className="panel" style={{ borderColor: 'var(--danger)' }}>
       <h2>You owe <Coins value={debt.amount} size={15} /></h2>
       <p className="muted">
-        Mortgage, trade or declare bankruptcy before the window closes. At the deadline your cheapest
-        components are mortgaged automatically.
+        Click any property in <strong>Your properties</strong> to Mortgage it, create a Trade, or declare bankruptcy
+        before time runs out.
       </p>
+      <div className="row" style={{ gap: 8, marginBottom: 10 }}>
+        {onOpenTrade && (
+          <button type="button" className="primary" onClick={onOpenTrade}>
+            Create Trade
+          </button>
+        )}
+        <button
+          type="button"
+          className="danger"
+          onClick={() => void send({ type: 'DECLARE_BANKRUPTCY', teamId: me.id })}
+        >
+          Declare Bankruptcy
+        </button>
+      </div>
       <Countdown deadline={debt.deadline} now={now} total={60} />
     </div>
   );

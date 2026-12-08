@@ -216,21 +216,20 @@ describe('time to decide after a roll', () => {
     return at;
   }
 
-  it('gives the rent choice its full window after the token has walked', () => {
+  it('gives a roll choice its full window after the token has walked', () => {
     const h = harness();
-    h.state.properties[11]!.ownerId = 'B';
     const rolledAt = rollFromStart(h, 5, 6);
     const walk = MOVE_ALLOWANCE_BASE_MS + 11 * MOVE_ALLOWANCE_PER_SQUARE_MS;
-    expect(h.state.turn!.resolve!.kind).toBe('rent_choice');
-    expect(h.state.turn!.deadline).toBe(rolledAt + PHASE_SECONDS.rentChoice * 1000 + walk);
+    expect(h.state.turn!.resolve!.kind).toBe('buy_question');
+    expect(h.state.turn!.deadline).toBe(rolledAt + PHASE_SECONDS.buyQuestion * 1000 + walk);
 
-    // Still open just before the deadline, paid by default just after.
+    // Still open just before the deadline, closes just after.
     h.now = h.state.turn!.deadline - 1;
     h.run({ type: 'TICK' });
-    expect(h.state.turn!.resolve!.kind).toBe('rent_choice');
+    expect(h.state.turn!.resolve!.kind).toBe('buy_question');
     h.now += 2;
     h.run({ type: 'TICK' });
-    expect(h.cash('A')).toBe(STARTING_CASH - 60);
+    expect(h.state.auction).not.toBeNull();
   });
 
   it('gives at least ten seconds to decide every short choice', () => {
@@ -285,7 +284,7 @@ describe('bankruptcy protection', () => {
         expect(h.state.turn!.phase, `turn ${turn + 1} is protected`).toBe('TURN_END');
         expect(h.cash('A')).toBe(500);
       } else {
-        expect(h.state.turn!.resolve!.kind, 'protection has run out').toBe('rent_choice');
+        expect(h.cash('A'), 'protection has run out').toBeLessThan(500);
       }
     }
   });

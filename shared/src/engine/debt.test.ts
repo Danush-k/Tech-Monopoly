@@ -43,7 +43,6 @@ describe('debt', () => {
   it('opens a 60 second debt when cash is short but assets remain', () => {
     const h = owingRent(50, { owns: [11] });
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     expect(h.state.debts['A']).toMatchObject({ amount: 200, creditorId: 'B' });
     expect(h.state.turn!.teamId).toBe('B');
   });
@@ -51,7 +50,6 @@ describe('debt', () => {
   it('bankrupts a team with nothing to sell', () => {
     const h = owingRent(50);
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     expect(h.state.debts['A']).toBeUndefined();
     expect(h.state.teams['A']!.status).toBe('bankrupt');
     expect(h.cash('A')).toBe(0);
@@ -61,7 +59,6 @@ describe('debt', () => {
   it('closes a debt as soon as a mortgage covers it', () => {
     const h = owingRent(50, { owns: [9] });
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     h.run({ type: 'MORTGAGE', teamId: 'A', index: 9 });
     expect(h.state.debts['A']).toBeUndefined();
     expect(h.cash('A')).toBe(50 + mortgageReceive(350) - 200);
@@ -71,7 +68,6 @@ describe('debt', () => {
   it('auto-mortgages the cheapest component first at the deadline', () => {
     const h = owingRent(0, { owns: [9, 11] });
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     h.advance(DEBT_WINDOW_SECONDS + 1);
     expect(h.state.properties[11]!.mortgaged).toBe(true);
     expect(h.state.properties[9]!.mortgaged).toBe(true);
@@ -82,7 +78,6 @@ describe('debt', () => {
   it('pays what it can and goes bankrupt when mortgages fall short', () => {
     const h = owingRent(0, { owns: [11] });
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     h.advance(DEBT_WINDOW_SECONDS + 1);
     expect(h.state.teams['A']!.status).toBe('bankrupt');
     expect(h.cash('A')).toBe(0);
@@ -93,7 +88,6 @@ describe('debt', () => {
   it('settles the debt when the debtor own turn comes round', () => {
     const h = owingRent(0, { owns: [9] });
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     expect(h.state.debts['A']).toBeDefined();
     // B plays a full turn, which brings the turn back to A.
     runUntilTurn(h, 'A');
@@ -105,7 +99,6 @@ describe('debt', () => {
   it('blocks spending while a debt is open', () => {
     const h = owingRent(50, { owns: [9] });
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     expect(h.tryRun({ type: 'BUY_LICENCE', teamId: 'A', index: 1 })).toBe('NOT_YOUR_TURN');
     h.state.turn!.teamId = 'A';
     h.state.turn!.phase = 'TURN_END';
@@ -116,7 +109,6 @@ describe('debt', () => {
   it('settles every debt when PLAY ends', () => {
     const h = owingRent(0, { owns: [9] });
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     h.run({ type: 'END_PLAY' });
     expect(h.state.debts['A']).toBeUndefined();
     expect(h.state.properties[9]!.mortgaged).toBe(true);
@@ -127,7 +119,6 @@ describe('bankruptcy', () => {
   it('is a status, not elimination', () => {
     const h = owingRent(50);
     landOn(h, 'A', 19);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     expect(h.state.teams['A']!.status).toBe('bankrupt');
     // B plays, then A takes its turn again and passes Start.
     runUntilTurn(h, 'A');

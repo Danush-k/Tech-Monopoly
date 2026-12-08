@@ -133,25 +133,15 @@ describe('auctions', () => {
 });
 
 describe('rent', () => {
-  it('charges rent and grants the visitor a licence', () => {
+  it('automatically charges rent and grants the visitor a licence', () => {
     const h = harness();
     h.state.properties[11]!.ownerId = 'B';
     landOn(h, 'A', 11);
-    expect(h.state.turn!.resolve!.kind).toBe('rent_choice');
-    expect(h.state.properties[11]!.locked).toBe(true);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     expect(h.cash('A')).toBe(STARTING_CASH - 60);
     expect(h.cash('B')).toBe(STARTING_CASH + 60);
     expect(h.state.licences).toContainEqual({ teamId: 'A', index: 11 });
     expect(h.state.properties[11]!.locked).toBe(false);
-  });
-
-  it('pays by default when the rent choice times out', () => {
-    const h = harness();
-    h.state.properties[11]!.ownerId = 'B';
-    landOn(h, 'A', 11);
-    h.advance(PHASE_SECONDS.rentChoice + MAX_MOVE_ALLOWANCE_SECONDS + 1);
-    expect(h.cash('A')).toBe(STARTING_CASH - 60);
+    expect(h.state.turn!.phase).toBe('TURN_END');
   });
 
   it('charges nothing on a mortgaged component', () => {
@@ -164,47 +154,11 @@ describe('rent', () => {
     expect(h.state.licences).toEqual([]);
   });
 
-  it('skips rent with a Shield and leaves an armed Double Rent unused', () => {
-    const h = harness();
-    h.state.properties[11]!.ownerId = 'B';
-    h.state.teams['A']!.cards = ['shield'];
-    h.state.teams['B']!.armedDouble = true;
-    landOn(h, 'A', 11);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'shield' });
-    expect(h.cash('A')).toBe(STARTING_CASH);
-    expect(h.state.teams['B']!.armedDouble).toBe(true);
-    expect(h.state.licences).toEqual([]);
-  });
-
-  it('cancels rent on a won duel and leaves Double Rent armed', () => {
+  it('consumes an armed Double Rent card when rent is automatically paid', () => {
     const h = harness();
     h.state.properties[11]!.ownerId = 'B';
     h.state.teams['B']!.armedDouble = true;
     landOn(h, 'A', 11);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'duel' });
-    h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
-    expect(h.cash('A')).toBe(STARTING_CASH);
-    expect(h.state.teams['A']!.duelsWon).toBe(1);
-    expect(h.state.teams['B']!.armedDouble).toBe(true);
-    expect(h.state.licences).toEqual([]);
-  });
-
-  it('charges double rent on a lost duel', () => {
-    const h = harness();
-    h.state.properties[11]!.ownerId = 'B';
-    landOn(h, 'A', 11);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'duel' });
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
-    expect(h.cash('A')).toBe(STARTING_CASH - 120);
-    expect(h.state.licences).toContainEqual({ teamId: 'A', index: 11 });
-  });
-
-  it('consumes an armed Double Rent card when rent is actually paid', () => {
-    const h = harness();
-    h.state.properties[11]!.ownerId = 'B';
-    h.state.teams['B']!.armedDouble = true;
-    landOn(h, 'A', 11);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     expect(h.cash('A')).toBe(STARTING_CASH - 120);
     expect(h.state.teams['B']!.armedDouble).toBe(false);
   });
@@ -214,7 +168,6 @@ describe('rent', () => {
     h.state.properties[11]!.ownerId = 'B';
     h.state.licences.push({ teamId: 'A', index: 11 });
     landOn(h, 'A', 11);
-    h.run({ type: 'RENT_CHOICE', teamId: 'A', choice: 'pay' });
     expect(h.cash('A')).toBe(STARTING_CASH - 60);
     expect(h.state.licences.filter((l) => l.teamId === 'A' && l.index === 11)).toHaveLength(1);
   });

@@ -727,7 +727,9 @@ function resolveTile(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: 
       ev.push({ type: 'RENT_WAIVED', teamId, creditorId: p.ownerId, index });
       return openTurnEnd(s, now, rng, ev);
     }
-    return askRentChoice(s, index, p.ownerId, now, ev);
+    const amount = computeRent(s, index, { applyArmedDouble: true }).amount;
+    ev.push({ type: 'RENT_DUE', teamId, creditorId: p.ownerId, index, amount });
+    return payRent(s, teamId, index, p.ownerId, amount, now, rng, ev);
   }
 
   if (tile.kind === 'corner') {
