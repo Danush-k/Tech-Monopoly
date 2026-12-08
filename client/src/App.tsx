@@ -639,7 +639,7 @@ export function App(): JSX.Element {
 
       <RightPanel view={view} onViewTrade={() => setShowInbox(true)} />
 
-      {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} />}
+      {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} lastAnswer={answerFeedback} />}
       {showManage && <ManageModal view={view} onClose={() => setShowManage(false)} />}
       {confirmRestart && (
         <ConfirmModal

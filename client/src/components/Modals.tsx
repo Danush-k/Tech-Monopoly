@@ -39,18 +39,88 @@ export function Countdown({ deadline, now, total }: { deadline: number; now: num
 interface ModalProps {
   view: ClientView;
   now: number;
+  lastAnswer?: { id: number; correct: boolean; text: string } | null;
+}
+
+interface HeldQuestionResult {
+  question: NonNullable<ClientView['question']>;
+  resolveKind: string | null;
+  resolveIndex: number | null;
+  picked: number;
+  correct: boolean;
 }
 
 /** Picks whichever modal the current state calls for, if any. */
-export function ActiveModal({ view, now }: ModalProps): JSX.Element | null {
+export function ActiveModal({ view, now, lastAnswer }: ModalProps): JSX.Element | null {
   const trapRef = useRef<HTMLDivElement | null>(null);
-  const modal = pickActiveModal(view, now);
+  const [pickedOption, setPickedOption] = useState<number | null>(null);
+  const [heldResult, setHeldResult] = useState<HeldQuestionResult | null>(null);
+  const lastQuestionRef = useRef<{
+    question: NonNullable<ClientView['question']>;
+    resolveKind: string | null;
+    resolveIndex: number | null;
+  } | null>(null);
+  const lastHandledAnswerId = useRef<number>(0);
+
+  const isTurnQuestion =
+    view.turn?.phase === 'RESOLVE' &&
+    (view.turn.resolveKind === 'buy_question' ||
+      view.turn.resolveKind === 'duel_question' ||
+      view.turn.resolveKind === 'penalty_question') &&
+    view.turn.teamId === view.me?.id &&
+    Boolean(view.question);
+
+  useEffect(() => {
+    if (isTurnQuestion && view.question && view.turn) {
+      if (lastQuestionRef.current?.question.id !== view.question.id) {
+        setPickedOption(null);
+      }
+      lastQuestionRef.current = {
+        question: view.question,
+        resolveKind: view.turn.resolveKind,
+        resolveIndex: view.turn.resolveIndex,
+      };
+    }
+  }, [isTurnQuestion, view.question, view.turn]);
+
+  useEffect(() => {
+    if (!lastAnswer || lastAnswer.id === lastHandledAnswerId.current) return;
+    lastHandledAnswerId.current = lastAnswer.id;
+    const snap = lastQuestionRef.current;
+    if (!snap || pickedOption === null) return;
+    setHeldResult({
+      question: snap.question,
+      resolveKind: snap.resolveKind,
+      resolveIndex: snap.resolveIndex,
+      picked: pickedOption,
+      correct: lastAnswer.correct,
+    });
+    lastQuestionRef.current = null;
+    setPickedOption(null);
+    const timer = window.setTimeout(() => setHeldResult(null), 1300);
+    return () => window.clearTimeout(timer);
+  }, [lastAnswer, pickedOption]);
+
+  const modal = heldResult ? (
+    <QuestionModal
+      view={view}
+      now={now}
+      heldResult={heldResult}
+      onDismissHold={() => setHeldResult(null)}
+    />
+  ) : (
+    pickActiveModal(view, now, setPickedOption)
+  );
   useFocusTrap(trapRef);
   if (!modal) return null;
   return <div ref={trapRef}>{modal}</div>;
 }
 
-function pickActiveModal(view: ClientView, now: number): JSX.Element | null {
+function pickActiveModal(
+  view: ClientView,
+  now: number,
+  onPickQuestionOption: (idx: number) => void,
+): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
 
@@ -71,7 +141,9 @@ function pickActiveModal(view: ClientView, now: number): JSX.Element | null {
     case 'buy_question':
     case 'duel_question':
     case 'penalty_question':
-      return turn.teamId === me.id ? <QuestionModal view={view} now={now} /> : null;
+      return turn.teamId === me.id ? (
+        <QuestionModal view={view} now={now} onPickOption={onPickQuestionOption} />
+      ) : null;
     case 'hackathon':
       return <HackathonModal view={view} now={now} />;
     case 'buy_or_pass':
@@ -85,8 +157,18 @@ function pickActiveModal(view: ClientView, now: number): JSX.Element | null {
   }
 }
 
-function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
-  const question = view.question;
+function QuestionModal({
+  view,
+  now,
+  onPickOption,
+  heldResult,
+  onDismissHold,
+}: ModalProps & {
+  onPickOption?: (idx: number) => void;
+  heldResult?: HeldQuestionResult;
+  onDismissHold?: () => void;
+}): JSX.Element | null {
+  const question = heldResult?.question ?? view.question;
   const me = view.me;
   const turn = view.turn;
   const [picked, setPicked] = useState<number | null>(null);
@@ -96,13 +178,14 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
   }, [question?.id]);
 
   const submitAnswer = async (idx: number): Promise<void> => {
-    if (!me || picked !== null) return;
+    if (!me || picked !== null || heldResult) return;
     setPicked(idx);
+    onPickOption?.(idx);
     await send({ type: 'ANSWER', teamId: me.id, option: idx });
   };
 
   useEffect(() => {
-    if (!question || !me) return;
+    if (!question || !me || heldResult) return;
     const onKey = (event: KeyboardEvent): void => {
       const tag = (event.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -114,30 +197,40 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [question, me, picked]);
+  }, [question, me, picked, heldResult]);
 
-  if (!question || !me || !turn) return null;
-  const canHint = turn.resolveKind === 'buy_question' && me.cards.includes('hint');
-  const canJailPass = turn.resolveKind === 'penalty_question' && me.cards.includes('jail_pass');
-  const total = turn.resolveKind === 'buy_question' ? PHASE_SECONDS.buyQuestion : PHASE_SECONDS.duelQuestion;
+  if (!question || !me || (!turn && !heldResult)) return null;
+  const resolveKind = heldResult ? heldResult.resolveKind : (turn?.resolveKind ?? null);
+  const resolveIndex = heldResult ? heldResult.resolveIndex : (turn?.resolveIndex ?? null);
+  const canHint = !heldResult && resolveKind === 'buy_question' && me.cards.includes('hint');
+  const canJailPass = !heldResult && resolveKind === 'penalty_question' && me.cards.includes('jail_pass');
+  const total = resolveKind === 'buy_question' ? PHASE_SECONDS.buyQuestion : PHASE_SECONDS.duelQuestion;
 
   return (
     <div className="backdrop">
       <div className="modal">
-        {turn.resolveKind === 'buy_question' && turn.resolveIndex !== null && (
-          <PropertyCard view={view} index={turn.resolveIndex} compact />
+        {resolveKind === 'buy_question' && resolveIndex !== null && (
+          <PropertyCard view={view} index={resolveIndex} compact />
         )}
-        <h3>{titleFor(turn.resolveKind, view)}</h3>
+        <h3>{titleFor(resolveKind, view, resolveIndex)}</h3>
         <p className="muted">{question.text}</p>
         <div className="options">
           {question.options.map((option, position) => {
             const removed = question.hiddenOptions.includes(position);
+            const isHeldPick = heldResult && heldResult.picked === position;
+            const resultClass = isHeldPick
+              ? heldResult.correct
+                ? ' option-correct'
+                : ' option-wrong'
+              : !heldResult && picked === position
+                ? ' option-pending'
+                : '';
             return (
               <button
                 key={`${question.id}-${position}`}
                 type="button"
-                className={`option${removed ? ' removed' : ''}${picked === position ? ' option-pending' : ''}`}
-                disabled={removed || picked !== null}
+                className={`option${removed ? ' removed' : ''}${resultClass}`}
+                disabled={removed || picked !== null || Boolean(heldResult)}
                 onClick={() => void submitAnswer(position)}
               >
                 <strong style={{ color: 'var(--accent)', marginRight: 8 }}>{position + 1}.</strong>
@@ -146,29 +239,43 @@ function QuestionModal({ view, now }: ModalProps): JSX.Element | null {
             );
           })}
         </div>
-        <div className="row" style={{ marginTop: 12 }}>
-          {canHint && (
-            <button type="button" onClick={() => void send({ type: 'USE_HINT', teamId: me.id })}>
-              Use Hint
-            </button>
-          )}
-          {canJailPass && (
-            <button type="button" onClick={() => void send({ type: 'USE_JAIL_PASS', teamId: me.id })}>
-              Use Jail Pass
-            </button>
-          )}
-        </div>
-        <Countdown deadline={turn.deadline} now={now} total={total} />
-        <p className="muted">No answer in time counts as wrong.</p>
+        {heldResult ? (
+          <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', alignItems: 'center' }}>
+            <p className={`answer-inline-status ${heldResult.correct ? 'correct' : 'wrong'}`} style={{ margin: 0 }}>
+              {heldResult.correct ? '✓ Correct answer!' : '✕ Wrong answer!'}
+            </p>
+            {onDismissHold && (
+              <button type="button" className="compact-btn" onClick={onDismissHold}>
+                Continue
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="row" style={{ marginTop: 12 }}>
+              {canHint && (
+                <button type="button" onClick={() => void send({ type: 'USE_HINT', teamId: me.id })}>
+                  Use Hint
+                </button>
+              )}
+              {canJailPass && (
+                <button type="button" onClick={() => void send({ type: 'USE_JAIL_PASS', teamId: me.id })}>
+                  Use Jail Pass
+                </button>
+              )}
+            </div>
+            {turn && <Countdown deadline={turn.deadline} now={now} total={total} />}
+            <p className="muted">No answer in time counts as wrong.</p>
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-function titleFor(kind: string | null, view: ClientView): string {
-  const name = view.turn?.resolveIndex !== null && view.turn?.resolveIndex !== undefined
-    ? componentAt(view.turn.resolveIndex)?.name
-    : undefined;
+function titleFor(kind: string | null, view: ClientView, overrideIndex?: number | null): string {
+  const idx = overrideIndex !== undefined ? overrideIndex : view.turn?.resolveIndex;
+  const name = idx !== null && idx !== undefined ? componentAt(idx)?.name : undefined;
   switch (kind) {
     case 'buy_question': return `Answer to buy ${name ?? 'this component'}`;
     case 'duel_question': return 'Duel: answer to avoid rent';
