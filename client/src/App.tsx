@@ -9,7 +9,7 @@ import {
   teamInitials,
 } from './components/Board.js';
 import { describeEvent, EventLog } from './components/EventLog.js';
-import { playAuctionTick, playEventSound } from './sound.js';
+import { playAuctionTick, playEventSound, unlockAudio } from './sound.js';
 import { Join } from './components/Join.js';
 import { ActiveModal, Countdown, DebtBanner } from './components/Modals.js';
 import { Coins } from './components/CoinIcon.js';
@@ -117,6 +117,16 @@ export function App(): JSX.Element {
     const id = setTimeout(() => setDiceRolling(false), 700);
     return () => clearTimeout(id);
   }, [rollSeq]);
+
+  useEffect(() => {
+    const unlock = (): void => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   useEffect(() => {
     if (!view || log.length <= seenLogRef.current) {

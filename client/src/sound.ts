@@ -19,6 +19,15 @@ function ctx(): AudioContext | null {
   return audioCtx;
 }
 
+/** Unlocks Web Audio on the first user gesture so remote events are always audible. */
+export function unlockAudio(): void {
+  if (!isSoundEnabled()) return;
+  const c = ctx();
+  if (c && c.state === 'suspended') {
+    void c.resume();
+  }
+}
+
 function getNoiseBuffer(c: AudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === c.sampleRate) return noiseBuffer;
   const length = Math.floor(c.sampleRate * 0.25);
@@ -231,18 +240,19 @@ export function playAuctionWon(): void {
   tone(1046.5, 0.2, 'sine', 0.06, 0.25);
 }
 
-/** Bright coin shimmer when receiving coins (Start bonus, rent collected, hackathon). */
+/** Bright coin shimmer when receiving coins (Start bonus, rent collected, hackathon, mortgage). */
 export function playCoinGain(): void {
   if (!isSoundEnabled()) return;
-  tone(1046.5, 0.08, 'sine', 0.048, 0);
-  tone(1567.98, 0.16, 'sine', 0.055, 0.06);
+  tone(1046.5, 0.075, 'sine', 0.052, 0);
+  tone(1318.51, 0.08, 'sine', 0.052, 0.05);
+  tone(1567.98, 0.16, 'sine', 0.058, 0.1);
 }
 
-/** Soft descending coin drop when paying rent or penalties. */
+/** Soft descending coin drop when spending or losing coins. */
 export function playCoinLoss(): void {
   if (!isSoundEnabled()) return;
-  tone(440, 0.09, 'triangle', 0.045, 0, 310);
-  tone(293.66, 0.15, 'sine', 0.042, 0.065, 220);
+  tone(440, 0.085, 'triangle', 0.048, 0, 330);
+  tone(293.66, 0.14, 'sine', 0.048, 0.06, 210);
 }
 
 /** Gentle notification bell when a trade offer or submission arrives. */
@@ -304,6 +314,28 @@ export function playAuctionPassed(): void {
   noiseBurst(0.025, 820, 1.5, 0.035, 0);
 }
 
+/** Shimmering cue when a power card or shield is activated. */
+export function playPowerCard(): void {
+  if (!isSoundEnabled()) return;
+  tone(659.25, 0.08, 'sine', 0.045, 0);
+  tone(987.77, 0.14, 'triangle', 0.05, 0.05);
+}
+
+/** Soft muted tap when a trade is rejected or cancelled. */
+export function playCancel(): void {
+  if (!isSoundEnabled()) return;
+  tone(280, 0.09, 'triangle', 0.038, 0, 200);
+}
+
+/** Celebratory chordal fanfare when PLAY ends. */
+export function playFanfare(): void {
+  if (!isSoundEnabled()) return;
+  tone(523.25, 0.14, 'triangle', 0.05, 0);
+  tone(659.25, 0.14, 'sine', 0.05, 0.08);
+  tone(783.99, 0.16, 'sine', 0.055, 0.16);
+  tone(1046.5, 0.32, 'sine', 0.065, 0.24);
+}
+
 /** Plays the appropriate sound effect for a game event based on the viewer's role. */
 export function playEventSound(event: GameEvent, role: string, myTeamId?: string): void {
   if (!isSoundEnabled()) return;
@@ -317,7 +349,8 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
   if (role === 'host' || role === 'organiser') {
     if (event.type === 'AUCTION_WON') playAuctionWon();
     else if (event.type === 'HACKATHON_STARTED') playMystery();
-    else if (event.type === 'HACKATHON_WON' || event.type === 'PLAY_ENDED') playCoinGain();
+    else if (event.type === 'HACKATHON_WON') playCoinGain();
+    else if (event.type === 'PLAY_ENDED') playFanfare();
     else if (event.type === 'BANKRUPT') playWarning();
     return;
   }
@@ -343,22 +376,27 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
     case 'REDEEMED':
       playPurchase();
       return;
-    case 'MOVED':
-      if (event.passedStart && (role === 'spectator' || event.teamId === myTeamId)) playCoinGain();
+    case 'CASH_CHANGED':
+      if (role === 'team' && myTeamId) {
+        if (event.teamId === myTeamId) {
+          if (event.delta > 0) playCoinGain();
+          else if (event.delta < 0) playCoinLoss();
+        }
+      } else if (role === 'spectator') {
+        if (event.delta > 0) playCoinGain();
+        else if (event.delta < 0) playCoinLoss();
+      }
       return;
     case 'RENT_PAID':
-      if (role === 'team' && myTeamId) {
-        if (event.creditorId === myTeamId) playCoinGain();
-        else if (event.teamId === myTeamId) playCoinLoss();
-        else playRentPaid();
-      } else {
+      if (role === 'team' && myTeamId && event.teamId !== myTeamId && event.creditorId !== myTeamId) {
+        playRentPaid();
+      } else if (role === 'spectator') {
         playRentPaid();
       }
       return;
     case 'HACKATHON_WON':
     case 'QUEST_COMPLETED':
-    case 'MORTGAGED':
-      playCoinGain();
+      if (role === 'spectator' || event.teamId !== myTeamId) playCoinGain();
       return;
     case 'TRADE_SENT':
       if (role === 'team' && myTeamId && (event.toTeamId === myTeamId || event.toTeamId === 'ALL')) {
@@ -368,10 +406,24 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
     case 'TRADE_COUNTERED':
       if (role === 'team' && myTeamId && event.teamId !== myTeamId) playTradePing();
       return;
+    case 'TRADE_REJECTED':
+    case 'TRADE_CANCELLED':
+      playCancel();
+      return;
+    case 'CARD_USED':
+    case 'DOUBLE_RENT_ARMED':
+    case 'SHIELD_USED':
+      playPowerCard();
+      return;
     case 'CHANCE_DRAWN':
     case 'MYSTERY_RESULT':
     case 'QUEST_POSTED':
     case 'HACKATHON_STARTED':
+    case 'CARD_DRAWN':
+    case 'TWIST_RECEIVED':
+    case 'MISSION_ASSIGNED':
+    case 'OPEN_SOURCE_PAID':
+    case 'PREMIUM_PLAN_PAID':
       playMystery();
       return;
     case 'DEBT_OPENED':
@@ -381,15 +433,8 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
     case 'PROMPT_INJECTION':
       playWarning();
       return;
-    case 'CASH_CHANGED':
-      if (event.reason === 'tax_audit') playWarning();
-      return;
-    case 'CARD_DRAWN':
-    case 'TWIST_RECEIVED':
-    case 'MISSION_ASSIGNED':
-    case 'OPEN_SOURCE_PAID':
-    case 'PREMIUM_PLAN_PAID':
-      playMystery();
+    case 'PLAY_ENDED':
+      playFanfare();
       return;
     case 'TURN_STARTED':
       if (role === 'team' && event.teamId === myTeamId) playTurnStart();
