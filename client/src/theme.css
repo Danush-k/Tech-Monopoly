@@ -3717,15 +3717,29 @@ body {
   gap: 8px;
   font-size: 12.5px;
   padding: 3px 0;
+  min-width: 0;
 }
 
 .owned-item::before {
   content: '';
-  width: 10px;
-  height: 14px;
+  width: 4px;
+  height: 18px;
   border-radius: 2px;
   background: var(--band, var(--line));
   flex-shrink: 0;
+}
+
+.owned-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.owned-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .owned-item.side-ACCESS { --band: var(--access); }

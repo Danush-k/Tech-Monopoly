@@ -6,6 +6,7 @@ import { BG_THEMES, applyBgTheme, getSavedBgTheme } from '../themes.js';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
 import { CoinIcon, Coins } from './CoinIcon.js';
+import { ComponentLogo } from './ComponentLogo.js';
 import { TeamQuests } from './SideQuests.js';
 
 /** Room chat, shown in the left drawer. */
@@ -150,7 +151,10 @@ export function RightPanel({
                 if (!component) return null;
                 return (
                   <span key={property.index} className={`owned-item side-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}>
-                    {component.name}
+                    <span className="owned-logo" aria-hidden="true">
+                      <ComponentLogo index={property.index} size={18} />
+                    </span>
+                    <span className="owned-name">{component.name}</span>
                   </span>
                 );
               })}

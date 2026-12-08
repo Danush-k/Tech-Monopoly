@@ -8,6 +8,7 @@ import {
   push,
   ref,
   remove,
+  runTransaction,
   set,
   type Database,
   type Unsubscribe,
@@ -97,6 +98,8 @@ class FirebaseSocketAdapter {
   private chatUnsub: Unsubscribe | null = null;
   private presenceUnsub: Unsubscribe | null = null;
   private tickTimer: number | null = null;
+  private watchdogTimer: number | null = null;
+  private lastWatchdogAt = 0;
   private latestState: RoomState | null = null;
   private allRoomsCache: RoomState[] = [];
   private eventsSeq = 0;
@@ -192,6 +195,11 @@ class FirebaseSocketAdapter {
       window.clearInterval(this.tickTimer);
       this.tickTimer = null;
     }
+    if (this.watchdogTimer !== null) {
+      window.clearInterval(this.watchdogTimer);
+      this.watchdogTimer = null;
+    }
+    this.lastWatchdogAt = 0;
     this.latestState = null;
     this.eventsSeq = 0;
     this.seenEventsSeq = 0;
@@ -385,6 +393,47 @@ class FirebaseSocketAdapter {
             updatedAt: Date.now(),
           });
         }
+      }, 1000);
+    } else {
+      // Deadline watchdog: if an auction/turn/hackathon expires and the Host tab
+      // was backgrounded or closed, nudge Host or settle atomically via transaction.
+      this.watchdogTimer = window.setInterval(() => {
+        const state = this.latestState;
+        if (!state || state.paused || state.stage !== 'PLAY') return;
+        const now = Date.now();
+        if (now - this.lastWatchdogAt < 1800) return;
+
+        const overdueDeadline =
+          (state.auction && now >= state.auction.deadline + 800 ? state.auction.deadline : null) ??
+          (state.hackathon && now >= state.hackathon.deadline + 800 ? state.hackathon.deadline : null) ??
+          (state.turn && now >= state.turn.deadline + 1200 ? state.turn.deadline : null) ??
+          Object.values(state.debts).find((d) => now >= d.deadline + 1000)?.deadline ??
+          null;
+        if (overdueDeadline === null) return;
+
+        this.lastWatchdogAt = now;
+        void runTransaction(snapRef, (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
+          if (!current?.stateJson) return current;
+          const curState = JSON.parse(current.stateJson) as RoomState;
+          const tickRes = apply(curState, { type: 'TICK' }, Date.now());
+          if (!tickRes.ok) return current;
+          const next = tickRes.state;
+          const changed =
+            tickRes.events.length > 0 ||
+            next.stage !== curState.stage ||
+            JSON.stringify(next.turn) !== JSON.stringify(curState.turn) ||
+            JSON.stringify(next.auction) !== JSON.stringify(curState.auction) ||
+            JSON.stringify(next.debts) !== JSON.stringify(curState.debts) ||
+            JSON.stringify(next.hackathon) !== JSON.stringify(curState.hackathon) ||
+            JSON.stringify(next.trades) !== JSON.stringify(curState.trades);
+          if (!changed) return;
+          return {
+            stateJson: JSON.stringify(next),
+            eventsSeq: (current.eventsSeq ?? 0) + (tickRes.events.length > 0 ? 1 : 0),
+            eventsJson: JSON.stringify(tickRes.events),
+            updatedAt: Date.now(),
+          };
+        });
       }, 1000);
     }
   }
