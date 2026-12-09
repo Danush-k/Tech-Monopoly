@@ -133,6 +133,28 @@ export function App(): JSX.Element {
   const [enteringGame, setEnteringGame] = useState(false);
   const hadSessionRef = useRef(Boolean(session));
   const [tipIndex] = useState(() => Math.floor(Math.random() * GAME_TIPS.length));
+  const [highlightedTeamId, setHighlightedTeamId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const handleLocateTeam = useCallback((teamId: string) => {
+    playUiSelect();
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    setHighlightedTeamId(teamId);
+    highlightTimerRef.current = window.setTimeout(() => {
+      highlightTimerRef.current = null;
+      setHighlightedTeamId(null);
+    }, 2800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!hadSessionRef.current && session) {
@@ -555,6 +577,7 @@ export function App(): JSX.Element {
         onMovingChange={setTokenMoving}
         diceRolling={diceRolling}
         selectedColour={myColour}
+        highlightedTeamId={highlightedTeamId}
       >
         <div className="board-print" aria-hidden="true">
           <div>TECH <em>MONOPOLY</em></div>
@@ -828,6 +851,8 @@ export function App(): JSX.Element {
           setShowInbox(true);
         }}
         onSelectTile={handleSelectTile}
+        highlightedTeamId={highlightedTeamId}
+        onLocateTeam={handleLocateTeam}
       />
 
       {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} lastAnswer={answerFeedback} />}

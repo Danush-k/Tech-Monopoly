@@ -112,10 +112,14 @@ export function RightPanel({
   view,
   onViewTrade,
   onSelectTile,
+  highlightedTeamId,
+  onLocateTeam,
 }: {
   view: ClientView;
   onViewTrade: (threadId: string) => void;
   onSelectTile?: (index: number) => void;
+  highlightedTeamId?: string | null;
+  onLocateTeam?: (teamId: string) => void;
 }): JSX.Element {
   const me = view.me;
   const myTeam = me ? view.teams.find((t) => t.id === me.id) : undefined;
@@ -133,7 +137,12 @@ export function RightPanel({
 
   return (
     <div className="scroll side-panel">
-      <TeamsPanel view={view} ownedCounts={ownedCounts} />
+      <TeamsPanel
+        view={view}
+        ownedCounts={ownedCounts}
+        highlightedTeamId={highlightedTeamId}
+        onLocateTeam={onLocateTeam}
+      />
 
       {myTeam && myTeam.rateLimitTurns > 0 && (
         <div className="side-note" role="status">
@@ -345,7 +354,17 @@ const BURST_VECTORS = [
 const STREAM_DELAYS = ['0ms', '85ms', '170ms', '255ms'];
 
 /** Teams list with real-time +/- coin deltas, smooth counting, and coin flow particles. */
-function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<string, number> }): JSX.Element {
+function TeamsPanel({
+  view,
+  ownedCounts,
+  highlightedTeamId,
+  onLocateTeam,
+}: {
+  view: ClientView;
+  ownedCounts: Map<string, number>;
+  highlightedTeamId?: string | null;
+  onLocateTeam?: (teamId: string) => void;
+}): JSX.Element {
   const prevCashRef = useRef<Map<string, number>>(new Map());
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const deltaTimersRef = useRef<Map<string, number>>(new Map());
@@ -473,6 +492,7 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
           const delta = deltas[team.id];
           const burst = bursts[team.id];
           const flashClass = burst ? (burst.positive ? ' cash-gain' : ' cash-loss') : '';
+          const isLocated = highlightedTeamId === team.id;
           return (
             <div
               key={team.id}
@@ -480,7 +500,22 @@ function TeamsPanel({ view, ownedCounts }: { view: ClientView; ownedCounts: Map<
                 if (el) rowRefs.current.set(team.id, el);
                 else rowRefs.current.delete(team.id);
               }}
-              className={`team-row${view.turn?.teamId === team.id ? ' active' : ''}${flashClass}`}
+              role={onLocateTeam ? 'button' : undefined}
+              tabIndex={onLocateTeam ? 0 : undefined}
+              title={onLocateTeam ? `Locate ${team.name} on board` : undefined}
+              aria-pressed={onLocateTeam ? isLocated : undefined}
+              onClick={onLocateTeam ? () => onLocateTeam(team.id) : undefined}
+              onKeyDown={
+                onLocateTeam
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onLocateTeam(team.id);
+                      }
+                    }
+                  : undefined
+              }
+              className={`team-row${view.turn?.teamId === team.id ? ' active' : ''}${isLocated ? ' located' : ''}${onLocateTeam ? ' clickable' : ''}${flashClass}`}
             >
               <span className="team-rank">{activeTeams.indexOf(team) + 1}</span>
               <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>

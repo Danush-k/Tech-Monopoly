@@ -242,6 +242,39 @@ a {
   z-index: 2;
 }
 
+.board-piece.located {
+  width: 26px;
+  height: 26px;
+  border-width: 2px;
+  border-color: #ffffff;
+  box-shadow:
+    inset 0 -3px 5px rgba(0, 0, 0, 0.35),
+    0 0 0 3px var(--piece-color),
+    0 0 18px 4px var(--piece-color);
+  z-index: 9;
+}
+
+.piece-locate-ring {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2.5px solid var(--piece-color, var(--accent));
+  box-shadow: 0 0 12px var(--piece-color, var(--accent));
+  pointer-events: none;
+  animation: piece-radar 0.9s cubic-bezier(0.22, 1, 0.36, 1) 3;
+}
+
+@keyframes piece-radar {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
 .piece-cap {
   font-size: 8.5px;
   font-weight: 800;
@@ -347,6 +380,24 @@ a {
   100% {
     transform: scale(1);
     box-shadow: none;
+  }
+}
+
+.tile.team-located {
+  z-index: 7;
+  border-color: var(--locate-color, var(--accent));
+  box-shadow:
+    0 0 0 2.5px var(--locate-color, var(--accent)),
+    0 0 24px color-mix(in srgb, var(--locate-color, var(--accent)) 65%, transparent);
+  animation: tile-locate-pulse 0.9s ease-in-out 3;
+}
+
+@keyframes tile-locate-pulse {
+  0%, 100% {
+    transform: scale(1.03);
+  }
+  50% {
+    transform: scale(1.08);
   }
 }
 
@@ -1205,6 +1256,25 @@ a {
 
 .team-row.cash-loss {
   background: rgba(248, 113, 113, 0.12);
+}
+
+.team-row.clickable {
+  cursor: pointer;
+}
+
+.team-row.clickable:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.team-row.clickable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.team-row.located {
+  background: rgba(242, 180, 65, 0.14);
+  border-left-color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(242, 180, 65, 0.35);
 }
 
 .team-name {

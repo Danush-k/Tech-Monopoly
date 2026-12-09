@@ -66,6 +66,7 @@ interface BoardProps {
   onMovingChange?: (moving: boolean) => void;
   diceRolling?: boolean;
   selectedColour?: string | null;
+  highlightedTeamId?: string | null;
   children: React.ReactNode;
 }
 
@@ -126,6 +127,7 @@ export const Board = memo(function Board({
   onCloseTile,
   onMovingChange,
   diceRolling = false,
+  highlightedTeamId = null,
   children,
 }: BoardProps): JSX.Element {
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -148,6 +150,15 @@ export const Board = memo(function Board({
     () => view.teams.filter((t) => t.status !== 'removed'),
     [view.teams],
   );
+  const highlightedTeam = highlightedTeamId
+    ? activeTeams.find((t) => t.id === highlightedTeamId)
+    : undefined;
+  const locatedTileIndex = highlightedTeam
+    ? (activeMovingTiles[highlightedTeam.id] ?? highlightedTeam.position)
+    : null;
+  const locatedColour = highlightedTeam
+    ? teamColour(highlightedTeam.order, highlightedTeam.id)
+    : undefined;
   const posKey = activeTeams.map((t) => `${t.id}:${t.position}`).join('|');
 
   // Measure actual tile centers and inner-corner resting docks from the DOM.
@@ -381,6 +392,8 @@ export const Board = memo(function Board({
             justPurchased={newlyPurchasedTile === tile.index}
             inAuction={view.auction?.index === tile.index}
             inFocus={view.turn?.resolveIndex === tile.index}
+            isLocated={locatedTileIndex === tile.index}
+            locatedColour={locatedColour}
             onSelect={onSelectTile}
           />
         ))}
@@ -398,10 +411,11 @@ export const Board = memo(function Board({
                 ref={(el) => {
                   pieceRefs.current[team.id] = el;
                 }}
-                className={`board-piece${view.turn?.teamId === team.id ? ' active-turn' : ''}`}
+                className={`board-piece${view.turn?.teamId === team.id ? ' active-turn' : ''}${highlightedTeamId === team.id ? ' located' : ''}`}
                 style={{ '--piece-color': teamColour(team.order, team.id) } as React.CSSProperties}
                 title={team.name}
               >
+                {highlightedTeamId === team.id && <span className="piece-locate-ring" aria-hidden="true" />}
                 <span className="piece-cap">{teamInitials(team.name)}</span>
               </div>
             </div>
@@ -480,6 +494,8 @@ interface TileCellProps {
   justPurchased: boolean;
   inAuction: boolean;
   inFocus: boolean;
+  isLocated?: boolean;
+  locatedColour?: string;
   onSelect: (index: number) => void;
 }
 
@@ -502,6 +518,8 @@ function TileCell({
   justPurchased,
   inAuction,
   inFocus,
+  isLocated = false,
+  locatedColour,
   onSelect,
 }: TileCellProps): JSX.Element {
   const { row, col } = gridPosition(tile.index);
@@ -521,6 +539,7 @@ function TileCell({
   if (inAuction) classes.push('in-auction');
   if (justLanded) classes.push('just-landed');
   if (justPurchased) classes.push('just-purchased');
+  if (isLocated) classes.push('team-located');
   if (property?.mortgaged) classes.push('mortgaged');
   if (property?.locked) classes.push('locked');
 
@@ -529,6 +548,7 @@ function TileCell({
     gridRow: row,
     gridColumn: col,
     ...(ownerColour ? ({ '--owner-color': ownerColour } as React.CSSProperties) : {}),
+    ...(isLocated && locatedColour ? ({ '--locate-color': locatedColour } as React.CSSProperties) : {}),
   };
 
   return (
