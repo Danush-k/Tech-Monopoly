@@ -2699,6 +2699,119 @@ a {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
+.standings-panel {
+  padding: 18px 18px 16px;
+}
+
+.standings-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.standings-cards {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: separate;
+  border-spacing: 0 7px;
+}
+
+.standings-cards thead th {
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 12px 4px;
+}
+
+.standings-cards th.num,
+.standings-cards td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings-row td {
+  background: rgba(14, 27, 31, 0.72);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 12px;
+  vertical-align: middle;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.standings-row td:first-child {
+  border-left: 1px solid var(--line);
+  border-radius: 10px 0 0 10px;
+}
+
+.standings-row td:last-child {
+  border-right: 1px solid var(--line);
+  border-radius: 0 10px 10px 0;
+}
+
+.standings-row:hover td {
+  background: rgba(23, 50, 58, 0.85);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+
+.rank-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+}
+
+.rank-pill.rank-1 {
+  background: rgba(242, 180, 65, 0.22);
+  color: #fde68a;
+  border: 1px solid rgba(242, 180, 65, 0.45);
+}
+
+.rank-pill.rank-2 {
+  background: rgba(203, 213, 225, 0.16);
+  color: #e2e8f0;
+  border: 1px solid rgba(203, 213, 225, 0.35);
+}
+
+.rank-pill.rank-3 {
+  background: rgba(245, 154, 114, 0.18);
+  color: #fed7aa;
+  border: 1px solid rgba(245, 154, 114, 0.38);
+}
+
+.finalist-pill {
+  border-color: rgba(242, 180, 65, 0.45);
+  color: var(--accent);
+  background: rgba(242, 180, 65, 0.1);
+}
+
+.tied-pill {
+  border-color: rgba(108, 200, 240, 0.4);
+  color: var(--access);
+  background: rgba(108, 200, 240, 0.1);
+}
+
+.final-score-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(127, 217, 154, 0.14);
+  color: var(--ok);
+  font-weight: 800;
+}
+
 .tie-callout {
   display: flex;
   align-items: center;

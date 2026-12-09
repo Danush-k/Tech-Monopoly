@@ -125,50 +125,58 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
         </div>
       )}
 
-      <div className="panel">
-        <h2>Standings &mdash; {view.room.name}</h2>
-        <p className="muted">
-          Provisional = 0.7 &times; build + 0.3 &times; wealth. The top {DEMO_FINALISTS} across both rooms demo;
-          demo marks are added to their provisional score.
-        </p>
+      <div className="panel standings-panel">
+        <div className="standings-header">
+          <div>
+            <h2 style={{ margin: 0 }}>Standings &mdash; {view.room.name}</h2>
+            <p className="muted" style={{ margin: '4px 0 0' }}>
+              Provisional = 0.7 &times; build + 0.3 &times; wealth. Top {DEMO_FINALISTS} across rooms demo; demo marks add to provisional score.
+            </p>
+          </div>
+          <span className="tag">Top {DEMO_FINALISTS} Demo</span>
+        </div>
         <div className="table-scroll">
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="standings-cards">
             <thead>
-              <tr style={{ textAlign: 'left', color: 'var(--muted)', fontSize: 12 }}>
-                <th title="Position across every room in the event">Event #</th>
+              <tr>
+                <th title="Position across every room in the event">Rank</th>
                 <th>Team</th>
-                <th>Provisional</th>
-                <th>Final</th>
-                <th>Properties</th>
-                <th>Licences</th>
-                <th>Passed</th>
-                <th>Net worth</th>
+                <th className="num">Provisional</th>
+                <th className="num">Final</th>
+                <th className="num">Properties</th>
+                <th className="num">Licences</th>
+                <th className="num">Passed</th>
+                <th className="num">Net worth</th>
               </tr>
             </thead>
             <tbody>
               {standings.map((row) => {
                 const team = view.teams.find((t) => t.id === row.teamId);
                 return (
-                  <tr key={row.teamId} style={{ borderTop: '1px solid var(--line)' }}>
-                    <td>{row.eventRank}</td>
+                  <tr key={row.teamId} className={`standings-row rank-${row.eventRank}`}>
                     <td>
-                      <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
+                      <span className={`rank-pill rank-${row.eventRank}`}>#{row.eventRank}</span>
+                    </td>
+                    <td>
+                      <span className="row" style={{ justifyContent: 'flex-start', gap: 8 }}>
                         {team && (
                           <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
                             {teamInitials(team.name)}
                           </span>
                         )}
-                        <span>{nameOf(view, row.teamId)}</span>
-                        {row.finalist && <span className="tag">finalist</span>}
-                        {row.tied && <span className="tag">tied</span>}
+                        <strong>{nameOf(view, row.teamId)}</strong>
+                        {row.finalist && <span className="tag finalist-pill">Finalist</span>}
+                        {row.tied && <span className="tag tied-pill">Tied</span>}
                       </span>
                     </td>
-                    <td>{row.provisional.toFixed(2)}</td>
-                    <td><strong>{row.final.toFixed(2)}</strong></td>
-                    <td>{propCounts.get(row.teamId) ?? 0}</td>
-                    <td>{licenceCounts.get(row.teamId) ?? 0}</td>
-                    <td>{row.passedFeatures}</td>
-                    <td><Coins value={row.netWorth} size={12} /></td>
+                    <td className="num muted">{row.provisional.toFixed(2)}</td>
+                    <td className="num">
+                      <span className="final-score-pill">{row.final.toFixed(2)}</span>
+                    </td>
+                    <td className="num">{propCounts.get(row.teamId) ?? 0}</td>
+                    <td className="num">{licenceCounts.get(row.teamId) ?? 0}</td>
+                    <td className="num">{row.passedFeatures}</td>
+                    <td className="num"><Coins value={row.netWorth} size={13} /></td>
                   </tr>
                 );
               })}
@@ -176,9 +184,10 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
           </table>
         </div>
         {standings.some((row) => row.tied) && (
-          <p className="muted">
-            A tie survived every tie-break. The organiser runs a sudden-death question.
-          </p>
+          <div className="tie-callout">
+            <span aria-hidden="true">ⓘ</span>
+            <span>A tie survived every tie-break. The organiser runs a sudden-death question.</span>
+          </div>
         )}
       </div>
     </div>
