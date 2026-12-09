@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { DEMO_FINALISTS } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -26,9 +27,21 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
   const maxFinal = Math.max(1, ...standings.map((s) => s.final));
   const isFinalStage = view.room.stage === 'RESULTS';
   const medals: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
+  const [showShower, setShowShower] = useState(isFinalStage);
+
+  useEffect(() => {
+    if (!isFinalStage) {
+      setShowShower(false);
+      return;
+    }
+    setShowShower(true);
+    const id = window.setTimeout(() => setShowShower(false), 5800);
+    return () => window.clearTimeout(id);
+  }, [isFinalStage, view.room.gameNumber]);
 
   return (
     <div className="stack results-view">
+      {showShower && <ConfettiShower />}
       {leader && leaderTeam && (
         <div className="panel winner-banner">
           <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
@@ -161,6 +174,39 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+const CONFETTI_COLOURS = ['#f2b441', '#6cc8f0', '#7fd99a', '#f59a72', '#c084fc', '#fde047'];
+
+function ConfettiShower(): JSX.Element {
+  const pieces = Array.from({ length: 36 }, (_, idx) => {
+    const left = ((idx * 29 + 7) % 98) + 1;
+    const delay = ((idx * 17) % 14) * 0.08;
+    const duration = 2.6 + ((idx * 13) % 10) * 0.18;
+    const drift = ((idx % 2 === 0 ? 1 : -1) * (18 + ((idx * 11) % 34)));
+    const colour = CONFETTI_COLOURS[idx % CONFETTI_COLOURS.length];
+    return { idx, left, delay, duration, drift, colour };
+  });
+
+  return (
+    <div className="confetti-shower" aria-hidden="true">
+      {pieces.map((p) => (
+        <span
+          key={p.idx}
+          className="confetti-piece"
+          style={
+            {
+              left: `${p.left}%`,
+              background: p.colour,
+              animationDelay: `${p.delay}s`,
+              animationDuration: `${p.duration}s`,
+              '--drift': `${p.drift}px`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
     </div>
   );
 }

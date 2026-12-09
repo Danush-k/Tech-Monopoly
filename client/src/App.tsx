@@ -14,6 +14,7 @@ import {
   playChatMessage,
   playError,
   playEventSounds,
+  playFanfare,
   playTimeUp,
   playUiClick,
   playUiClose,
@@ -74,6 +75,27 @@ export function App(): JSX.Element {
   }, [view, session?.roomId, session?.teamId]);
 
   const [tab, setTab] = useState<'game' | 'build' | 'judge' | 'host' | 'results'>('game');
+  const prevStageRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const stage = view?.room.stage ?? null;
+    if (!stage) {
+      prevStageRef.current = null;
+      return;
+    }
+    const transitionedToResults = prevStageRef.current !== null && prevStageRef.current !== 'RESULTS' && stage === 'RESULTS';
+    const joinedInResults = prevStageRef.current === null && stage === 'RESULTS' && session?.role === 'team';
+    if (transitionedToResults || joinedInResults) {
+      setTab('results');
+      setSelectedTile(null);
+      setShowComposer(false);
+      setShowInbox(false);
+      setShowManage(false);
+      setDrawer(null);
+      if (transitionedToResults) playFanfare();
+    }
+    prevStageRef.current = stage;
+  }, [view?.room.stage, session?.role]);
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [counterThreadId, setCounterThreadId] = useState<string | undefined>(undefined);
