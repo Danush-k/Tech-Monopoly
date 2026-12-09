@@ -26,14 +26,10 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
   const rankMap = new Map(standings.map((s, idx) => [s.teamId, idx + 1]));
   const maxFinal = Math.max(1, ...standings.map((s) => s.final));
   const isFinalStage = view.room.stage === 'RESULTS';
-  const medals: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
-  const [showShower, setShowShower] = useState(isFinalStage);
+  const [showShower, setShowShower] = useState(true);
 
+  // Trigger celebration shower every time the Results section is opened (or enters RESULTS).
   useEffect(() => {
-    if (!isFinalStage) {
-      setShowShower(false);
-      return;
-    }
     setShowShower(true);
     const id = window.setTimeout(() => setShowShower(false), 5800);
     return () => window.clearTimeout(id);
@@ -45,26 +41,29 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
       {leader && leaderTeam && (
         <div className="panel winner-banner">
           <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-            <div className="row" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 12 }}>
               <span
                 className="team-badge"
-                style={{ background: teamColour(leaderTeam.order, leaderTeam.id), width: 34, height: 34, fontSize: 14 }}
+                style={{ background: teamColour(leaderTeam.order, leaderTeam.id), width: 38, height: 38, fontSize: 14 }}
               >
                 {teamInitials(leaderTeam.name)}
               </span>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 16 }}>
-                  {isFinalStage ? `Final Winner: ${leaderTeam.name}` : `Live Leader: ${leaderTeam.name}`}
+                  {isFinalStage ? `Final Winner: ${leaderTeam.name}` : `Leading: ${leaderTeam.name}`}
                 </div>
-                <div className="muted">
-                  {leader.final.toFixed(2)} pts &middot; {leader.passedFeatures} passed &middot;{' '}
-                  <Coins value={leader.netWorth} size={12} /> net worth
+                <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span>🏆 Final Score: <strong style={{ color: 'var(--text)' }}>{leader.final.toFixed(2)}</strong></span>
+                  <span>&middot;</span>
+                  <span>{leader.passedFeatures} passed features</span>
+                  <span>&middot;</span>
+                  <span><Coins value={leader.netWorth} size={12} /> net worth</span>
                 </div>
               </div>
             </div>
             <div className="row" style={{ gap: 8 }}>
               <span className="tag">70% Build + 30% Wealth</span>
-              <span className="tag" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>
+              <span className="tag" style={{ borderColor: 'var(--accent)', color: 'var(--accent)', fontWeight: 700 }}>
                 {view.room.stage}
               </span>
             </div>
@@ -74,6 +73,8 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
 
       {podiumOrder.length >= 2 && (
         <div className="panel podium-panel">
+          <LaurelWreath side="left" />
+          <LaurelWreath side="right" />
           <div className="podium-grid">
             {podiumOrder.map((entry) => {
               const rank = rankMap.get(entry.teamId) ?? 1;
@@ -81,11 +82,27 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
               const colour = team ? teamColour(team.order, team.id) : 'var(--accent)';
               const propsOwned = propCounts.get(entry.teamId) ?? 0;
               return (
-                <div key={entry.teamId} className={`podium-slot rank-${rank}`}>
-                  <div className="podium-card" style={{ borderColor: colour }}>
-                    <span className="podium-rank">
-                      {medals[rank] ?? ''} #{rank}
-                    </span>
+                <div
+                  key={entry.teamId}
+                  className={`podium-slot rank-${rank}`}
+                  style={{ '--pedestal-color': colour } as React.CSSProperties}
+                >
+                  {rank === 1 && (
+                    <div className="podium-crown" aria-hidden="true">
+                      <svg width="28" height="22" viewBox="0 0 28 22" fill="none">
+                        <path
+                          d="M3 18L1 5L8.5 11L14 2L19.5 11L27 5L25 18H3Z"
+                          fill="#f2b441"
+                          stroke="#fde68a"
+                          strokeWidth="1.2"
+                          strokeLinejoin="round"
+                        />
+                        <rect x="3" y="18.5" width="22" height="2.5" rx="1" fill="#d97706" />
+                      </svg>
+                    </div>
+                  )}
+                  <div className="podium-card">
+                    <span className="podium-rank">#{rank}</span>
                     <span
                       className="team-badge podium-avatar"
                       style={{ background: colour }}
@@ -94,23 +111,33 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                     </span>
                     <strong className="podium-name">{nameOf(view, entry.teamId)}</strong>
                     <span className="podium-score">{entry.final.toFixed(2)} pts</span>
-                    <span className="muted" style={{ fontSize: 11 }}>
+                    <span className="muted" style={{ fontSize: 11.5 }}>
                       {propsOwned} props &middot; {entry.passedFeatures} built &middot; <Coins value={entry.netWorth} size={11} />
                     </span>
                   </div>
-                  <div className="podium-pedestal" style={{ '--pedestal-color': colour } as React.CSSProperties}>
-                    {rank === 1 ? '1ST' : rank === 2 ? '2ND' : '3RD'}
+                  <div className="podium-pedestal">
+                    {rank === 1 ? '🏆 1st' : rank === 2 ? '2nd' : '3rd'}
                   </div>
                 </div>
               );
             })}
           </div>
+          <div className="podium-floor" aria-hidden="true" />
         </div>
       )}
 
       <div className="panel">
         <div className="row" style={{ marginBottom: 4 }}>
-          <h2 style={{ margin: 0 }}>Standings &mdash; {view.room.name}</h2>
+          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="standings-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="2" y="8" width="3" height="6" rx="1" fill="var(--access)" />
+                <rect x="6.5" y="3" width="3" height="11" rx="1" fill="var(--accent)" />
+                <rect x="11" y="6" width="3" height="8" rx="1" fill="var(--engage)" />
+              </svg>
+            </span>
+            Standings &mdash; {view.room.name}
+          </h2>
           <span className="muted" style={{ fontSize: 12 }}>Top {DEMO_FINALISTS} across rooms demo</span>
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
@@ -169,12 +196,49 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
           </table>
         </div>
         {standings.some((row) => row.tied) && (
-          <p className="muted">
-            A tie survived every tie-break. The organiser runs a sudden-death question.
-          </p>
+          <div className="tie-callout">
+            <span aria-hidden="true">ⓘ</span>
+            <span>A tie survived every tie-break. The organiser runs a sudden-death question.</span>
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+function LaurelWreath({ side }: { side: 'left' | 'right' }): JSX.Element {
+  return (
+    <svg
+      className={`podium-laurel ${side}`}
+      viewBox="0 0 80 140"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M52 126C28 106 18 76 26 42C30 26 38 14 48 8"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {[
+        { cx: 34, cy: 108, rot: -35 },
+        { cx: 26, cy: 90, rot: -25 },
+        { cx: 21, cy: 70, rot: -12 },
+        { cx: 22, cy: 50, rot: 4 },
+        { cx: 28, cy: 32, rot: 22 },
+        { cx: 39, cy: 17, rot: 38 },
+      ].map((leaf, i) => (
+        <ellipse
+          key={i}
+          cx={leaf.cx}
+          cy={leaf.cy}
+          rx="10"
+          ry="4.5"
+          transform={`rotate(${leaf.rot} ${leaf.cx} ${leaf.cy})`}
+          fill="currentColor"
+        />
+      ))}
+    </svg>
   );
 }
 
