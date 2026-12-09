@@ -24,7 +24,6 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
     (s): s is NonNullable<typeof s> => Boolean(s),
   );
   const rankMap = new Map(standings.map((s, idx) => [s.teamId, idx + 1]));
-  const maxFinal = Math.max(1, ...standings.map((s) => s.final));
   const isFinalStage = view.room.stage === 'RESULTS';
   const [showShower, setShowShower] = useState(true);
 
@@ -127,42 +126,30 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
       )}
 
       <div className="panel">
-        <div className="row" style={{ marginBottom: 4 }}>
-          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="standings-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <rect x="2" y="8" width="3" height="6" rx="1" fill="var(--access)" />
-                <rect x="6.5" y="3" width="3" height="11" rx="1" fill="var(--accent)" />
-                <rect x="11" y="6" width="3" height="8" rx="1" fill="var(--engage)" />
-              </svg>
-            </span>
-            Standings &mdash; {view.room.name}
-          </h2>
-          <span className="muted" style={{ fontSize: 12 }}>Top {DEMO_FINALISTS} across rooms demo</span>
-        </div>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Provisional = 0.7 &times; build + 0.3 &times; wealth; demo marks add to provisional score.
+        <h2>Standings &mdash; {view.room.name}</h2>
+        <p className="muted">
+          Provisional = 0.7 &times; build + 0.3 &times; wealth. The top {DEMO_FINALISTS} across both rooms demo;
+          demo marks are added to their provisional score.
         </p>
         <div className="table-scroll">
-          <table className="results-table">
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
-              <tr>
+              <tr style={{ textAlign: 'left', color: 'var(--muted)', fontSize: 12 }}>
                 <th title="Position across every room in the event">Event #</th>
                 <th>Team</th>
-                <th className="num">Provisional</th>
-                <th className="num">Final</th>
-                <th className="num">Properties</th>
-                <th className="num">Licences</th>
-                <th className="num">Passed</th>
-                <th className="num">Net worth</th>
+                <th>Provisional</th>
+                <th>Final</th>
+                <th>Properties</th>
+                <th>Licences</th>
+                <th>Passed</th>
+                <th>Net worth</th>
               </tr>
             </thead>
             <tbody>
               {standings.map((row) => {
                 const team = view.teams.find((t) => t.id === row.teamId);
-                const pct = Math.max(4, Math.round((row.final / maxFinal) * 100));
                 return (
-                  <tr key={row.teamId} className={row.finalist ? 'finalist-row' : undefined}>
+                  <tr key={row.teamId} style={{ borderTop: '1px solid var(--line)' }}>
                     <td>{row.eventRank}</td>
                     <td>
                       <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
@@ -176,19 +163,12 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                         {row.tied && <span className="tag">tied</span>}
                       </span>
                     </td>
-                    <td className="num">{row.provisional.toFixed(2)}</td>
-                    <td className="num">
-                      <div className="score-cell">
-                        <strong>{row.final.toFixed(2)}</strong>
-                        <div className="score-bar-track">
-                          <div className="score-bar-fill" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    </td>
-                    <td className="num">{propCounts.get(row.teamId) ?? 0}</td>
-                    <td className="num">{licenceCounts.get(row.teamId) ?? 0}</td>
-                    <td className="num">{row.passedFeatures}</td>
-                    <td className="num"><Coins value={row.netWorth} size={12} /></td>
+                    <td>{row.provisional.toFixed(2)}</td>
+                    <td><strong>{row.final.toFixed(2)}</strong></td>
+                    <td>{propCounts.get(row.teamId) ?? 0}</td>
+                    <td>{licenceCounts.get(row.teamId) ?? 0}</td>
+                    <td>{row.passedFeatures}</td>
+                    <td><Coins value={row.netWorth} size={12} /></td>
                   </tr>
                 );
               })}
@@ -196,10 +176,9 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
           </table>
         </div>
         {standings.some((row) => row.tied) && (
-          <div className="tie-callout">
-            <span aria-hidden="true">ⓘ</span>
-            <span>A tie survived every tie-break. The organiser runs a sudden-death question.</span>
-          </div>
+          <p className="muted">
+            A tie survived every tie-break. The organiser runs a sudden-death question.
+          </p>
         )}
       </div>
     </div>
