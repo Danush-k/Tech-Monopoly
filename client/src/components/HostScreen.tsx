@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   DEFAULT_CHANGE_REQUEST,
   MAX_TEAMS_LIMIT,
@@ -11,6 +11,7 @@ import { emit, send } from '../socket.js';
 import { playError, playPause, playResume, playStamp, playTeamJoined, playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { nameOf } from './Panels.js';
+import { teamColour, teamInitials } from './Board.js';
 import { Coins } from './CoinIcon.js';
 import { ConfirmModal } from './ConfirmModal.js';
 import { ProductPlans } from './JudgeScreen.js';
@@ -22,7 +23,7 @@ const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
 export function HostScreen({
   view,
   role,
-  onSignOut,
+  onSignOut: _onSignOut,
 }: {
   view: ClientView;
   role: string;
@@ -44,6 +45,8 @@ export function HostScreen({
   } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [maxTeams, setMaxTeams] = useState(view.room.settings.maxTeams);
+  const [organiserTab, setOrganiserTab] = useState<'plans' | 'bank'>('plans');
+  const correctionRef = useRef<HTMLDivElement>(null);
   const isOrganiser = role === 'organiser';
   const practice = view.room.settings.practice === true;
   const run = (command: Parameters<typeof send>[0]): void => {
@@ -67,308 +70,398 @@ export function HostScreen({
   };
 
   return (
-    <div>
-      <div className="panel">
-        <div className="row">
-          <h2 style={{ margin: 0 }}>
-            Room {view.room.id} &mdash; {view.room.stage}
-            {practice && <span className="tag practice-tag" style={{ marginLeft: 8 }}>Practice</span>}
-            {view.room.gameNumber > 1 && <span className="tag" style={{ marginLeft: 8 }}>Game {view.room.gameNumber}</span>}
-          </h2>
-          <button type="button" onClick={onSignOut}>
-            Sign out
-          </button>
-        </div>
-        <p className="muted">
-          {playing} of {view.room.settings.maxTeams} teams in the room. A room needs at least {MIN_TEAMS_TO_START} to start.
-          Timers show the target; you advance each stage yourself.
-          {practice && ' This is the practice room: a short game that never counts in the event results.'}
-        </p>
-        <div className="row" style={{ flexWrap: 'wrap' }}>
-          {playHasRun && stage !== 'PLAY' ? (
-            <button
-              type="button"
-              className="primary"
-              disabled={!canRestart || playing < MIN_TEAMS_TO_START}
-              onClick={() =>
-                setPendingConfirm({
-                  title: 'Start a fresh game?',
-                  message:
-                    'This wipes the last game: money, components, cards, trades, judging marks and scores all go back to the start. Teams and their PINs stay. It cannot be undone.',
-                  confirmLabel: 'Wipe and start',
-                  run: () => run({ type: 'START_PLAY', restart: true }),
-                })
-              }
-            >
-              Restart play
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="primary"
-              disabled={!canStartPlay || playing < MIN_TEAMS_TO_START}
-              onClick={() => {
-                playUiClick();
-                run({ type: 'START_PLAY' });
-              }}
-            >
-              Start play
-            </button>
-          )}
-          {view.room.paused ? (
-            <button
-              type="button"
-              onClick={() => {
-                playResume();
-                void send({ type: 'RESUME' });
-              }}
-            >
-              Resume
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                playPause();
-                void send({ type: 'PAUSE' });
-              }}
-            >
-              Pause everything
-            </button>
-          )}
-          <button
-            type="button"
-            className="danger"
-            disabled={view.room.stage !== 'PLAY'}
-            onClick={() =>
-              setPendingConfirm({
-                title: 'End PLAY now?',
-                message: 'Debts settle, open trades cancel, and net worth freezes.',
-                confirmLabel: 'End play',
-                run: () => void send({ type: 'END_PLAY' }),
-              })
-            }
-          >
-            End play
-          </button>
-          <button
-            type="button"
-            className="danger"
-            disabled={stage === 'LOBBY' && !playHasRun}
-            title="Back to the lobby with the same teams"
-            onClick={() =>
-              setPendingConfirm({
-                title: `Reset room ${view.room.id}?`,
-                message:
-                  'The room goes back to the lobby. Money, components, cards, trades, product plans, judging marks, scores and side quests are cleared. Teams, PINs, settings and chat stay. It cannot be undone.',
-                confirmLabel: 'Reset room',
-                run: () => run({ type: 'RESET_ROOM' }),
-              })
-            }
-          >
-            Reset room
-          </button>
-        </div>
-        {note && <p style={{ color: 'var(--danger)', marginBottom: 0 }}>{note}</p>}
-      </div>
-
-      <div className="panel">
-        <h2>Stages</h2>
-        <p className="muted">Stages only move forward. Use Start play above to begin the board game.</p>
-        <div className="tabs">
-          {STAGES.map((next) => (
-            <button
-              key={next}
-              type="button"
-              className={`tab${stage === next ? ' active' : ''}`}
-              disabled={!canMoveTo(next)}
-              onClick={() =>
-                setPendingConfirm({
-                  title: `Move room ${view.room.id} to ${next}?`,
-                  message:
-                    stage === 'PLAY'
-                      ? 'This ends the board game: debts settle, open trades cancel, and net worth freezes. It cannot be undone.'
-                      : 'Stages only move forward, so this cannot be undone.',
-                  confirmLabel: `Move to ${next}`,
-                  run: () => void send({ type: 'SET_STAGE', stage: next }),
-                })
-              }
-            >
-              {next} ({STAGE_MINUTES[next]} min)
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {isOrganiser && (
-        <div className="panel">
-          <h2>Room size</h2>
-          <p className="muted">
-            Most teams this room takes ({MIN_TEAMS_TO_START}&ndash;{MAX_TEAMS_LIMIT}). More teams means fewer turns
-            each in the time limit and a busier board.
-          </p>
-          <div className="row" style={{ gap: 6 }}>
-            <input
-              type="number"
-              aria-label="Maximum teams"
-              min={Math.max(MIN_TEAMS_TO_START, view.teams.length)}
-              max={MAX_TEAMS_LIMIT}
-              value={maxTeams}
-              onChange={(event) => setMaxTeams(Number(event.target.value))}
-            />
-            <button
-              type="button"
-              className="primary"
-              disabled={maxTeams === view.room.settings.maxTeams}
-              onClick={() => {
-                playStamp();
-                run({ type: 'SET_MAX_TEAMS', maxTeams });
-              }}
-            >
-              Save
-            </button>
+    <div className="host-dashboard">
+      <div className="panel host-hero">
+        <div className="host-hero-top">
+          <div>
+            <div className="host-hero-title">
+              <h2>Room {view.room.id}</h2>
+              <span className="tag host-stage-pill">{view.room.stage}</span>
+              {view.room.paused && <span className="tag danger">PAUSED</span>}
+              {practice && <span className="tag practice-tag">Practice</span>}
+              {view.room.gameNumber > 1 && <span className="tag">Game {view.room.gameNumber}</span>}
+            </div>
+            <p className="muted" style={{ margin: '4px 0 0' }}>
+              {playing} of {view.room.settings.maxTeams} teams in room &middot; Min {MIN_TEAMS_TO_START} to start
+              {practice && ' · Practice room (excluded from event results)'}
+            </p>
           </div>
-        </div>
-      )}
-
-      {isOrganiser && <QuestionBankPanel view={view} />}
-
-      <HostQuests view={view} />
-
-      {isOrganiser && (
-        <div className="panel">
-          <h2>Change request</h2>
-          <input value={changeText} onChange={(event) => setChangeText(event.target.value)} />
-          <button
-            type="button"
-            className="primary full"
-            style={{ marginTop: 6 }}
-            onClick={() => {
-              playStamp();
-              void send({ type: 'SET_CHANGE_REQUEST', text: changeText });
-            }}
-          >
-            Publish to every team
-          </button>
-        </div>
-      )}
-
-      <div className="panel">
-        <h2>Teams</h2>
-        <div className="row">
-          <input placeholder="Team id" value={teamId} onChange={(event) => setTeamId(event.target.value)} />
-          <input placeholder="Team name" value={teamName} onChange={(event) => setTeamName(event.target.value)} />
-          <input placeholder="Team PIN" value={teamPin} onChange={(event) => setTeamPin(event.target.value)} />
-          <button
-            type="button"
-            disabled={teamId.trim() === '' || teamPin.trim().length < 4 || view.room.stage !== 'LOBBY'}
-            onClick={() => {
-              void (async () => {
-                const id = teamId.trim();
-                const ack = await send({ type: 'ADD_TEAM', teamId: id, name: teamName.trim() || id });
-                if (!ack.ok) {
-                  playError();
-                  setPinNote(ack.error?.message ?? 'Could not add that team');
-                  return;
-                }
-                playTeamJoined();
-                const pinned = await emit<{ ok: boolean; error?: string }>('team:pin', { teamId: id, pin: teamPin.trim() });
-                setPinNote(pinned.ok ? `${id} can sign in with that PIN.` : (pinned.error ?? 'PIN not set'));
-                setTeamId('');
-                setTeamName('');
-                setTeamPin('');
-              })();
-            }}
-          >
-            Add
-          </button>
-        </div>
-        {pinNote && <p className="muted">{pinNote}</p>}
-        {view.teams.map((team) => (
-          <div key={team.id} className="row" style={{ marginTop: 6 }}>
-            <span>
-              {team.name} &middot; <Coins value={team.cash} size={12} />
-              {team.status !== 'active' && <span className="tag" style={{ marginLeft: 6 }}>{team.status}</span>}
-              {(stage === 'PLANNING' || team.hasProductPlan) && (
-                <span className="tag" style={{ marginLeft: 6 }}>
-                  {team.hasProductPlan ? 'plan sent' : 'no plan yet'}
-                </span>
-              )}
-            </span>
-            {team.status === 'removed' ? (
+          <div className="host-hero-actions">
+            {playHasRun && stage !== 'PLAY' ? (
               <button
                 type="button"
-                onClick={() => {
-                  playTeamJoined();
-                  void send({ type: 'READMIT_TEAM', teamId: team.id });
-                }}
+                className="primary"
+                disabled={!canRestart || playing < MIN_TEAMS_TO_START}
+                onClick={() =>
+                  setPendingConfirm({
+                    title: 'Start a fresh game?',
+                    message:
+                      'This wipes the last game: money, components, cards, trades, judging marks and scores all go back to the start. Teams and their PINs stay. It cannot be undone.',
+                    confirmLabel: 'Wipe and start',
+                    run: () => run({ type: 'START_PLAY', restart: true }),
+                  })
+                }
               >
-                Re-admit
+                Restart play
               </button>
             ) : (
               <button
                 type="button"
-                className="danger"
+                className="primary"
+                disabled={!canStartPlay || playing < MIN_TEAMS_TO_START}
+                onClick={() => {
+                  playUiClick();
+                  run({ type: 'START_PLAY' });
+                }}
+              >
+                Start play
+              </button>
+            )}
+            {view.room.paused ? (
+              <button
+                type="button"
+                onClick={() => {
+                  playResume();
+                  void send({ type: 'RESUME' });
+                }}
+              >
+                Resume
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playPause();
+                  void send({ type: 'PAUSE' });
+                }}
+              >
+                Pause
+              </button>
+            )}
+            <button
+              type="button"
+              className="danger"
+              disabled={view.room.stage !== 'PLAY'}
+              onClick={() =>
+                setPendingConfirm({
+                  title: 'End PLAY now?',
+                  message: 'Debts settle, open trades cancel, and net worth freezes.',
+                  confirmLabel: 'End play',
+                  run: () => void send({ type: 'END_PLAY' }),
+                })
+              }
+            >
+              End play
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={stage === 'LOBBY' && !playHasRun}
+              title="Back to the lobby with the same teams"
+              onClick={() =>
+                setPendingConfirm({
+                  title: `Reset room ${view.room.id}?`,
+                  message:
+                    'The room goes back to the lobby. Money, components, cards, trades, product plans, judging marks, scores and side quests are cleared. Teams, PINs, settings and chat stay. It cannot be undone.',
+                  confirmLabel: 'Reset room',
+                  run: () => run({ type: 'RESET_ROOM' }),
+                })
+              }
+            >
+              Reset room
+            </button>
+          </div>
+        </div>
+
+        <div className="host-stepper" role="group" aria-label="Event stages">
+          {STAGES.map((next, idx) => {
+            const nextAt = STAGE_ORDER.indexOf(next);
+            const isCurrent = stage === next;
+            const isDone = stageAt > nextAt;
+            return (
+              <button
+                key={next}
+                type="button"
+                className={`host-step${isCurrent ? ' current' : ''}${isDone ? ' done' : ''}`}
+                disabled={!canMoveTo(next)}
                 onClick={() =>
                   setPendingConfirm({
-                    title: `Remove ${team.name}?`,
-                    message: 'Its components return to the bank and its turns are skipped.',
-                    confirmLabel: 'Remove team',
-                    run: () => void send({ type: 'REMOVE_TEAM', teamId: team.id }),
+                    title: `Move room ${view.room.id} to ${next}?`,
+                    message:
+                      stage === 'PLAY'
+                        ? 'This ends the board game: debts settle, open trades cancel, and net worth freezes. It cannot be undone.'
+                        : 'Stages only move forward, so this cannot be undone.',
+                    confirmLabel: `Move to ${next}`,
+                    run: () => void send({ type: 'SET_STAGE', stage: next }),
                   })
                 }
               >
-                Remove
+                <span className="host-step-num">{isDone ? '✓' : idx + 1}</span>
+                <span className="host-step-name">{next}</span>
+                <span className="host-step-time">{STAGE_MINUTES[next]}m</span>
               </button>
-            )}
-          </div>
-        ))}
-        <p className="muted">
-          Re-admitting restores nothing automatically. Put anything right with a logged correction.
-        </p>
-      </div>
-
-      <div className="panel">
-        <h2>Logged correction</h2>
-        <div className="row">
-          <select value={target} onChange={(event) => setTarget(event.target.value)}>
-            <option value="">Pick a team</option>
-            {view.teams.map((team) => (
-              <option key={team.id} value={team.id}>{team.name}</option>
-            ))}
-          </select>
-          <input type="number" value={delta} onChange={(event) => setDelta(Number(event.target.value))} />
+            );
+          })}
         </div>
-        <input placeholder="Why" value={detail} onChange={(event) => setDetail(event.target.value)} style={{ marginTop: 6 }} />
-        <button
-          type="button"
-          className="full"
-          style={{ marginTop: 6 }}
-          disabled={target === '' || detail.trim() === ''}
-          onClick={() => {
-            playStamp();
-            void send({ type: 'HOST_ADJUST_CASH', teamId: target, delta, detail });
-          }}
-        >
-          Apply and record in the ledger
-        </button>
+        {note && <p style={{ color: 'var(--danger)', margin: '8px 0 0' }}>{note}</p>}
       </div>
 
-      <div className="panel">
-        <h2>Recent ledger</h2>
-        {view.ledgerTail.slice(-15).reverse().map((entry) => (
-          <div key={entry.seq} className="row">
-            <span className="muted">
-              {nameOf(view, entry.teamId)} &middot; {entry.reason.replace(/_/g, ' ')}
-            </span>
-            <span style={{ color: entry.delta < 0 ? 'var(--danger)' : 'var(--ok)' }}>
-              {entry.delta > 0 ? '+' : ''}{entry.delta}
-            </span>
+      <div className="host-grid">
+        <div className="host-col-main">
+          <div className="panel">
+            <div className="row" style={{ marginBottom: 8 }}>
+              <h2 style={{ margin: 0 }}>Teams</h2>
+              <span className="tag">{playing} / {view.room.settings.maxTeams}</span>
+            </div>
+            <div className="host-add-team">
+              <input placeholder="Team ID" value={teamId} onChange={(event) => setTeamId(event.target.value)} />
+              <input placeholder="Team name" value={teamName} onChange={(event) => setTeamName(event.target.value)} />
+              <input placeholder="PIN (4+)" value={teamPin} onChange={(event) => setTeamPin(event.target.value)} />
+              <button
+                type="button"
+                className="primary"
+                disabled={teamId.trim() === '' || teamPin.trim().length < 4 || view.room.stage !== 'LOBBY'}
+                onClick={() => {
+                  void (async () => {
+                    const id = teamId.trim();
+                    const ack = await send({ type: 'ADD_TEAM', teamId: id, name: teamName.trim() || id });
+                    if (!ack.ok) {
+                      playError();
+                      setPinNote(ack.error?.message ?? 'Could not add that team');
+                      return;
+                    }
+                    playTeamJoined();
+                    const pinned = await emit<{ ok: boolean; error?: string }>('team:pin', { teamId: id, pin: teamPin.trim() });
+                    setPinNote(pinned.ok ? `${id} can sign in with that PIN.` : (pinned.error ?? 'PIN not set'));
+                    setTeamId('');
+                    setTeamName('');
+                    setTeamPin('');
+                  })();
+                }}
+              >
+                Add team
+              </button>
+            </div>
+            {pinNote && <p className="muted" style={{ margin: '6px 0 0' }}>{pinNote}</p>}
+
+            <div className="host-team-list">
+              {view.teams.length === 0 && <p className="muted" style={{ margin: '8px 0 0' }}>No teams added yet.</p>}
+              {view.teams.map((team) => {
+                const colour = teamColour(team.order, team.id);
+                return (
+                  <div key={team.id} className="host-team-row">
+                    <div className="host-team-info">
+                      <span
+                        className="team-badge"
+                        style={{ background: colour, width: 26, height: 26, fontSize: 10 }}
+                      >
+                        {teamInitials(team.name)}
+                      </span>
+                      <span className={`dot${team.connected ? ' on' : ''}`} title={team.connected ? 'Online' : 'Offline'} />
+                      <strong className="host-team-name">{team.name}</strong>
+                      {team.status !== 'active' && <span className="tag">{team.status}</span>}
+                      {(stage === 'PLANNING' || team.hasProductPlan) && (
+                        <span className={`tag${team.hasProductPlan ? ' ok' : ''}`}>
+                          {team.hasProductPlan ? 'Plan sent' : 'No plan'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="host-team-actions">
+                      <Coins value={team.cash} size={13} />
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => {
+                          setTarget(team.id);
+                          correctionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        }}
+                      >
+                        Adjust
+                      </button>
+                      {team.status === 'removed' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playTeamJoined();
+                            void send({ type: 'READMIT_TEAM', teamId: team.id });
+                          }}
+                        >
+                          Re-admit
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() =>
+                            setPendingConfirm({
+                              title: `Remove ${team.name}?`,
+                              message: 'Its components return to the bank and its turns are skipped.',
+                              confirmLabel: 'Remove team',
+                              run: () => void send({ type: 'REMOVE_TEAM', teamId: team.id }),
+                            })
+                          }
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="muted" style={{ margin: '10px 0 0', fontSize: 11.5 }}>
+              Re-admitting restores nothing automatically — use Coin Correction to adjust balances.
+            </p>
           </div>
-        ))}
-      </div>
 
-      <ProductPlans view={view} />
+          <HostQuests view={view} />
+
+          {isOrganiser && (
+            <div className="panel">
+              <h2 style={{ marginTop: 0 }}>Change request</h2>
+              <input value={changeText} onChange={(event) => setChangeText(event.target.value)} />
+              <button
+                type="button"
+                className="primary full"
+                style={{ marginTop: 8 }}
+                onClick={() => {
+                  playStamp();
+                  void send({ type: 'SET_CHANGE_REQUEST', text: changeText });
+                }}
+              >
+                Publish to every team
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="host-col-side">
+          <div className="panel" ref={correctionRef}>
+            <h2 style={{ marginTop: 0 }}>Coin correction</h2>
+            <div className="host-correction-grid">
+              <select value={target} onChange={(event) => setTarget(event.target.value)}>
+                <option value="">Pick a team</option>
+                {view.teams.map((team) => (
+                  <option key={team.id} value={team.id}>{team.name}</option>
+                ))}
+              </select>
+              <input type="number" value={delta} onChange={(event) => setDelta(Number(event.target.value))} />
+            </div>
+            <div className="host-preset-row">
+              {[-100, -50, 50, 100].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => setDelta((prev) => prev + preset)}
+                >
+                  {preset > 0 ? `+${preset}` : preset}
+                </button>
+              ))}
+            </div>
+            <input
+              placeholder="Reason (required for ledger)"
+              value={detail}
+              onChange={(event) => setDetail(event.target.value)}
+              style={{ marginTop: 8 }}
+            />
+            <button
+              type="button"
+              className="primary full"
+              style={{ marginTop: 8 }}
+              disabled={target === '' || delta === 0 || detail.trim() === ''}
+              onClick={() => {
+                playStamp();
+                void send({ type: 'HOST_ADJUST_CASH', teamId: target, delta, detail: detail.trim() });
+                setDelta(0);
+                setDetail('');
+              }}
+            >
+              Apply &amp; record in ledger
+            </button>
+          </div>
+
+          <div className="panel">
+            <div className="row" style={{ marginBottom: 8 }}>
+              <h2 style={{ margin: 0 }}>Recent ledger</h2>
+              <span className="muted" style={{ fontSize: 11.5 }}>{view.ledgerTail.length} entries</span>
+            </div>
+            <div className="host-ledger-scroll">
+              {view.ledgerTail.length === 0 && <p className="muted" style={{ margin: 0 }}>No transactions yet.</p>}
+              {view.ledgerTail.slice(-20).reverse().map((entry) => (
+                <div key={entry.seq} className="host-ledger-row">
+                  <span className="muted">
+                    <strong>{nameOf(view, entry.teamId)}</strong> &middot; {entry.reason.replace(/_/g, ' ')}
+                  </span>
+                  <span
+                    className="mono"
+                    style={{ color: entry.delta < 0 ? 'var(--danger)' : 'var(--ok)', fontWeight: 600 }}
+                  >
+                    {entry.delta > 0 ? '+' : ''}{entry.delta}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {isOrganiser ? (
+            <div className="panel">
+              <div className="tabs" style={{ marginBottom: 12 }}>
+                <button
+                  type="button"
+                  className={`tab${organiserTab === 'plans' ? ' active' : ''}`}
+                  onClick={() => setOrganiserTab('plans')}
+                >
+                  Product plans
+                </button>
+                <button
+                  type="button"
+                  className={`tab${organiserTab === 'bank' ? ' active' : ''}`}
+                  onClick={() => setOrganiserTab('bank')}
+                >
+                  Room &amp; Bank
+                </button>
+              </div>
+              {organiserTab === 'plans' ? (
+                <ProductPlans view={view} />
+              ) : (
+                <div className="stack">
+                  <div>
+                    <h3 style={{ margin: '0 0 4px' }}>Room size</h3>
+                    <p className="muted" style={{ margin: '0 0 8px' }}>
+                      Max teams ({MIN_TEAMS_TO_START}&ndash;{MAX_TEAMS_LIMIT}).
+                    </p>
+                    <div className="row" style={{ gap: 6 }}>
+                      <input
+                        type="number"
+                        aria-label="Maximum teams"
+                        min={Math.max(MIN_TEAMS_TO_START, view.teams.length)}
+                        max={MAX_TEAMS_LIMIT}
+                        value={maxTeams}
+                        onChange={(event) => setMaxTeams(Number(event.target.value))}
+                      />
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={maxTeams === view.room.settings.maxTeams}
+                        onClick={() => {
+                          playStamp();
+                          run({ type: 'SET_MAX_TEAMS', maxTeams });
+                        }}
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                  <QuestionBankPanel view={view} />
+                </div>
+              )}
+            </div>
+          ) : (
+            <ProductPlans view={view} />
+          )}
+        </div>
+      </div>
 
       {pendingConfirm && (
         <ConfirmModal

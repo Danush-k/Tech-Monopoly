@@ -23,12 +23,15 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
     (s): s is NonNullable<typeof s> => Boolean(s),
   );
   const rankMap = new Map(standings.map((s, idx) => [s.teamId, idx + 1]));
+  const maxFinal = Math.max(1, ...standings.map((s) => s.final));
+  const isFinalStage = view.room.stage === 'RESULTS';
+  const medals: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
   return (
     <div className="stack results-view">
       {leader && leaderTeam && (
         <div className="panel winner-banner">
-          <div className="row">
+          <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
             <div className="row" style={{ gap: 10 }}>
               <span
                 className="team-badge"
@@ -38,16 +41,20 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
               </span>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 16 }}>
-                  Leading: {leaderTeam.name}
+                  {isFinalStage ? `Final Winner: ${leaderTeam.name}` : `Live Leader: ${leaderTeam.name}`}
                 </div>
                 <div className="muted">
-                  Final score {leader.final.toFixed(2)} &middot; {leader.passedFeatures} passed features &middot; <Coins value={leader.netWorth} size={12} /> net worth
+                  {leader.final.toFixed(2)} pts &middot; {leader.passedFeatures} passed &middot;{' '}
+                  <Coins value={leader.netWorth} size={12} /> net worth
                 </div>
               </div>
             </div>
-            <span className="tag" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>
-              {view.room.stage}
-            </span>
+            <div className="row" style={{ gap: 8 }}>
+              <span className="tag">70% Build + 30% Wealth</span>
+              <span className="tag" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>
+                {view.room.stage}
+              </span>
+            </div>
           </div>
         </div>
       )}
@@ -59,10 +66,13 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
               const rank = rankMap.get(entry.teamId) ?? 1;
               const team = view.teams.find((t) => t.id === entry.teamId);
               const colour = team ? teamColour(team.order, team.id) : 'var(--accent)';
+              const propsOwned = propCounts.get(entry.teamId) ?? 0;
               return (
                 <div key={entry.teamId} className={`podium-slot rank-${rank}`}>
                   <div className="podium-card" style={{ borderColor: colour }}>
-                    <span className="podium-rank">#{rank}</span>
+                    <span className="podium-rank">
+                      {medals[rank] ?? ''} #{rank}
+                    </span>
                     <span
                       className="team-badge podium-avatar"
                       style={{ background: colour }}
@@ -72,7 +82,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                     <strong className="podium-name">{nameOf(view, entry.teamId)}</strong>
                     <span className="podium-score">{entry.final.toFixed(2)} pts</span>
                     <span className="muted" style={{ fontSize: 11 }}>
-                      {entry.passedFeatures} built &middot; <Coins value={entry.netWorth} size={11} />
+                      {propsOwned} props &middot; {entry.passedFeatures} built &middot; <Coins value={entry.netWorth} size={11} />
                     </span>
                   </div>
                   <div className="podium-pedestal" style={{ '--pedestal-color': colour } as React.CSSProperties}>
@@ -86,53 +96,65 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
       )}
 
       <div className="panel">
-        <h2>Standings &mdash; {view.room.name}</h2>
-        <p className="muted">
-          Provisional = 0.7 &times; build + 0.3 &times; wealth. The top {DEMO_FINALISTS} across both rooms demo;
-          demo marks are added to their provisional score.
+        <div className="row" style={{ marginBottom: 4 }}>
+          <h2 style={{ margin: 0 }}>Standings &mdash; {view.room.name}</h2>
+          <span className="muted" style={{ fontSize: 12 }}>Top {DEMO_FINALISTS} across rooms demo</span>
+        </div>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Provisional = 0.7 &times; build + 0.3 &times; wealth; demo marks add to provisional score.
         </p>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ textAlign: 'left', color: 'var(--muted)', fontSize: 12 }}>
-              <th title="Position across every room in the event">Event #</th>
-              <th>Team</th>
-              <th>Provisional</th>
-              <th>Final</th>
-              <th>Properties</th>
-              <th>Licences</th>
-              <th>Passed</th>
-              <th>Net worth</th>
-            </tr>
-          </thead>
-          <tbody>
-            {standings.map((row) => {
-              const team = view.teams.find((t) => t.id === row.teamId);
-              return (
-                <tr key={row.teamId} style={{ borderTop: '1px solid var(--line)' }}>
-                  <td>{row.eventRank}</td>
-                  <td>
-                    <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
-                      {team && (
-                        <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
-                          {teamInitials(team.name)}
-                        </span>
-                      )}
-                      <span>{nameOf(view, row.teamId)}</span>
-                      {row.finalist && <span className="tag">finalist</span>}
-                      {row.tied && <span className="tag">tied</span>}
-                    </span>
-                  </td>
-                  <td>{row.provisional.toFixed(2)}</td>
-                  <td><strong>{row.final.toFixed(2)}</strong></td>
-                  <td>{propCounts.get(row.teamId) ?? 0}</td>
-                  <td>{licenceCounts.get(row.teamId) ?? 0}</td>
-                  <td>{row.passedFeatures}</td>
-                  <td><Coins value={row.netWorth} size={12} /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="results-table">
+            <thead>
+              <tr>
+                <th title="Position across every room in the event">Event #</th>
+                <th>Team</th>
+                <th className="num">Provisional</th>
+                <th className="num">Final</th>
+                <th className="num">Properties</th>
+                <th className="num">Licences</th>
+                <th className="num">Passed</th>
+                <th className="num">Net worth</th>
+              </tr>
+            </thead>
+            <tbody>
+              {standings.map((row) => {
+                const team = view.teams.find((t) => t.id === row.teamId);
+                const pct = Math.max(4, Math.round((row.final / maxFinal) * 100));
+                return (
+                  <tr key={row.teamId} className={row.finalist ? 'finalist-row' : undefined}>
+                    <td>{row.eventRank}</td>
+                    <td>
+                      <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
+                        {team && (
+                          <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
+                            {teamInitials(team.name)}
+                          </span>
+                        )}
+                        <span>{nameOf(view, row.teamId)}</span>
+                        {row.finalist && <span className="tag">finalist</span>}
+                        {row.tied && <span className="tag">tied</span>}
+                      </span>
+                    </td>
+                    <td className="num">{row.provisional.toFixed(2)}</td>
+                    <td className="num">
+                      <div className="score-cell">
+                        <strong>{row.final.toFixed(2)}</strong>
+                        <div className="score-bar-track">
+                          <div className="score-bar-fill" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="num">{propCounts.get(row.teamId) ?? 0}</td>
+                    <td className="num">{licenceCounts.get(row.teamId) ?? 0}</td>
+                    <td className="num">{row.passedFeatures}</td>
+                    <td className="num"><Coins value={row.netWorth} size={12} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
         {standings.some((row) => row.tied) && (
           <p className="muted">
             A tie survived every tie-break. The organiser runs a sudden-death question.

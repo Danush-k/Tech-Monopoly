@@ -4336,3 +4336,304 @@ button:hover:not(:disabled) {
 .change-card.projector .change-card-label { font-size: 15px; }
 .change-card.projector .change-card-text { font-size: 40px; }
 .change-card.projector .change-card-meta { font-size: 18px; }
+
+/* ── Host Control Dashboard ──────────────────────────────────────── */
+.host-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.host-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.host-hero-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.host-hero-title h2 {
+  margin: 0;
+}
+
+.host-stage-pill {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.host-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.host-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.host-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.host-step:not(:disabled):hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.host-step.current {
+  border-color: var(--accent);
+  background: rgba(244, 185, 66, 0.12);
+  color: var(--ink);
+}
+
+.host-step.done {
+  border-color: rgba(66, 211, 146, 0.35);
+  color: var(--ok);
+}
+
+.host-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.host-step.current .host-step-num {
+  background: var(--accent);
+  color: #16141a;
+}
+
+.host-step.done .host-step-num {
+  background: rgba(66, 211, 146, 0.2);
+  color: var(--ok);
+}
+
+.host-step-name {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.host-step-time {
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.host-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.host-col-main,
+.host-col-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.host-add-team {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 0.9fr auto;
+  gap: 8px;
+}
+
+.host-team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.host-team-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.host-team-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.host-team-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.host-team-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.host-correction-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 8px;
+}
+
+.host-preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.host-ledger-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.host-ledger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 12.5px;
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+/* ── Results Table & Podium Polish ──────────────────────────────── */
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 620px;
+}
+
+.results-table thead tr {
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.results-table th,
+.results-table td {
+  padding: 10px 8px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.results-table thead th {
+  border-top: none;
+  padding-top: 4px;
+  font-weight: 600;
+}
+
+.results-table th.num,
+.results-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.results-table tbody tr.finalist-row {
+  background: rgba(244, 185, 66, 0.04);
+}
+
+.score-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  min-width: 64px;
+}
+
+.score-bar-track {
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.score-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #42d392);
+}
+
+@media (max-width: 1024px) {
+  .host-grid {
+    grid-template-columns: 1fr;
+  }
+  .host-stepper {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .host-add-team {
+    grid-template-columns: 1fr;
+  }
+  .host-team-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
