@@ -11,6 +11,7 @@ import {
 import { describeEvent, EventLog } from './components/EventLog.js';
 import {
   playAuctionTick,
+  playCardClose,
   playCardInspect,
   playChatMessage,
   playError,
@@ -411,7 +412,7 @@ export function App(): JSX.Element {
   const handleSelectTile = useCallback((index: number) => {
     setSelectedTile((prev) => {
       const next = prev === index ? null : index;
-      if (next === null) playUiClose();
+      if (next === null) playCardClose();
       else playCardInspect();
       return next;
     });

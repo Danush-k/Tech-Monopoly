@@ -395,6 +395,13 @@ export function playCardInspect(): void {
   tone(880, 0.075, 'sine', 0.038, 0.035);
 }
 
+/** Soft matching card-tuck tap when closing a board tile or property deed. */
+export function playCardClose(): void {
+  if (!isSoundEnabled()) return;
+  tone(740, 0.04, 'triangle', 0.038, 0, 587.33);
+  tone(587.33, 0.065, 'sine', 0.032, 0.025);
+}
+
 /** Short falling swoosh when a modal, drawer or panel closes. */
 export function playUiClose(): void {
   if (!isSoundEnabled()) return;
