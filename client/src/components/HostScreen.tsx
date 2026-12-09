@@ -52,7 +52,10 @@ export function HostScreen({
   const run = (command: Parameters<typeof send>[0]): void => {
     setNote(null);
     void send(command).then((ack) => {
-      if (!ack.ok) setNote(ack.error?.message ?? 'That did not work');
+      if (!ack.ok) {
+        playError();
+        setNote(ack.error?.message ?? 'That did not work');
+      }
     });
   };
   const playing = view.teams.filter((t) => t.status !== 'removed').length;
@@ -122,7 +125,7 @@ export function HostScreen({
                 type="button"
                 onClick={() => {
                   playResume();
-                  void send({ type: 'RESUME' });
+                  run({ type: 'RESUME' });
                 }}
               >
                 Resume
@@ -132,7 +135,7 @@ export function HostScreen({
                 type="button"
                 onClick={() => {
                   playPause();
-                  void send({ type: 'PAUSE' });
+                  run({ type: 'PAUSE' });
                 }}
               >
                 Pause
@@ -147,7 +150,7 @@ export function HostScreen({
                   title: 'End PLAY now?',
                   message: 'Debts settle, open trades cancel, and net worth freezes.',
                   confirmLabel: 'End play',
-                  run: () => void send({ type: 'END_PLAY' }),
+                  run: () => run({ type: 'END_PLAY' }),
                 })
               }
             >
@@ -192,7 +195,7 @@ export function HostScreen({
                         ? 'This ends the board game: debts settle, open trades cancel, and net worth freezes. It cannot be undone.'
                         : 'Stages only move forward, so this cannot be undone.',
                     confirmLabel: `Move to ${next}`,
-                    run: () => void send({ type: 'SET_STAGE', stage: next }),
+                    run: () => run({ type: 'SET_STAGE', stage: next }),
                   })
                 }
               >
@@ -283,7 +286,7 @@ export function HostScreen({
                           type="button"
                           onClick={() => {
                             playTeamJoined();
-                            void send({ type: 'READMIT_TEAM', teamId: team.id });
+                            run({ type: 'READMIT_TEAM', teamId: team.id });
                           }}
                         >
                           Re-admit
@@ -297,7 +300,7 @@ export function HostScreen({
                               title: `Remove ${team.name}?`,
                               message: 'Its components return to the bank and its turns are skipped.',
                               confirmLabel: 'Remove team',
-                              run: () => void send({ type: 'REMOVE_TEAM', teamId: team.id }),
+                              run: () => run({ type: 'REMOVE_TEAM', teamId: team.id }),
                             })
                           }
                         >
@@ -326,7 +329,7 @@ export function HostScreen({
                 style={{ marginTop: 8 }}
                 onClick={() => {
                   playStamp();
-                  void send({ type: 'SET_CHANGE_REQUEST', text: changeText });
+                  run({ type: 'SET_CHANGE_REQUEST', text: changeText });
                 }}
               >
                 Publish to every team
@@ -372,7 +375,7 @@ export function HostScreen({
               disabled={target === '' || delta === 0 || detail.trim() === ''}
               onClick={() => {
                 playStamp();
-                void send({ type: 'HOST_ADJUST_CASH', teamId: target, delta, detail: detail.trim() });
+                run({ type: 'HOST_ADJUST_CASH', teamId: target, delta, detail: detail.trim() });
                 setDelta(0);
                 setDetail('');
               }}

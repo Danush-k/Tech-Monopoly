@@ -162,8 +162,19 @@ export function apply(state: RoomState, command: Command, now: number, rng?: Rng
 // ---------------------------------------------------------------------------
 
 function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]): void {
-  // A reset clears the pause along with everything else, so it works while paused.
-  if (s.paused && c.type !== 'RESUME' && c.type !== 'PAUSE' && c.type !== 'RESET_ROOM') {
+  // A reset clears the pause along with everything else, and host/organiser
+  // admin controls (removing/re-admitting teams, cash adjustments, ending play)
+  // should still work while the room is paused.
+  const allowedWhilePaused =
+    c.type === 'RESUME' ||
+    c.type === 'PAUSE' ||
+    c.type === 'RESET_ROOM' ||
+    c.type === 'REMOVE_TEAM' ||
+    c.type === 'READMIT_TEAM' ||
+    c.type === 'HOST_ADJUST_CASH' ||
+    c.type === 'END_PLAY' ||
+    c.type === 'SET_STAGE';
+  if (s.paused && !allowedWhilePaused) {
     fail('PAUSED', 'The room is paused');
   }
 
