@@ -512,7 +512,12 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
 
   return (
     <div className="backdrop">
-      <div className="modal property-modal">
+      <div
+        className="modal property-modal auction-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={component ? `Auction for ${component.name}` : 'Auction'}
+      >
         {component && (
           <div className="property-modal-head">
             <span className={`property-modal-icon side-${component.side}`} aria-hidden="true">
@@ -521,8 +526,9 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
                 <span className={`pill pill-${component.side}`}>{component.side}</span>
-                <span className="pill" style={{ background: 'rgba(242, 180, 65, 0.16)', color: 'var(--accent)', border: '1px solid rgba(242, 180, 65, 0.35)' }}>
-                  AUCTION
+                <span className="pill auction-live-pill">LIVE AUCTION</span>
+                <span className="pill" style={{ background: 'rgba(255, 255, 255, 0.06)', color: 'var(--muted)' }}>
+                  Value <Coins value={component.price} size={11} />
                 </span>
               </div>
               <h3 style={{ marginTop: 4 }}>{component.name}</h3>
@@ -530,7 +536,7 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
           </div>
         )}
 
-        <div className="property-stats-grid" style={{ marginBottom: 12 }}>
+        <div className="property-stats-grid auction-stats" style={{ marginBottom: 14 }}>
           <div className="prop-stat">
             <span className="muted">Opening bid</span>
             <strong><Coins value={auction.openingBid} size={13} /></strong>
@@ -554,11 +560,12 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
           {auction.highestBid === null && (
             <button
               type="button"
-              className="primary auction-open-btn"
+              className="auction-open-btn"
               disabled={pendingBid !== null || myCash < auction.openingBid}
               onClick={() => void placeBid(auction.openingBid)}
             >
-              Bid <Coins value={auction.openingBid} size={13} />
+              <span>Open bid at</span>
+              <Coins value={auction.openingBid} size={14} />
             </button>
           )}
           {AUCTION_STEPS.map((step) => {
@@ -573,7 +580,9 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
                 onClick={() => void placeBid(target)}
               >
                 <span className="auction-step-delta">+{step}</span>
-                <Coins value={target} size={12} />
+                <span className="auction-step-total">
+                  <Coins value={target} size={13} />
+                </span>
               </button>
             );
           })}
@@ -582,15 +591,19 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
         {bidError && (
           <p className="muted" style={{ color: 'var(--danger)', marginTop: 6 }}>{bidError}</p>
         )}
-        {isLeader ? (
-          <p className="muted" style={{ color: '#4ade80' }}>You hold the highest bid!</p>
-        ) : myCash < minimum ? (
-          <p className="muted" style={{ color: 'var(--danger)' }}>
-            You need at least <Coins value={minimum} size={12} /> to bid (you hold <Coins value={myCash} size={12} />).
-          </p>
-        ) : (
-          <p className="muted">Tap a coin chip to bid immediately &middot; You hold <Coins value={myCash} size={12} />.</p>
-        )}
+        <div className="auction-status-row">
+          {isLeader ? (
+            <span className="auction-status-pill leading">You hold the highest bid</span>
+          ) : myCash < minimum ? (
+            <span className="auction-status-pill short">
+              Need <Coins value={minimum} size={12} /> to bid &middot; you hold <Coins value={myCash} size={12} />
+            </span>
+          ) : (
+            <span className="muted" style={{ fontSize: 12.5 }}>
+              Tap a chip to bid &middot; Balance: <Coins value={myCash} size={12} />
+            </span>
+          )}
+        </div>
         <Countdown deadline={auction.deadline} now={now} total={PHASE_SECONDS.auction} />
       </div>
     </div>

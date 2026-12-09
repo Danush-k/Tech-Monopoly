@@ -358,7 +358,7 @@ export const THEME = {
 // ---------------------------------------------------------------------------
 
 export function auctionOpeningBid(_price: number): number {
-  return 1;
+  return 10;
 }
 
 export function mortgageReceive(price: number): number {

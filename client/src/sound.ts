@@ -255,12 +255,14 @@ export function playCoinStep(): void {
 /** Gavel tap + ascending coin cascade when an auction is won. */
 export function playAuctionWon(): void {
   if (!isSoundEnabled()) return;
-  tone(190, 0.08, 'triangle', 0.09, 0, 95);
-  noiseBurst(0.025, 900, 1.6, 0.04, 0);
-  tone(523.25, 0.09, 'sine', 0.045, 0.07);
-  tone(659.25, 0.09, 'sine', 0.045, 0.13);
-  tone(783.99, 0.11, 'sine', 0.05, 0.19);
-  tone(1046.5, 0.2, 'sine', 0.06, 0.25);
+  // Crisp gavel tap followed by a bright celebratory coin cascade.
+  tone(190, 0.08, 'triangle', 0.085, 0, 95);
+  noiseBurst(0.025, 920, 1.6, 0.04, 0);
+  tone(1046.5, 0.075, 'triangle', 0.055, 0.065);
+  tone(1318.51, 0.08, 'sine', 0.058, 0.12);
+  tone(1567.98, 0.095, 'triangle', 0.062, 0.175);
+  tone(2093.0, 0.18, 'sine', 0.068, 0.23);
+  tone(2637.02, 0.22, 'sine', 0.04, 0.27);
 }
 
 /** Bright coin shimmer when receiving coins (Start bonus, rent collected, hackathon, mortgage). */
@@ -475,11 +477,13 @@ export function playRoundStart(): void {
   tone(659.25, 0.34, 'sine', 0.03, 0.03);
 }
 
-/** Buzzer when a timer runs out with no action taken. */
+/** Crisp, professional game-show timeout chime when a timer runs out. */
 export function playTimeUp(): void {
   if (!isSoundEnabled()) return;
-  tone(330, 0.2, 'sawtooth', 0.045, 0, 180);
-  noiseBurst(0.09, 400, 1.1, 0.03, 0);
+  tone(392.0, 0.14, 'triangle', 0.065, 0);
+  tone(783.99, 0.11, 'sine', 0.028, 0);
+  tone(293.66, 0.28, 'triangle', 0.07, 0.12, 261.63);
+  tone(587.33, 0.22, 'sine', 0.03, 0.12);
 }
 
 // ---------------------------------------------------------------------------

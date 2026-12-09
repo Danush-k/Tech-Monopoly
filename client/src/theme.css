@@ -2332,23 +2332,43 @@ a {
   animation: answerPop 0.25s ease, answerShake 0.34s ease;
 }
 
+.auction-modal {
+  max-width: 460px;
+  width: 100%;
+  border-color: rgba(242, 180, 65, 0.28);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 180, 65, 0.14);
+}
+
+.auction-live-pill {
+  background: rgba(242, 180, 65, 0.16);
+  color: var(--accent);
+  border: 1px solid rgba(242, 180, 65, 0.35);
+  letter-spacing: 0.04em;
+}
+
 .auction-quick-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .auction-open-btn {
   grid-column: 1 / -1;
-  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
   font-size: 14px;
   font-weight: 800;
-  border-radius: 10px;
-  background: var(--accent);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fbd16b 0%, #f2b441 100%);
   color: #17222a;
-  border: 0;
-  box-shadow: 0 4px 14px rgba(242, 180, 65, 0.28);
+  border: 1px solid rgba(255, 240, 190, 0.55);
+  border-bottom: 3px solid #b87b14;
+  box-shadow: 0 6px 18px rgba(242, 180, 65, 0.28);
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
 }
 
 .auction-step-btn {
@@ -2356,39 +2376,82 @@ a {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 9px 6px;
-  border-radius: 10px;
-  background: var(--accent);
-  border: 0;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fbd16b 0%, #f2b441 100%);
+  border: 1px solid rgba(255, 240, 190, 0.5);
+  border-bottom: 3px solid #b87b14;
   color: #17222a;
   font-weight: 800;
-  box-shadow: 0 4px 14px rgba(242, 180, 65, 0.24);
-  transition: transform 0.12s ease, filter 0.15s ease;
+  box-shadow: 0 5px 14px rgba(242, 180, 65, 0.22);
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
 }
 
 .auction-step-btn:hover:not(:disabled),
 .auction-open-btn:hover:not(:disabled) {
-  filter: brightness(1.07);
+  filter: brightness(1.06);
   transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(242, 180, 65, 0.34);
 }
 
 .auction-step-btn:active:not(:disabled),
 .auction-open-btn:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: translateY(1px) scale(0.97);
 }
 
 .auction-step-btn:disabled,
 .auction-open-btn:disabled {
-  opacity: 0.42;
+  opacity: 0.38;
   cursor: not-allowed;
   box-shadow: none;
+  border-bottom-color: rgba(184, 123, 20, 0.45);
 }
 
 .auction-step-delta {
-  font-size: 12px;
-  color: #17222a;
+  font-size: 13px;
   font-weight: 900;
+  color: #17222a;
+  line-height: 1.1;
+}
+
+.auction-step-total {
+  font-size: 12px;
+  font-weight: 700;
+  color: #17222a;
+  background: rgba(23, 34, 42, 0.1);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.auction-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  margin-bottom: 4px;
+}
+
+.auction-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.auction-status-pill.leading {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.28);
+}
+
+.auction-status-pill.short {
+  color: var(--danger);
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.25);
 }
 
 @keyframes answerPop {

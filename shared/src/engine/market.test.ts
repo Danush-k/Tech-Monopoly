@@ -105,8 +105,9 @@ describe('auctions', () => {
     landOn(h, 'A', 11);
     h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
     expect(h.tryRun({ type: 'BID', teamId: 'B', amount: 0 })).toBe('INVALID_INPUT');
-    h.run({ type: 'BID', teamId: 'B', amount: 1 });
-    expect(h.tryRun({ type: 'BID', teamId: 'C', amount: 1 + AUCTION_BID_INCREMENT - 1 })).toBe('BID_TOO_LOW');
+    expect(h.tryRun({ type: 'BID', teamId: 'B', amount: 9 })).toBe('BID_TOO_LOW');
+    h.run({ type: 'BID', teamId: 'B', amount: auctionOpeningBid(150) });
+    expect(h.tryRun({ type: 'BID', teamId: 'C', amount: auctionOpeningBid(150) + AUCTION_BID_INCREMENT - 1 })).toBe('BID_TOO_LOW');
   });
 
   it('refuses a bid above the bidder cash', () => {

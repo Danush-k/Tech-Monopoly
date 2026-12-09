@@ -76,11 +76,11 @@ describe('board layout', () => {
 
 describe('money table', () => {
   const rows = [
-    { price: 150, opening: 1, mortgage: 75, redeem: 75 },
-    { price: 200, opening: 1, mortgage: 100, redeem: 100 },
-    { price: 250, opening: 1, mortgage: 125, redeem: 125 },
-    { price: 300, opening: 1, mortgage: 150, redeem: 150 },
-    { price: 350, opening: 1, mortgage: 175, redeem: 175 },
+    { price: 150, opening: 10, mortgage: 75, redeem: 75 },
+    { price: 200, opening: 10, mortgage: 100, redeem: 100 },
+    { price: 250, opening: 10, mortgage: 125, redeem: 125 },
+    { price: 300, opening: 10, mortgage: 150, redeem: 150 },
+    { price: 350, opening: 10, mortgage: 175, redeem: 175 },
   ];
 
   it.each(rows)('price $price', (row) => {
