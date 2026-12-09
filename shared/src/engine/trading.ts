@@ -8,7 +8,7 @@ import {
 import type { PowerCard, RoomState, TeamId, TradeSide } from '../types.js';
 import type { GameEvent } from './commands.js';
 import { MAX_CARDS_PER_TEAM } from '../config.js';
-import { availableCash, credit, grantLicence, property, removeLicence, setOwner, team } from './state.js';
+import { availableCash, credit, property, setOwner, team } from './state.js';
 
 export function emptySide(): TradeSide {
   return { cash: 0, components: [], cards: [] };
@@ -132,7 +132,7 @@ export function hasSubmittedWork(state: RoomState, teamId: TeamId, index: number
 
 /**
  * Moves everything across. The caller must have re-validated first.
- * Code and marks never move; the seller keeps a licence only if it has built.
+ * Code and marks never move.
  */
 export function executeTrade(
   state: RoomState,
@@ -167,18 +167,13 @@ export function executeTrade(
 
 function moveComponents(
   state: RoomState,
-  sellerId: TeamId,
+  _sellerId: TeamId,
   buyerId: TeamId,
   components: number[],
-  events: GameEvent[],
+  _events: GameEvent[],
 ): void {
   for (const index of components) {
     setOwner(state, index, buyerId);
-    removeLicence(state, buyerId, index);
-    if (hasSubmittedWork(state, sellerId, index)) {
-      grantLicence(state, sellerId, index);
-      events.push({ type: 'LICENCE_GRANTED', teamId: sellerId, index });
-    }
   }
 }
 

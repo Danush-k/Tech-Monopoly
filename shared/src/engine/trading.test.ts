@@ -205,19 +205,6 @@ describe('trade lifecycle', () => {
     expect(h.state.teams['A']!.tradesCompleted).toBe(1);
   });
 
-  it('gives the seller a licence only when it has submitted work', () => {
-    const { h, threadId } = openOffer();
-    h.state.submissions['A:9'] = {
-      teamId: 'A', index: 9, status: 'BUILD_SENT', plan: '', design: '', buildLink: '',
-      buildPrompts: '', testNormal: '', testFailure: '', explainMemberId: null,
-      submittedAt: h.now, approvedAt: null, autoApproved: false, judgeComment: '',
-      marks: {}, passTestYes: false, scoredByJudgeId: null, history: [],
-    };
-    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId });
-    expect(h.state.licences).toContainEqual({ teamId: 'A', index: 9 });
-    expect(h.state.licences.filter((l) => l.teamId === 'B')).toEqual([]);
-  });
-
   it('moves cash and cards', () => {
     const h = twoTeams();
     h.state.teams['A']!.cards = ['shield'];

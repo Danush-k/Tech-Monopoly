@@ -174,11 +174,6 @@ export interface PropertyState {
   locked: boolean;
 }
 
-export interface Licence {
-  teamId: TeamId;
-  index: TileIndex;
-}
-
 // ---------------------------------------------------------------------------
 // Turn, auction, debt
 // ---------------------------------------------------------------------------
@@ -246,8 +241,6 @@ export interface Debt {
   reason: LedgerReason;
   /** Rent debt only: the component to unlock once the debt closes. */
   lockedIndex?: TileIndex;
-  /** Rent debt only: the licence granted if the full amount is paid. */
-  licenceIndex?: TileIndex;
 }
 
 // ---------------------------------------------------------------------------
@@ -400,7 +393,6 @@ export type LedgerReason =
   | 'start_bonus'
   | 'buy'
   | 'auction_win'
-  | 'licence'
   | 'mortgage'
   | 'redeem'
   | 'rent'
@@ -484,7 +476,6 @@ export interface RoomState {
   teams: Record<TeamId, Team>;
   turnOrder: TeamId[];
   properties: Record<TileIndex, PropertyState>;
-  licences: Licence[];
   turn: Turn | null;
   auction: Auction | null;
   debts: Record<TeamId, Debt>;

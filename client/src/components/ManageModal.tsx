@@ -23,7 +23,6 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
   const myTeam = view.teams.find((t) => t.id === me.id);
   const cash = myTeam?.cash ?? 0;
   const myProperties = Object.values(view.properties).filter((p) => p.ownerId === me.id);
-  const myLicences = view.licences.filter((l) => l.teamId === me.id);
   const inDebt = Boolean(view.debts[me.id]);
   const ownTurnEnd = view.turn?.teamId === me.id && view.turn?.phase === 'TURN_END';
   const holdsTopBid = view.auction?.highestBidderId === me.id;
@@ -119,13 +118,6 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
               )}
             </div>
           ))
-        )}
-
-        {myLicences.length > 0 && (
-          <>
-            <h4 className="manage-sub">Build licences</h4>
-            <p className="muted">{myLicences.map((l) => componentAt(l.index)?.name).join(', ')}</p>
-          </>
         )}
 
         <div className="manage-footer">

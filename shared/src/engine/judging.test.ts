@@ -6,7 +6,7 @@ import { harness } from './testing.js';
 function withBuildRight() {
   const h = harness({ teams: ['A', 'B'] });
   h.state.properties[11]!.ownerId = 'A';
-  h.state.licences.push({ teamId: 'A', index: 1 });
+  h.state.properties[1]!.ownerId = 'A';
   return h;
 }
 
@@ -31,7 +31,7 @@ describe('submissions', () => {
     expect(h.state.submissions[submissionKey('A', 11)]!.status).toBe('PLAN_DESIGN_SENT');
   });
 
-  it('accepts work for a component the team only holds a licence for', () => {
+  it('accepts work for an owned component', () => {
     const h = withBuildRight();
     h.run(planDesign('A', 1));
     expect(h.state.submissions[submissionKey('A', 1)]!.status).toBe('PLAN_DESIGN_SENT');

@@ -17,10 +17,9 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
     case 'BID_PLACED': return `${who(event.teamId)} bid ${event.amount} coins.`;
     case 'AUCTION_WON': return `${who(event.teamId)} won ${componentAt(event.index)?.name} for ${event.amount} coins.`;
     case 'AUCTION_PASSED': return `${componentAt(event.index)?.name} found no buyer.`;
-    case 'RENT_PAID': return `${who(event.teamId)} paid ${event.amount} coins rent to ${who(event.creditorId)}${event.licenceGranted ? ' and gained a licence' : ''}.`;
+    case 'RENT_PAID': return `${who(event.teamId)} paid ${event.amount} coins rent to ${who(event.creditorId)}.`;
     case 'SHIELD_USED': return `${who(event.teamId)} used a Shield.`;
     case 'DUEL_RESULT': return `${who(event.teamId)} ${event.won ? 'won' : 'lost'} the duel.`;
-    case 'LICENCE_BOUGHT': return `${who(event.teamId)} licensed ${componentAt(event.index)?.name} for ${event.price} coins.`;
     case 'MORTGAGED': return `${who(event.teamId)} mortgaged ${componentAt(event.index)?.name} for ${event.received} coins.`;
     case 'REDEEMED': return `${who(event.teamId)} redeemed ${componentAt(event.index)?.name}.`;
     case 'CARD_DRAWN': return `${who(event.teamId)} drew a ${cardLabel(event.card)} card.`;

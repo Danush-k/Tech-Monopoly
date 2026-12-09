@@ -82,7 +82,6 @@ export function createRoom(options: {
     teams: {},
     turnOrder: [],
     properties,
-    licences: [],
     turn: null,
     auction: null,
     debts: {},
@@ -137,30 +136,14 @@ export function ownedBy(state: RoomState, teamId: TeamId): PropertyState[] {
   return Object.values(state.properties).filter((p) => p.ownerId === teamId);
 }
 
-export function hasLicence(state: RoomState, teamId: TeamId, index: TileIndex): boolean {
-  return state.licences.some((l) => l.teamId === teamId && l.index === index);
-}
-
-/** A team may build a component it owns (even mortgaged) or holds a licence for. */
+/** A team may build a component it owns (even mortgaged). */
 export function hasBuildRight(state: RoomState, teamId: TeamId, index: TileIndex): boolean {
-  return property(state, index).ownerId === teamId || hasLicence(state, teamId, index);
+  return property(state, index).ownerId === teamId;
 }
 
-export function grantLicence(state: RoomState, teamId: TeamId, index: TileIndex): void {
-  if (property(state, index).ownerId === teamId) return;
-  if (hasLicence(state, teamId, index)) return;
-  state.licences.push({ teamId, index });
-}
-
-export function removeLicence(state: RoomState, teamId: TeamId, index: TileIndex): void {
-  state.licences = state.licences.filter((l) => !(l.teamId === teamId && l.index === index));
-}
-
-/** Ownership always wins over a licence: taking a component drops the holder's licence. */
 export function setOwner(state: RoomState, index: TileIndex, ownerId: TeamId | null): void {
   const p = property(state, index);
   p.ownerId = ownerId;
-  if (ownerId) removeLicence(state, ownerId, index);
 }
 
 export function sidesOwned(state: RoomState, teamId: TeamId): Side[] {

@@ -383,7 +383,7 @@ export function playChatMessage(): void {
   tone(1567.98, 0.1, 'sine', 0.03, 0.045);
 }
 
-/** Paper-and-ink stamp for a licence, approval, or saved marks. */
+/** Paper-and-ink stamp for an approval or saved marks. */
 export function playStamp(): void {
   if (!isSoundEnabled()) return;
   noiseBurst(0.045, 480, 1.1, 0.075, 0);
@@ -820,12 +820,9 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
 
     // --- Buying, auctions, rent ---
     case 'BOUGHT':
-    case 'LICENCE_BOUGHT':
     case 'TRADE_ACCEPTED':
     case 'REDEEMED':
       return 'purchase';
-    case 'LICENCE_GRANTED':
-      return mine(event.teamId) || watching ? 'stamp' : null;
     case 'MORTGAGED':
       return mine(event.teamId) || watching ? 'mortgage' : null;
     case 'AUCTION_STARTED':
@@ -971,7 +968,7 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
 /**
  * Plays the sounds for a whole batch of events at once. Duplicate cues collapse,
  * only the most meaningful few survive, and they are staggered so a single busy
- * turn (buy + cash + licence + turn end) reads as a short phrase.
+ * turn (buy + cash + turn end) reads as a short phrase.
  */
 export function playEventSounds(events: readonly GameEvent[], role: string, myTeamId?: string): void {
   if (!isSoundEnabled()) return;

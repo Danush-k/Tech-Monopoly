@@ -60,7 +60,6 @@ function candidates(state: RoomState, rng: Rng): Command[] {
         out.push({ type: 'END_TURN', teamId });
         const component = COMPONENTS[rng.int(0, COMPONENTS.length - 1)];
         if (component) {
-          out.push({ type: 'BUY_LICENCE', teamId, index: component.index });
           out.push({ type: 'MORTGAGE', teamId, index: component.index });
           out.push({ type: 'REDEEM', teamId, index: component.index });
         }

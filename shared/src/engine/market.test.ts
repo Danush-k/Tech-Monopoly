@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUCTION_BID_INCREMENT, PHASE_SECONDS, STARTING_CASH, auctionOpeningBid, licencePrice, redeemCost } from '../config.js';
+import { AUCTION_BID_INCREMENT, PHASE_SECONDS, STARTING_CASH, auctionOpeningBid, redeemCost } from '../config.js';
 import { CORRECT, MAX_MOVE_ALLOWANCE_SECONDS, WRONG, harness } from './testing.js';
 
 /** Places a team four tiles back, then rolls it onto the chosen tile. */
@@ -133,13 +133,12 @@ describe('auctions', () => {
 });
 
 describe('rent', () => {
-  it('automatically charges rent and grants the visitor a licence', () => {
+  it('automatically charges rent on an owned component', () => {
     const h = harness();
     h.state.properties[11]!.ownerId = 'B';
     landOn(h, 'A', 11);
     expect(h.cash('A')).toBe(STARTING_CASH - 60);
     expect(h.cash('B')).toBe(STARTING_CASH + 60);
-    expect(h.state.licences).toContainEqual({ teamId: 'A', index: 11 });
     expect(h.state.properties[11]!.locked).toBe(false);
     expect(h.state.turn!.phase).toBe('TURN_END');
   });
@@ -151,7 +150,6 @@ describe('rent', () => {
     landOn(h, 'A', 11);
     expect(h.state.turn!.phase).toBe('TURN_END');
     expect(h.cash('A')).toBe(STARTING_CASH);
-    expect(h.state.licences).toEqual([]);
   });
 
   it('consumes an armed Double Rent card when rent is automatically paid', () => {
@@ -162,52 +160,9 @@ describe('rent', () => {
     expect(h.cash('A')).toBe(STARTING_CASH - 120);
     expect(h.state.teams['B']!.armedDouble).toBe(false);
   });
-
-  it('still charges rent to a visitor that already holds a licence', () => {
-    const h = harness();
-    h.state.properties[11]!.ownerId = 'B';
-    h.state.licences.push({ teamId: 'A', index: 11 });
-    landOn(h, 'A', 11);
-    expect(h.cash('A')).toBe(STARTING_CASH - 60);
-    expect(h.state.licences.filter((l) => l.teamId === 'A' && l.index === 11)).toHaveLength(1);
-  });
 });
 
-describe('licences, mortgage and redeem', () => {
-  it('buys a bank licence at 1.5x price during the turn end window', () => {
-    const h = harness();
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
-    h.advance(PHASE_SECONDS.auction + 1);
-    h.run({ type: 'BUY_LICENCE', teamId: 'A', index: 1 });
-    expect(h.cash('A')).toBe(STARTING_CASH - licencePrice(150));
-    expect(h.state.licences).toContainEqual({ teamId: 'A', index: 1 });
-  });
-
-  it('refuses a licence for something the team already has a build right to', () => {
-    const h = harness();
-    h.state.properties[1]!.ownerId = 'A';
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
-    h.advance(PHASE_SECONDS.auction + 1);
-    expect(h.tryRun({ type: 'BUY_LICENCE', teamId: 'A', index: 1 })).toBe('HAS_BUILD_RIGHT');
-  });
-
-  it('refuses a licence while a question is open', () => {
-    const h = harness();
-    landOn(h, 'A', 11);
-    expect(h.tryRun({ type: 'BUY_LICENCE', teamId: 'A', index: 1 })).toBe('WRONG_PHASE');
-  });
-
-  it('drops a licence when the team gains ownership', () => {
-    const h = harness();
-    h.state.licences.push({ teamId: 'A', index: 11 });
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
-    h.run({ type: 'BUY', teamId: 'A' });
-    expect(h.state.licences).toEqual([]);
-  });
-
+describe('mortgage and redeem', () => {
   it('mortgages and redeems at the table rates', () => {
     const h = harness();
     h.state.properties[9]!.ownerId = 'A';

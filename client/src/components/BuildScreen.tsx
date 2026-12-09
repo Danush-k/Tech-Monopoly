@@ -10,11 +10,7 @@ export function BuildScreen({ view }: { view: ClientView }): JSX.Element {
   const me = view.me;
   if (!me) return <p className="muted">Sign in as a team to submit work.</p>;
 
-  const buildable = COMPONENTS.filter(
-    (c) =>
-      view.properties[c.index]?.ownerId === me.id ||
-      view.licences.some((l) => l.teamId === me.id && l.index === c.index),
-  );
+  const buildable = COMPONENTS.filter((c) => view.properties[c.index]?.ownerId === me.id);
 
   return (
     <>
@@ -22,7 +18,7 @@ export function BuildScreen({ view }: { view: ClientView }): JSX.Element {
     <div className="panel">
       <h2>Build</h2>
       <p className="muted">
-        You may submit work for anything you own or hold a licence for. Work stays valid if the
+        You may submit work for any component you own. Work stays valid if the
         component is later traded.
       </p>
       {view.room.changeRequest && (
@@ -31,7 +27,7 @@ export function BuildScreen({ view }: { view: ClientView }): JSX.Element {
           <p>{view.room.changeRequest}</p>
         </div>
       )}
-      {buildable.length === 0 && <p className="muted">Nothing yet. Win a component or buy a licence.</p>}
+      {buildable.length === 0 && <p className="muted">Nothing yet. Buy or win a component first.</p>}
       <div className="cards-grid">
         {buildable.map((component) => (
           <SubmissionCard

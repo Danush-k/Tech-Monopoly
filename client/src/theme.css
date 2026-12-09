@@ -2020,21 +2020,6 @@ a {
   cursor: default;
 }
 
-.licence-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.licence-chip {
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(108, 200, 240, 0.12);
-  border: 1px solid rgba(108, 200, 240, 0.3);
-  color: var(--access);
-}
-
 .theme-swatches {
   display: flex;
   flex-wrap: wrap;

@@ -19,8 +19,6 @@ export const COMPONENTS_PER_SIDE = 7;
 export const STARTING_CASH = 1000;
 export const PASS_START_BONUS = 250;
 
-/** Bank licence costs 1.5x the component price. */
-export const LICENCE_PRICE_MULTIPLIER = 1.5;
 /** An auction opens at half the component price. */
 export const AUCTION_OPENING_MULTIPLIER = 0.5;
 /** Mortgaging pays out half the component price. */
@@ -93,7 +91,7 @@ export const CHANCE_DECK: readonly ChanceCard[] = [
   {
     id: 'api_rate_limit',
     label: 'API Rate Limit',
-    text: 'Your API key is throttled. No buying components or licences on your next 2 turns.',
+    text: 'Your API key is throttled. No buying components on your next 2 turns.',
     amount: 0,
     effect: 'rate_limit',
     ai: true,
@@ -357,10 +355,6 @@ export const THEME = {
 // ---------------------------------------------------------------------------
 // Derived money helpers (all integer credits, fractions rounded down)
 // ---------------------------------------------------------------------------
-
-export function licencePrice(price: number): number {
-  return Math.floor(price * LICENCE_PRICE_MULTIPLIER);
-}
 
 export function auctionOpeningBid(_price: number): number {
   return 1;

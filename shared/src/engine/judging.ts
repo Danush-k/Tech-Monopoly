@@ -63,7 +63,7 @@ function requireBuildable(state: RoomState, teamId: TeamId, index: TileIndex): v
   if (!componentAt(index)) fail('NOT_A_COMPONENT', 'That tile is not a component');
   if (!submissionsOpen(state)) fail('SUBMISSIONS_LOCKED', 'Submissions are closed');
   if (!hasBuildRight(state, teamId, index)) {
-    fail('NO_BUILD_RIGHT', 'You need to own this component or hold a licence for it');
+    fail('NO_BUILD_RIGHT', 'You need to own this component to build it');
   }
 }
 

@@ -123,7 +123,6 @@ describe('AI cards', () => {
     h.run({ type: 'END_TURN', teamId: 'B' });
     expect(h.state.turn!.teamId).toBe('A');
     expect(h.state.turn!.rateLimited).toBe(true);
-    expect(h.tryRun({ type: 'BUY_LICENCE', teamId: 'A', index: 1 })).toBe('RATE_LIMITED');
     expect(h.state.teams['A']!.rateLimitTurns).toBe(1);
     // Landing on an unowned component skips the buy question and auctions it.
     h.state.teams['A']!.position = 0;

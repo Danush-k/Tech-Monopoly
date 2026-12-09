@@ -62,7 +62,6 @@ describe('debt', () => {
     h.run({ type: 'MORTGAGE', teamId: 'A', index: 9 });
     expect(h.state.debts['A']).toBeUndefined();
     expect(h.cash('A')).toBe(50 + mortgageReceive(350) - 200);
-    expect(h.state.licences).toContainEqual({ teamId: 'A', index: 19 });
   });
 
   it('auto-mortgages the cheapest component first at the deadline', () => {
@@ -82,7 +81,6 @@ describe('debt', () => {
     expect(h.state.teams['A']!.status).toBe('bankrupt');
     expect(h.cash('A')).toBe(0);
     expect(h.cash('B')).toBe(h.state.settings.startingCash + mortgageReceive(150));
-    expect(h.state.licences).toEqual([]);
   });
 
   it('settles the debt when the debtor own turn comes round', () => {
@@ -99,10 +97,9 @@ describe('debt', () => {
   it('blocks spending while a debt is open', () => {
     const h = owingRent(50, { owns: [9] });
     landOn(h, 'A', 19);
-    expect(h.tryRun({ type: 'BUY_LICENCE', teamId: 'A', index: 1 })).toBe('NOT_YOUR_TURN');
+    expect(h.tryRun({ type: 'REDEEM', teamId: 'A', index: 9 })).toBe('NOT_YOUR_TURN');
     h.state.turn!.teamId = 'A';
     h.state.turn!.phase = 'TURN_END';
-    expect(h.tryRun({ type: 'BUY_LICENCE', teamId: 'A', index: 1 })).toBe('IN_DEBT');
     expect(h.tryRun({ type: 'REDEEM', teamId: 'A', index: 9 })).toBe('IN_DEBT');
   });
 
@@ -159,11 +156,9 @@ describe('removal by the host', () => {
     const h = harness({ teams: ['A', 'B', 'C'] });
     h.state.properties[9]!.ownerId = 'B';
     h.state.properties[9]!.mortgaged = true;
-    h.state.licences.push({ teamId: 'B', index: 11 });
     h.state.teams['B']!.cards = ['shield'];
     h.run({ type: 'REMOVE_TEAM', teamId: 'B' });
     expect(h.state.properties[9]).toMatchObject({ ownerId: null, mortgaged: false });
-    expect(h.state.licences).toEqual([]);
     expect(h.state.teams['B']!.cards).toEqual([]);
     runUntilTurn(h, 'C');
     expect(h.state.turn!.teamId).toBe('C');

@@ -59,7 +59,6 @@ export interface ClientView {
   teams: PublicTeam[];
   turnOrder: TeamId[];
   properties: RoomState['properties'];
-  licences: RoomState['licences'];
   turn: PublicTurn | null;
   auction: RoomState['auction'];
   debts: RoomState['debts'];
@@ -228,7 +227,6 @@ export function viewFor(
     teams: Object.values(state.teams).map(publicTeam),
     turnOrder: state.turnOrder,
     properties: state.properties,
-    licences: state.licences,
     turn: publicTurn(state),
     auction: state.auction,
     debts: state.debts,

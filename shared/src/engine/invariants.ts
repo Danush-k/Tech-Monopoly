@@ -54,18 +54,7 @@ export function checkInvariants(state: RoomState, options: InvariantOptions = {}
     }
   }
 
-  // 3. No team holds a licence for something it owns, and licences are unique.
-  const seenLicences = new Set<string>();
-  for (const l of state.licences) {
-    const key = `${l.teamId}:${l.index}`;
-    if (seenLicences.has(key)) problems.push(`duplicate licence ${key}`);
-    seenLicences.add(key);
-    if (state.properties[l.index]?.ownerId === l.teamId) {
-      problems.push(`${l.teamId} holds a licence for component ${l.index} it owns`);
-    }
-  }
-
-  // 4. Cards are capped, except while a discard is pending.
+  // 3. Cards are capped, except while a discard is pending.
   const discarding = state.turn?.phase === 'CARD_DISCARD' ? state.turn.teamId : null;
   for (const t of teams) {
     const limit = t.id === discarding ? MAX_CARDS_PER_TEAM + 1 : MAX_CARDS_PER_TEAM;

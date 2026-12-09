@@ -1,4 +1,4 @@
-import { componentAt, licencePrice, mortgageReceive } from '@tm/shared';
+import { componentAt, mortgageReceive } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
 import { teamColour } from './Board.js';
 import { Coins } from './CoinIcon.js';
@@ -53,7 +53,6 @@ export function PropertyCard({
             {market !== 1 && (
               <div><dt>Market now ({market}×)</dt><dd>{Math.floor(component.rent * market)}</dd></div>
             )}
-            <div><dt>Bank licence</dt><dd>{licencePrice(component.price)}</dd></div>
             <div><dt>Mortgage value</dt><dd>{mortgageReceive(component.price)}</dd></div>
           </dl>
           <p className="deed-test">Pass test: {component.passTest}</p>

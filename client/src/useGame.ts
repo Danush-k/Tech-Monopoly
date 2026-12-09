@@ -28,7 +28,6 @@ export interface ClientView {
   }[];
   turnOrder: string[];
   properties: Record<number, { index: number; ownerId: string | null; mortgaged: boolean; locked: boolean }>;
-  licences: { teamId: string; index: number }[];
   turn: {
     round: number; teamId: string; phase: string; deadline: number;
     dice: [number, number] | null; bonusRollUsed?: boolean; rateLimited: boolean; resolveKind: string | null;

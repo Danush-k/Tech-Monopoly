@@ -36,7 +36,6 @@ import {
   STAGE_ORDER,
   TRADE_OFFER_SECONDS,
   auctionOpeningBid,
-  licencePrice,
   redeemCost,
 } from '../config.js';
 import type {
@@ -74,14 +73,11 @@ import {
   availableCash,
   createTeam,
   credit,
-  grantLicence,
-  hasBuildRight,
   netWorth,
   neutralMarket,
   ownedBy,
   property,
   refillChanceDeck,
-  removeLicence,
   setOwner,
   sidesOwned,
   sidesWithBuildRight,
@@ -257,8 +253,6 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
     case 'END_TURN':
       requirePhase(s, c.teamId, 'TURN_END');
       return endTurn(s, now, rng, ev);
-    case 'BUY_LICENCE':
-      return buyLicence(s, c.teamId, c.index, now, ev);
     case 'MORTGAGE':
       return mortgageCommand(s, c.teamId, c.index, now, ev);
     case 'REDEEM':
@@ -409,7 +403,6 @@ function removeTeam(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: Gam
     p.mortgaged = false;
     p.locked = false;
   }
-  s.licences = s.licences.filter((l) => l.teamId !== teamId);
   t.cards = [];
   t.armedDouble = false;
   t.status = 'removed';
@@ -512,7 +505,6 @@ function resetRoom(s: RoomState, ev: GameEvent[]): void {
     p.locked = false;
   }
   s.stage = 'LOBBY';
-  s.licences = [];
   s.turn = null;
   s.auction = null;
   s.debts = {};
@@ -1317,7 +1309,7 @@ function rentChoice(
   payRent(s, teamId, index, creditorId, amount, now, rng, ev);
 }
 
-/** Rent is paid; a licence follows only when the full amount lands. */
+/** Rent is paid and the property unlocks. */
 function payRent(
   s: RoomState,
   teamId: TeamId,
@@ -1337,9 +1329,7 @@ function payRent(
 
   if (outcome.kind === 'paid') {
     property(s, index).locked = false;
-    grantLicence(s, teamId, index);
-    ev.push({ type: 'LICENCE_GRANTED', teamId, index });
-    ev.push({ type: 'RENT_PAID', teamId, creditorId: creditorId ?? teamId, amount, licenceGranted: true });
+    ev.push({ type: 'RENT_PAID', teamId, creditorId: creditorId ?? teamId, amount });
     return openTurnEnd(s, now, rng, ev);
   }
 
@@ -1347,14 +1337,13 @@ function payRent(
     const debt = s.debts[teamId];
     if (debt) {
       debt.lockedIndex = index;
-      debt.licenceIndex = index;
     }
     // The turn moves on while the debt window runs.
     return endTurn(s, now, rng, ev);
   }
 
   property(s, index).locked = false;
-  ev.push({ type: 'RENT_PAID', teamId, creditorId: creditorId ?? teamId, amount: outcome.paid, licenceGranted: false });
+  ev.push({ type: 'RENT_PAID', teamId, creditorId: creditorId ?? teamId, amount: outcome.paid });
   return endTurn(s, now, rng, ev);
 }
 
@@ -1452,7 +1441,7 @@ function closeHackathon(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): v
 // Turn end
 // ---------------------------------------------------------------------------
 
-/** Opens the short window for licences, mortgages and redemptions. */
+/** Opens the short window for mortgages and redemptions. */
 function openTurnEnd(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
   const turn = s.turn;
   if (!turn) return;
@@ -1498,24 +1487,6 @@ function startTurnFor(s: RoomState, teamId: TeamId, round: number, now: number, 
 // ---------------------------------------------------------------------------
 // Property management
 // ---------------------------------------------------------------------------
-
-function buyLicence(s: RoomState, teamId: TeamId, index: TileIndex, now: number, ev: GameEvent[]): void {
-  const turn = requireTurn(s, teamId);
-  if (turn.phase === 'RESOLVE' && turn.resolve) {
-    fail('WRONG_PHASE', 'A licence cannot be bought while your question is open');
-  }
-  if (turn.rateLimited) fail('RATE_LIMITED', 'API Rate Limit: no buying this turn');
-  requireNotInDebt(s, teamId);
-  const c = componentAt(index);
-  if (!c) fail('NOT_A_COMPONENT', 'That tile has no licence');
-  if (hasBuildRight(s, teamId, index)) fail('HAS_BUILD_RIGHT', 'You already have the right to build this');
-  const price = licencePrice(c.price);
-  if (availableCash(s, teamId) < price) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
-  credit(s, teamId, -price, 'licence', `licence for ${c.name}`, now);
-  grantLicence(s, teamId, index);
-  ev.push({ type: 'LICENCE_BOUGHT', teamId, index, price });
-  ev.push({ type: 'CASH_CHANGED', teamId, delta: -price, reason: 'licence', detail: c.name });
-}
 
 function mortgageCommand(s: RoomState, teamId: TeamId, index: TileIndex, now: number, ev: GameEvent[]): void {
   const t = requireTeam(s, teamId);

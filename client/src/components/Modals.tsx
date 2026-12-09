@@ -443,7 +443,7 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
               playUiClick();
               void send({ type: 'RENT_CHOICE', teamId: me.id, choice: 'pay' });
             }}>
-            Pay <Coins value={amount} size={13} /> &mdash; transfer rent &amp; receive a build licence
+            Pay <Coins value={amount} size={13} /> &mdash; transfer rent
           </button>
           <button type="button" className="option" onClick={() => {
               playUiClick();

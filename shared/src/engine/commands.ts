@@ -44,7 +44,6 @@ export type Command =
   | { type: 'HACKATHON_ANSWER'; teamId: TeamId; option: number }
   | { type: 'END_TURN'; teamId: TeamId }
   // Property management
-  | { type: 'BUY_LICENCE'; teamId: TeamId; index: TileIndex }
   | { type: 'MORTGAGE'; teamId: TeamId; index: TileIndex }
   | { type: 'REDEEM'; teamId: TeamId; index: TileIndex }
   | { type: 'ARM_DOUBLE_RENT'; teamId: TeamId }
@@ -122,11 +121,9 @@ export type GameEvent =
   | { type: 'AUCTION_WON'; teamId: TeamId; index: TileIndex; amount: number }
   | { type: 'AUCTION_PASSED'; index: TileIndex }
   | { type: 'RENT_DUE'; teamId: TeamId; creditorId: TeamId; index: TileIndex; amount: number }
-  | { type: 'RENT_PAID'; teamId: TeamId; creditorId: TeamId; amount: number; licenceGranted: boolean }
+  | { type: 'RENT_PAID'; teamId: TeamId; creditorId: TeamId; amount: number }
   | { type: 'SHIELD_USED'; teamId: TeamId }
   | { type: 'DUEL_RESULT'; teamId: TeamId; won: boolean }
-  | { type: 'LICENCE_BOUGHT'; teamId: TeamId; index: TileIndex; price: number }
-  | { type: 'LICENCE_GRANTED'; teamId: TeamId; index: TileIndex }
   | { type: 'MORTGAGED'; teamId: TeamId; index: TileIndex; received: number }
   | { type: 'REDEEMED'; teamId: TeamId; index: TileIndex; cost: number }
   | { type: 'CARD_DRAWN'; teamId: TeamId; card: PowerCard }

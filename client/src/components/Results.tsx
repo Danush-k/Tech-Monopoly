@@ -15,10 +15,6 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
   for (const prop of Object.values(view.properties)) {
     if (prop.ownerId) propCounts.set(prop.ownerId, (propCounts.get(prop.ownerId) ?? 0) + 1);
   }
-  const licenceCounts = new Map<string, number>();
-  for (const lic of view.licences) {
-    licenceCounts.set(lic.teamId, (licenceCounts.get(lic.teamId) ?? 0) + 1);
-  }
 
   const podiumOrder = [standings[1], standings[0], standings[2]].filter(
     (s): s is NonNullable<typeof s> => Boolean(s),
@@ -144,7 +140,6 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                 <th className="num">Provisional</th>
                 <th className="num">Final</th>
                 <th className="num">Properties</th>
-                <th className="num">Licences</th>
                 <th className="num">Passed</th>
                 <th className="num">Net worth</th>
               </tr>
@@ -174,7 +169,6 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                       <span className="final-score-pill">{row.final.toFixed(2)}</span>
                     </td>
                     <td className="num">{propCounts.get(row.teamId) ?? 0}</td>
-                    <td className="num">{licenceCounts.get(row.teamId) ?? 0}</td>
                     <td className="num">{row.passedFeatures}</td>
                     <td className="num"><Coins value={row.netWorth} size={13} /></td>
                   </tr>

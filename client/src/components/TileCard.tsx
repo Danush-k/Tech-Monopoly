@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { PASS_START_BONUS, componentAt, licencePrice, mortgageReceive, redeemCost, tileAt } from '@tm/shared';
+import { PASS_START_BONUS, componentAt, mortgageReceive, redeemCost, tileAt } from '@tm/shared';
 import { send } from '../socket.js';
 import { playMortgage, playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
@@ -30,9 +30,8 @@ export function TileCard({
   const component = componentAt(index);
   const property = view.properties[index];
   const me = view.me;
-  const haveBuildRight =
-    property?.ownerId === me?.id || view.licences.some((l) => l.teamId === me?.id && l.index === index);
-  const isOwner = Boolean(me && property?.ownerId === me.id);
+  const haveBuildRight = Boolean(me && property?.ownerId === me.id);
+  const isOwner = haveBuildRight;
   const myCash = me ? (view.teams.find((t) => t.id === me.id)?.cash ?? 0) : 0;
   const inDebt = Boolean(me && view.debts[me.id]);
   const ownTurn = Boolean(me && view.turn?.teamId === me.id);
@@ -49,13 +48,6 @@ export function TileCard({
         !inOpenResolve &&
         myCash >= redeemCost(component.price),
     );
-  const canBuyLicence =
-    component !== null &&
-    me !== null &&
-    view.turn?.teamId === me?.id &&
-    view.turn?.phase === 'TURN_END' &&
-    !haveBuildRight &&
-    !view.debts[me.id];
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent): void => {
@@ -123,19 +115,6 @@ export function TileCard({
               }}
             >
               <span>Redeem for <Coins value={redeemCost(component.price)} size={13} /></span>
-            </button>
-          )}
-          {canBuyLicence && (
-            <button
-              type="button"
-              className="deed-buy"
-              onClick={() => {
-                playUiClick();
-                void send({ type: 'BUY_LICENCE', teamId: me.id, index });
-                onClose();
-              }}
-            >
-              Buy bank licence &middot; <Coins value={licencePrice(component.price)} size={13} />
             </button>
           )}
           {haveBuildRight && (

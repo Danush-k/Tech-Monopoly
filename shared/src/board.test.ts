@@ -14,7 +14,6 @@ import {
   COMPONENT_COUNT,
   COMPONENTS_PER_SIDE,
   auctionOpeningBid,
-  licencePrice,
   mortgageReceive,
   redeemCost,
 } from './config.js';
@@ -77,15 +76,14 @@ describe('board layout', () => {
 
 describe('money table', () => {
   const rows = [
-    { price: 150, licence: 225, opening: 1, mortgage: 75, redeem: 75 },
-    { price: 200, licence: 300, opening: 1, mortgage: 100, redeem: 100 },
-    { price: 250, licence: 375, opening: 1, mortgage: 125, redeem: 125 },
-    { price: 300, licence: 450, opening: 1, mortgage: 150, redeem: 150 },
-    { price: 350, licence: 525, opening: 1, mortgage: 175, redeem: 175 },
+    { price: 150, opening: 1, mortgage: 75, redeem: 75 },
+    { price: 200, opening: 1, mortgage: 100, redeem: 100 },
+    { price: 250, opening: 1, mortgage: 125, redeem: 125 },
+    { price: 300, opening: 1, mortgage: 150, redeem: 150 },
+    { price: 350, opening: 1, mortgage: 175, redeem: 175 },
   ];
 
   it.each(rows)('price $price', (row) => {
-    expect(licencePrice(row.price)).toBe(row.licence);
     expect(auctionOpeningBid(row.price)).toBe(row.opening);
     expect(mortgageReceive(row.price)).toBe(row.mortgage);
     expect(redeemCost(row.price)).toBe(row.redeem);
@@ -94,12 +92,5 @@ describe('money table', () => {
   it('covers every price that appears on the board', () => {
     const prices = new Set(COMPONENTS.map((c) => c.price));
     expect([...prices].sort((a, b) => a - b)).toEqual(rows.map((r) => r.price));
-  });
-
-  it('lets four weight-1 licences be bought for 900', () => {
-    const weightOne = COMPONENTS.filter((c) => c.weight === 1);
-    expect(weightOne).toHaveLength(4);
-    const total = weightOne.reduce((sum, c) => sum + licencePrice(c.price), 0);
-    expect(total).toBe(900);
   });
 });
