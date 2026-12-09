@@ -2715,18 +2715,26 @@ a {
 .standings-cards {
   width: 100%;
   min-width: 640px;
-  border-collapse: separate;
-  border-spacing: 0 7px;
+  border-collapse: collapse;
+  background: rgba(14, 27, 31, 0.65);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.standings-cards thead {
+  background: rgba(255, 255, 255, 0.035);
 }
 
 .standings-cards thead th {
   text-align: left;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
-  padding: 0 12px 4px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
 }
 
 .standings-cards th.num,
@@ -2736,27 +2744,22 @@ a {
 }
 
 .standings-row td {
-  background: rgba(14, 27, 31, 0.72);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding: 10px 12px;
+  padding: 12px 14px;
+  border-top: 1px solid rgba(36, 66, 74, 0.55);
   vertical-align: middle;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.12s ease;
 }
 
-.standings-row td:first-child {
-  border-left: 1px solid var(--line);
-  border-radius: 10px 0 0 10px;
+.standings-row:first-child td {
+  border-top: none;
 }
 
-.standings-row td:last-child {
-  border-right: 1px solid var(--line);
-  border-radius: 0 10px 10px 0;
+.standings-row:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.015);
 }
 
 .standings-row:hover td {
-  background: rgba(23, 50, 58, 0.85);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: rgba(108, 200, 240, 0.06);
 }
 
 .rank-pill {
