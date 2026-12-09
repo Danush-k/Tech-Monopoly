@@ -54,10 +54,13 @@ describe('buying an unowned component', () => {
     expect(h.state.auction).not.toBeNull();
   });
 
-  it('skips the buy window when the team is short of cash', () => {
+  it('opens the buy window even when the team is short of cash so they see the option and can pass', () => {
     const h = harness({ startingCash: 100 });
     landOn(h, 'A', 11);
     h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
+    expect(h.state.turn!.resolve!.kind).toBe('buy_or_pass');
+    expect(() => h.run({ type: 'BUY', teamId: 'A' })).toThrow();
+    h.run({ type: 'PASS_BUY', teamId: 'A' });
     expect(h.state.auction).not.toBeNull();
   });
 

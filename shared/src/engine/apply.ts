@@ -1144,7 +1144,7 @@ function settleQuestion(s: RoomState, teamId: TeamId, correct: boolean, now: num
     const c = componentAt(r.index);
     if (!c) return openTurnEnd(s, now, rng, ev);
     if (!correct) return startAuction(s, r.index, teamId, now, rng, ev);
-    if (availableCash(s, teamId) < c.price || isInDebt(s, teamId)) {
+    if (isInDebt(s, teamId)) {
       return startAuction(s, r.index, teamId, now, rng, ev);
     }
     turn.resolve = { kind: 'buy_or_pass', index: r.index };
