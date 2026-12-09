@@ -195,36 +195,49 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
 }
 
 function LaurelWreath({ side }: { side: 'left' | 'right' }): JSX.Element {
+  const leafPairs: Array<{ x: number; y: number; a1: number; a2: number; s: number }> = [
+    { x: 56, y: 124, a1: -55, a2: 12, s: 0.85 },
+    { x: 43, y: 112, a1: -48, a2: 18, s: 0.95 },
+    { x: 33, y: 97, a1: -36, a2: 28, s: 1 },
+    { x: 26, y: 80, a1: -24, a2: 38, s: 1.02 },
+    { x: 24, y: 62, a1: -10, a2: 48, s: 1 },
+    { x: 27, y: 44, a1: 6, a2: 60, s: 0.94 },
+    { x: 35, y: 28, a1: 22, a2: 72, s: 0.86 },
+    { x: 47, y: 15, a1: 36, a2: 86, s: 0.74 },
+  ];
+
   return (
     <svg
       className={`podium-laurel ${side}`}
-      viewBox="0 0 80 140"
+      viewBox="0 0 90 144"
       fill="none"
       aria-hidden="true"
     >
+      <defs>
+        <linearGradient id={`laurel-grad-${side}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="60%" stopColor="#f2b441" />
+          <stop offset="100%" stopColor="#b45309" />
+        </linearGradient>
+      </defs>
       <path
-        d="M52 126C28 106 18 76 26 42C30 26 38 14 48 8"
-        stroke="currentColor"
-        strokeWidth="2"
+        d="M66 132C40 118 22 92 23 62C24 38 35 19 52 10"
+        stroke={`url(#laurel-grad-${side})`}
+        strokeWidth="1.6"
         strokeLinecap="round"
+        opacity="0.7"
       />
-      {[
-        { cx: 34, cy: 108, rot: -35 },
-        { cx: 26, cy: 90, rot: -25 },
-        { cx: 21, cy: 70, rot: -12 },
-        { cx: 22, cy: 50, rot: 4 },
-        { cx: 28, cy: 32, rot: 22 },
-        { cx: 39, cy: 17, rot: 38 },
-      ].map((leaf, i) => (
-        <ellipse
-          key={i}
-          cx={leaf.cx}
-          cy={leaf.cy}
-          rx="10"
-          ry="4.5"
-          transform={`rotate(${leaf.rot} ${leaf.cx} ${leaf.cy})`}
-          fill="currentColor"
-        />
+      {leafPairs.map((p, i) => (
+        <g key={i} transform={`translate(${p.x} ${p.y}) scale(${p.s})`} fill={`url(#laurel-grad-${side})`}>
+          <path
+            d="M0 0C4 -7 12 -10 17 -8C14 -2 7 2 0 0Z"
+            transform={`rotate(${p.a1})`}
+          />
+          <path
+            d="M0 0C4 -6 11 -9 16 -7C13 -1 7 2 0 0Z"
+            transform={`rotate(${p.a2}) scale(0.9)`}
+          />
+        </g>
       ))}
     </svg>
   );
