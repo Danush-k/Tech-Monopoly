@@ -5,6 +5,7 @@ import {
   MAX_TEAMS_PER_ROOM,
   SIDE_BONUS_THRESHOLD,
   STARTING_CASH,
+  TURN_BUDGET_SECONDS,
   redeemCost,
 } from '../config.js';
 import type {
@@ -26,7 +27,7 @@ import type { Rng } from './rng.js';
 export const DEFAULT_SETTINGS: RoomSettings = {
   maxTeams: MAX_TEAMS_PER_ROOM,
   privateRoom: true,
-  turnLimitSeconds: 60,
+  turnLimitSeconds: TURN_BUDGET_SECONDS,
   startingCash: STARTING_CASH,
 };
 

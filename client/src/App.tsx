@@ -550,9 +550,11 @@ export function App(): JSX.Element {
 
         {turn ? (
           (() => {
-            const s = Math.max(0, Math.ceil((turn.deadline - effectiveNow) / 1000));
-            const total = budgetFor(turn.phase, view.room.settings.turnLimitSeconds);
-            const fraction = total > 0 ? Math.min(1, Math.max(0, (turn.deadline - effectiveNow) / (total * 1000))) : 0;
+            const isAuction = Boolean(view.auction && turn.resolveKind === 'auction');
+            const deadline = isAuction && view.auction ? view.auction.deadline : turn.deadline;
+            const total = isAuction ? PHASE_SECONDS.auction : TURN_BUDGET_SECONDS;
+            const s = Math.max(0, Math.ceil((deadline - effectiveNow) / 1000));
+            const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - effectiveNow) / (total * 1000))) : 0;
             const activeColour = activeTeam ? teamColour(activeTeam.order, activeTeam.id) : 'var(--accent)';
             return (
               <div className={`table-status${myTurn ? ' mine' : ''}`} aria-live="polite">
@@ -899,16 +901,6 @@ function phaseLabel(phase: string): string {
     case 'CARD_DISCARD': return 'discarding a card';
     case 'TURN_END': return 'wrapping up';
     default: return phase.toLowerCase();
-  }
-}
-
-function budgetFor(phase: string, turnLimitSeconds = TURN_BUDGET_SECONDS): number {
-  switch (phase) {
-    case 'ROLL': return PHASE_SECONDS.roll;
-    case 'REROLL_PROMPT': return PHASE_SECONDS.rerollPrompt;
-    case 'TURN_END': return PHASE_SECONDS.turnEnd;
-    case 'CARD_DISCARD': return PHASE_SECONDS.cardDiscard;
-    default: return turnLimitSeconds;
   }
 }
 
