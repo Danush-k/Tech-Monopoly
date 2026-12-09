@@ -2,8 +2,11 @@ import type { GameEvent } from '@tm/shared';
 
 const SOUND_KEY = 'tm.sound';
 const VOLUME_KEY = 'tm.volume';
+/** Global loudness multiplier (~+11 dB) routed through a compressor to prevent clipping. */
+const MASTER_GAIN = 3.6;
 
 let audioCtx: AudioContext | null = null;
+let masterBus: AudioNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 
 function ctx(): AudioContext | null {
@@ -12,11 +15,29 @@ function ctx(): AudioContext | null {
     const AudioCtor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtor) return null;
     audioCtx = new AudioCtor();
+    masterBus = null;
   }
   if (audioCtx.state === 'suspended') {
     void audioCtx.resume();
   }
   return audioCtx;
+}
+
+function getMasterBus(c: AudioContext): AudioNode {
+  if (masterBus) return masterBus;
+  if (typeof c.createDynamicsCompressor === 'function') {
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.setValueAtTime(-12, c.currentTime);
+    comp.knee.setValueAtTime(12, c.currentTime);
+    comp.ratio.setValueAtTime(8, c.currentTime);
+    comp.attack.setValueAtTime(0.003, c.currentTime);
+    comp.release.setValueAtTime(0.15, c.currentTime);
+    comp.connect(c.destination);
+    masterBus = comp;
+    return comp;
+  }
+  masterBus = c.destination;
+  return masterBus;
 }
 
 /** Unlocks Web Audio on the first user gesture so remote events are always audible. */
@@ -100,15 +121,16 @@ function tone(
   }
 
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(2800, now);
+  filter.frequency.setValueAtTime(4600, now);
 
+  const peak = Math.min(0.95, gainPeak * MASTER_GAIN * vol);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak * vol, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), now + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(filter);
   filter.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(getMasterBus(c));
   osc.start(now);
   osc.stop(now + duration + 0.02);
 }
@@ -135,13 +157,14 @@ function noiseBurst(
   filter.Q.setValueAtTime(q, now);
 
   const gain = c.createGain();
+  const peak = Math.min(0.95, gainPeak * MASTER_GAIN * vol);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak * vol, now + 0.004);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), now + 0.004);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(getMasterBus(c));
   src.start(now);
   src.stop(now + duration + 0.015);
 }
