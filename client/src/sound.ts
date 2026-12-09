@@ -387,6 +387,14 @@ export function playUiOpen(): void {
   tone(392, 0.095, 'sine', 0.03, 0, 659.25);
 }
 
+/** Tactile card-flip snap when clicking a board tile or property deed. */
+export function playCardInspect(): void {
+  if (!isSoundEnabled()) return;
+  noiseBurst(0.018, 2400, 1.3, 0.035, 0);
+  tone(587.33, 0.045, 'triangle', 0.045, 0, 740);
+  tone(880, 0.075, 'sine', 0.038, 0.035);
+}
+
 /** Short falling swoosh when a modal, drawer or panel closes. */
 export function playUiClose(): void {
   if (!isSoundEnabled()) return;

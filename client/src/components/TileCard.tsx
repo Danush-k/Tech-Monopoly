@@ -76,7 +76,8 @@ export function TileCard({
       role="dialog"
       aria-label={`${tile.name} details`}
     >
-      <span className="tile-popover-caret" style={caretStyle} aria-hidden="true" />
+      <div key={index} className="tile-popover-anim">
+        <span className="tile-popover-caret" style={caretStyle} aria-hidden="true" />
 
       {component ? (
         <PropertyCard view={view} index={index}>
@@ -146,6 +147,7 @@ export function TileCard({
           <p className="deed-special-desc">{describeTile(specialKind)}</p>
         </div>
       )}
+      </div>
     </div>
   );
 }
