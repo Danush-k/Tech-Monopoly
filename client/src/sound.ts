@@ -437,6 +437,13 @@ export function playTurnEnd(): void {
   tone(293.66, 0.12, 'sine', 0.032, 0.06);
 }
 
+/** Gentle two-note chime notifying the active player they are in the Turn End window. */
+export function playWrapUpReady(): void {
+  if (!isSoundEnabled()) return;
+  tone(523.25, 0.08, 'sine', 0.035, 0);
+  tone(659.25, 0.14, 'sine', 0.04, 0.07);
+}
+
 /** Round bell at the start of each new round. */
 export function playRoundStart(): void {
   if (!isSoundEnabled()) return;

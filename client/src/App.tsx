@@ -20,6 +20,7 @@ import {
   playUiClose,
   playUiOpen,
   playUiSelect,
+  playWrapUpReady,
   unlockAudio,
 } from './sound.js';
 import { Join } from './components/Join.js';
@@ -288,6 +289,16 @@ export function App(): JSX.Element {
       !view?.room.paused,
   );
   const canEndTurn = Boolean(myTurn && turn?.phase === 'TURN_END');
+  const wrapUpNotifiedRef = useRef(false);
+  useEffect(() => {
+    const ready = canEndTurn && !interactionBlocked && !isPaused;
+    if (ready && !wrapUpNotifiedRef.current) {
+      wrapUpNotifiedRef.current = true;
+      playWrapUpReady();
+    } else if (!canEndTurn) {
+      wrapUpNotifiedRef.current = false;
+    }
+  }, [canEndTurn, interactionBlocked, isPaused]);
   const turnTickRef = useRef<number | null>(null);
   const modalCountdownOpen = Boolean(
     view?.auction ||
