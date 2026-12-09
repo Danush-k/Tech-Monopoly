@@ -4,7 +4,7 @@ import {
   MARKET_SHIFT_HIGH,
   MARKET_SHIFT_LOW,
   MARKET_SHIFT_AFTER_SECONDS,
-  PHASE_SECONDS,
+  TURN_BUDGET_SECONDS,
 } from '../config.js';
 import type { RoomState, TeamId, TurnPhase } from '../types.js';
 import type { GameEvent } from './commands.js';
@@ -18,10 +18,9 @@ export function playElapsedMs(state: RoomState, now: number): number {
   return Math.max(0, now - state.playStartedAt - state.pausedMs - pausedNow);
 }
 
-export function setPhase(state: RoomState, phase: TurnPhase, seconds: number, now: number): void {
+export function setPhase(state: RoomState, phase: TurnPhase, _seconds: number, _now: number): void {
   if (!state.turn) throw new Error('No active turn');
   state.turn.phase = phase;
-  state.turn.deadline = now + seconds * 1000;
 }
 
 /** A round cap, or null when the play clock alone ends the game. */
@@ -76,7 +75,7 @@ export function beginTurn(
     round,
     teamId,
     phase: 'ROLL',
-    deadline: now + PHASE_SECONDS.roll * 1000,
+    deadline: now + TURN_BUDGET_SECONDS * 1000,
     dice: null,
     rerolled: false,
     resolve: null,

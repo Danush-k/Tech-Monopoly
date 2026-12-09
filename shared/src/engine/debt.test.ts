@@ -8,7 +8,11 @@ function runUntilTurn(h: ReturnType<typeof harness>, teamId: string): void {
     const turn = h.state.turn;
     if (!turn) throw new Error('Play has ended');
     if (turn.teamId === teamId && turn.phase === 'ROLL') return;
-    if (turn.phase === 'ROLL') h.dice(2, 2);
+    if (turn.phase === 'ROLL') {
+      h.dice(1, 2);
+      h.run({ type: 'ROLL', teamId: turn.teamId });
+      continue;
+    }
     h.advance(PHASE_SECONDS.buyQuestion + 1);
   }
   throw new Error(`Never reached ${teamId}`);
@@ -120,10 +124,11 @@ describe('bankruptcy', () => {
     // B plays, then A takes its turn again and passes Start.
     runUntilTurn(h, 'A');
     expect(h.state.turn!.teamId).toBe('A');
+    const beforePass = h.cash('A');
     h.state.teams['A']!.position = 38;
     h.dice(1, 1);
     h.run({ type: 'ROLL', teamId: 'A' });
-    expect(h.cash('A')).toBe(PASS_START_BONUS);
+    expect(h.cash('A')).toBe(beforePass + PASS_START_BONUS);
     expect(h.state.teams['A']!.status).toBe('active');
   });
 

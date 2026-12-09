@@ -175,28 +175,29 @@ export const PRACTICE_ROOM_ID = 'P';
  * Only a room with settings.maxRounds (the practice room) stops earlier.
  */
 export const LAST_ROUND_START_SECONDS = 54 * 60;
-/** The turn display shows this budget, in seconds. */
-export const TURN_BUDGET_SECONDS = 60;
+/** The turn display shows this budget, in seconds (2 minutes total per turn). */
+export const TURN_BUDGET_SECONDS = 120;
 
 export const DICE_COUNT = 2;
 export const DICE_FACES = 6;
 
 /**
- * Phase timeouts in seconds. These count from when the team can see the
- * choice: a choice opened by a roll also gets the move allowance below.
+ * Phase timeouts in seconds. A team gets one 2-minute (120s) budget for its
+ * entire turn (roll, question, buy/resolve, wrap-up); auctions run for 5s
+ * and reset to 5s on every bid.
  */
 export const PHASE_SECONDS = {
-  roll: 7,
-  rerollPrompt: 8,
-  buyQuestion: 30,
-  buyOrPass: 10,
-  auction: 10,
+  roll: 120,
+  rerollPrompt: 120,
+  buyQuestion: 120,
+  buyOrPass: 120,
+  auction: 5,
   auctionExtend: 5,
-  rentChoice: 12,
-  duelQuestion: 30,
-  penaltyQuestion: 30,
-  mysteryChoice: 10,
-  cardDiscard: 10,
+  rentChoice: 120,
+  duelQuestion: 120,
+  penaltyQuestion: 120,
+  mysteryChoice: 120,
+  cardDiscard: 120,
   turnEnd: 120,
 } as const;
 

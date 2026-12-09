@@ -245,11 +245,37 @@ describe('trade lifecycle', () => {
     expect(h.state.properties[9]!.ownerId).toBe('B');
   });
 
-  it('expires after 60 seconds', () => {
+  it('stays open past 60 seconds until cancelled or accepted', () => {
     const { h, threadId } = openOffer();
     h.advance(TRADE_OFFER_SECONDS + 1);
-    expect(h.state.trades[0]!.status).toBe('expired');
-    expect(h.tryRun({ type: 'ACCEPT_TRADE', teamId: 'B', threadId })).toBe('TRADE_NOT_FOUND');
+    expect(h.state.trades[0]!.status).toBe('open');
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId });
+    expect(h.state.trades[0]!.status).toBe('accepted');
+  });
+
+  it('cancels open trades whose property is sold in another trade', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    h.state.properties[9]!.ownerId = 'A';
+    h.state.properties[11]!.ownerId = 'B';
+    h.run({
+      type: 'SEND_TRADE',
+      teamId: 'A',
+      toTeamId: 'B',
+      from: side({ components: [9] }),
+      to: side({ components: [11], cash: 200 }),
+    });
+    h.run({
+      type: 'SEND_TRADE',
+      teamId: 'C',
+      toTeamId: 'A',
+      from: side({ cash: 350 }),
+      to: side({ components: [9] }),
+    });
+    const firstId = h.state.trades[0]!.id;
+    const secondId = h.state.trades[1]!.id;
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId: firstId });
+    expect(h.state.trades.find((t) => t.id === firstId)!.status).toBe('accepted');
+    expect(h.state.trades.find((t) => t.id === secondId)!.status).toBe('cancelled');
   });
 
   it('lets the sender cancel before acceptance', () => {

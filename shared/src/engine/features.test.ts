@@ -237,14 +237,14 @@ describe('time to decide after a roll', () => {
     }
   });
 
-  it('adds no walking time to a choice that does not follow a roll', () => {
+  it('keeps the shared 2-minute turn deadline when moving from question to buy_or_pass', () => {
     const h = harness();
     rollFromStart(h, 5, 6); // lands on Create Event (11), unowned: buy question
     expect(h.state.turn!.resolve!.kind).toBe('buy_question');
-    const answeredAt = h.now;
+    const deadlineBefore = h.state.turn!.deadline;
     h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
     expect(h.state.turn!.resolve!.kind).toBe('buy_or_pass');
-    expect(h.state.turn!.deadline).toBe(answeredAt + PHASE_SECONDS.buyOrPass * 1000);
+    expect(h.state.turn!.deadline).toBe(deadlineBefore);
   });
 
   it('holds an auction opened by a roll until the token has stopped', () => {

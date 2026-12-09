@@ -1219,6 +1219,9 @@ function startAuction(s: RoomState, index: TileIndex, excluded: TeamId, now: num
   if (s.turn) {
     s.turn.resolve = { kind: 'auction', index };
     setPhase(s, 'RESOLVE', PHASE_SECONDS.auction, now);
+    if (s.turn.deadline < s.auction.deadline + 1000) {
+      s.turn.deadline = s.auction.deadline + 1000;
+    }
   }
   ev.push({ type: 'AUCTION_STARTED', index, openingBid, excluded });
 }
@@ -1235,8 +1238,10 @@ function bid(s: RoomState, teamId: TeamId, amount: number, now: number, ev: Game
   if (amount > t.cash) fail('INSUFFICIENT_FUNDS', 'A bid may not exceed your cash');
   auction.highestBid = amount;
   auction.highestBidderId = teamId;
-  const minDeadline = now + PHASE_SECONDS.auctionExtend * 1000;
-  if (auction.deadline < minDeadline) auction.deadline = minDeadline;
+  auction.deadline = now + PHASE_SECONDS.auctionExtend * 1000;
+  if (s.turn && s.turn.resolve?.kind === 'auction' && s.turn.deadline < auction.deadline + 1000) {
+    s.turn.deadline = auction.deadline + 1000;
+  }
   ev.push({ type: 'BID_PLACED', teamId, amount });
 }
 
@@ -1725,6 +1730,12 @@ function acceptTrade(s: RoomState, teamId: TeamId, threadId: string, now: number
   executeTrade(s, thread.fromTeamId, thread.toTeamId as TeamId, thread.from, thread.to, now, ev);
   thread.status = 'accepted';
   ev.push({ type: 'TRADE_ACCEPTED', threadId });
+  cancelTradesForProperties(
+    s,
+    [...thread.from.components, ...thread.to.components],
+    'component sold in another trade',
+    ev,
+  );
   autoSettleDebt(s, thread.fromTeamId, now, ev);
   autoSettleDebt(s, thread.toTeamId as TeamId, now, ev);
 }
@@ -1864,7 +1875,33 @@ function settleBroadcast(
   executeTrade(s, thread.fromTeamId, buyerId, thread.from, to, now, ev);
   thread.status = 'accepted';
   ev.push({ type: 'TRADE_ACCEPTED', threadId });
+  cancelTradesForProperties(
+    s,
+    [...thread.from.components, ...to.components],
+    'component sold in another trade',
+    ev,
+  );
   autoSettleDebt(s, thread.fromTeamId, now, ev);
+}
+
+function cancelTradesForProperties(
+  s: RoomState,
+  indices: readonly TileIndex[],
+  reason: string,
+  ev: GameEvent[],
+): void {
+  if (indices.length === 0) return;
+  const moved = new Set(indices);
+  for (const trade of s.trades) {
+    if (trade.status !== 'open' && trade.status !== 'countered') continue;
+    const touches =
+      trade.from.components.some((i) => moved.has(i)) ||
+      trade.to.components.some((i) => moved.has(i));
+    if (touches) {
+      trade.status = 'cancelled';
+      ev.push({ type: 'TRADE_CANCELLED', threadId: trade.id, reason });
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1909,13 +1946,6 @@ function resolveDebtNow(s: RoomState, teamId: TeamId, now: number, ev: GameEvent
 function tick(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
   // Plan and design auto-approve after three minutes without a judge.
   autoApproveDue(s, now, ev);
-
-  for (const trade of s.trades) {
-    if ((trade.status === 'open' || trade.status === 'countered') && !trade.broadcast && now >= trade.deadline) {
-      trade.status = 'expired';
-      ev.push({ type: 'TRADE_EXPIRED', threadId: trade.id });
-    }
-  }
 
   for (const [teamId, debt] of Object.entries(s.debts)) {
     if (now >= debt.deadline) resolveDebtNow(s, teamId, now, ev);
