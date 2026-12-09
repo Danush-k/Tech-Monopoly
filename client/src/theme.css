@@ -5606,3 +5606,162 @@ button:hover:not(:disabled) {
     transform: translate3d(var(--drift, 24px), 105vh, 0) rotate(540deg);
   }
 }
+/* ---------------------------------------------------------------------------
+   Upgrade mode: the "when / get" rent ladder on a component's title card.
+   Deliberately plain - two columns, one highlighted row for the tier the
+   component is on now, and the two prices that matter underneath.
+   --------------------------------------------------------------------------- */
+
+.deed-ladder {
+  margin: 4px 0 0;
+  padding: 0 2px;
+}
+
+.deed-ladder>div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.deed-ladder dt {
+  color: var(--paper-muted);
+}
+
+.deed-ladder dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper-ink);
+}
+
+.deed-ladder-head {
+  padding-bottom: 2px !important;
+  border-bottom: 1px solid var(--paper-line);
+  margin-bottom: 2px;
+  font-size: 11px !important;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+}
+
+.deed-ladder-head dt,
+.deed-ladder-head dd {
+  color: var(--paper-muted);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+/* The tier this component is on right now. */
+.deed-ladder>div.at-tier {
+  background: color-mix(in srgb, var(--band, #F2B441) 26%, transparent);
+  box-shadow: inset 3px 0 0 var(--band, #F2B441);
+}
+
+.deed-ladder>div.at-tier dt {
+  color: var(--paper-ink);
+  font-weight: 700;
+}
+
+.deed-foot {
+  display: flex;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--paper-line);
+}
+
+.deed-foot>div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.deed-foot>div+div {
+  border-left: 1px solid var(--paper-line);
+}
+
+.deed-foot span {
+  font-size: 11px;
+  color: var(--paper-muted);
+}
+
+.deed-foot strong {
+  font-size: 15px;
+  color: var(--paper-ink);
+}
+
+/* ---------------------------------------------------------------------------
+   Upgrade mode: a component's tier on the board. Three signals, so the stage
+   never rests on colour alone - a thicker owner bar, chevron pips in the rent
+   strip, and a glow once a tile reaches the top tier.
+   --------------------------------------------------------------------------- */
+
+.tile.upgraded .outer-strip {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tile.upgraded.lvl-1 .outer-strip {
+  box-shadow: inset 0 -2px 0 var(--owner-color, #F2B441);
+}
+
+.tile.upgraded.lvl-2 .outer-strip {
+  box-shadow: inset 0 -3px 0 var(--owner-color, #F2B441);
+  background: color-mix(in srgb, var(--owner-color, #F2B441) 18%, transparent);
+}
+
+.tile.upgraded.lvl-3 .outer-strip {
+  box-shadow: inset 0 -4px 0 var(--owner-color, #F2B441);
+  background: color-mix(in srgb, var(--owner-color, #F2B441) 30%, transparent);
+}
+
+/* Top tier: the tile every team should be watching for. */
+.tile.upgraded.lvl-3 {
+  animation: tile-enterprise 2.4s ease-in-out infinite;
+}
+
+@keyframes tile-enterprise {
+  0%, 100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--owner-color, #F2B441) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--owner-color, #F2B441) 45%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile.upgraded.lvl-3 {
+    animation: none;
+    box-shadow: 0 0 8px 1px color-mix(in srgb, var(--owner-color, #F2B441) 45%, transparent);
+  }
+}
+
+/* The tier badge used on manage rows and the trade picker. */
+.tier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: color-mix(in srgb, var(--accent, #F2B441) 22%, transparent);
+  color: var(--accent, #F2B441);
+  white-space: nowrap;
+}
+
+.tier-badge.locked-for-trade {
+  background: color-mix(in srgb, #f87171 20%, transparent);
+  color: #fca5a5;
+}
+
+.proj-pill.upgrades {
+  background: color-mix(in srgb, var(--accent, #F2B441) 22%, transparent);
+  color: var(--accent, #F2B441);
+  border-color: color-mix(in srgb, var(--accent, #F2B441) 45%, transparent);
+}

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   TRADE_NOTE_MAX_LENGTH,
   componentAt,
+  upgradeTierName,
   valueProblem,
   type PowerCard,
   type TradeSide,
@@ -23,6 +24,17 @@ import { ComponentLogo } from './ComponentLogo.js';
 import { cardLabel, nameOf } from './Panels.js';
 
 const empty = (): TradeSide => ({ cash: 0, components: [], cards: [] });
+
+/** Tier per component, empty in a room that plays without upgrades. */
+function levelsOf(view: ClientView, properties: { index: number; level?: number }[]): Map<number, number> {
+  const levels = new Map<number, number>();
+  if (view.room.settings.upgrades !== true) return levels;
+  for (const p of properties) {
+    const level = p.level ?? 0;
+    if (level > 0) levels.set(p.index, level);
+  }
+  return levels;
+}
 
 export function TradeComposer({
   view,
@@ -175,6 +187,7 @@ export function TradeComposer({
             maxCash={myCash}
             components={myComponents.map((p) => p.index)}
             mortgagedSet={new Set(myComponents.filter((p) => p.mortgaged).map((p) => p.index))}
+            upgradedLevels={levelsOf(view, myComponents)}
             cards={me.cards as PowerCard[]}
             disableCash={theirs.cash > 0}
           />
@@ -213,6 +226,7 @@ export function TradeComposer({
             maxCash={theirCash}
             components={theirComponents.map((p) => p.index)}
             mortgagedSet={new Set(theirComponents.filter((p) => p.mortgaged).map((p) => p.index))}
+            upgradedLevels={levelsOf(view, theirComponents)}
             cards={[]}
             disableCash={mine.cash > 0}
           />
@@ -274,6 +288,7 @@ function SideEditor({
   maxCash,
   components,
   mortgagedSet,
+  upgradedLevels,
   cards,
   disableCash,
 }: {
@@ -284,6 +299,8 @@ function SideEditor({
   maxCash: number;
   components: number[];
   mortgagedSet: Set<number>;
+  /** Components held above Base: shown, but not selectable until sold back. */
+  upgradedLevels?: Map<number, number>;
   cards: PowerCard[];
   disableCash: boolean;
 }): JSX.Element {
@@ -352,11 +369,17 @@ function SideEditor({
           const comp = componentAt(index);
           const selected = side.components.includes(index);
           const wasInPrev = prevSide?.components.includes(index) ?? false;
+          // A tier is an investment in the tile, so the tile cannot move until
+          // its owner sells every tier back. Shown and explained, never hidden.
+          const level = upgradedLevels?.get(index) ?? 0;
+          const blocked = level > 0;
           return (
             <button
               key={index}
               type="button"
               className={`trade-item-pill${selected ? ' selected' : ''}${wasInPrev ? ' was-in-offer' : ''}`}
+              disabled={blocked}
+              title={blocked ? `Sell ${comp?.name ?? 'it'} back to Base before trading it` : undefined}
               onClick={() => {
                 playUiSelect();
                 toggle(index);
@@ -367,6 +390,7 @@ function SideEditor({
                 <span>{comp?.name}</span>
                 {wasInPrev && <span className="tag last-tag">Last</span>}
                 {mortgagedSet.has(index) && <span className="tag">Mortgaged</span>}
+                {blocked && <span className="tier-badge locked-for-trade">{upgradeTierName(level)}</span>}
               </span>
               <Coins value={comp?.price ?? 0} size={12} />
             </button>

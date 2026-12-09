@@ -1,7 +1,16 @@
 import { useState } from 'react';
-import { componentAt, mortgageReceive, redeemCost } from '@tm/shared';
+import {
+  UPGRADE_MAX_LEVEL,
+  componentAt,
+  mortgageReceive,
+  redeemCost,
+  upgradeCost,
+  upgradeRefund,
+  upgradeTierName,
+  upgradedRent,
+} from '@tm/shared';
 import { send } from '../socket.js';
-import { playUiClick } from '../sound.js';
+import { playStamp, playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
 import { ConfirmModal } from './ConfirmModal.js';
@@ -25,6 +34,7 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
   const myProperties = Object.values(view.properties).filter((p) => p.ownerId === me.id);
   const inDebt = Boolean(view.debts[me.id]);
   const ownTurnEnd = view.turn?.teamId === me.id && view.turn?.phase === 'TURN_END';
+  const upgrades = view.room.settings.upgrades === true;
   const holdsTopBid = view.auction?.highestBidderId === me.id;
 
   return (
@@ -34,10 +44,14 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
         <h3 id="manage-title">Your properties</h3>
         <p className="muted manage-hint">
           {inDebt
-            ? 'You are in debt: mortgage something to pay it off.'
+            ? upgrades
+              ? 'You are in debt: sell a tier back or mortgage something to pay it off.'
+              : 'You are in debt: mortgage something to pay it off.'
             : ownTurnEnd
-              ? 'Mortgage or redeem now, before you end your turn.'
-              : 'You can mortgage or redeem at the end of your own turn.'}
+              ? upgrades
+                ? 'Upgrade, sell a tier back, mortgage or redeem now, before you end your turn.'
+                : 'Mortgage or redeem now, before you end your turn.'
+              : 'You can upgrade, mortgage or redeem at the end of your own turn.'}
         </p>
 
         {myProperties.length === 0 ? (
@@ -49,13 +63,56 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
               if (!component) return null;
               const mVal = mortgageReceive(component.price);
               const rCost = redeemCost(component.price);
+              const level = upgrades ? (property.level ?? 0) : 0;
+              const tierCost = upgradeCost(component.price);
+              const tierRefund = upgradeRefund(component.price);
+              const rentNow = upgrades ? upgradedRent(component.rent, level) : component.rent;
               return (
                 <div key={property.index} className={`manage-row side-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}>
                   <span className="manage-band" aria-hidden="true" />
                   <span className="manage-name">
                     {component.name}
-                    <span className="muted">{property.mortgaged ? 'Mortgaged, earns no rent' : `Rent ${component.rent}`}</span>
+                    {level > 0 && <span className="tier-badge">{upgradeTierName(level)}</span>}
+                    <span className="muted">
+                      {property.mortgaged ? 'Mortgaged, earns no rent' : `Rent ${rentNow}`}
+                    </span>
                   </span>
+                  {upgrades && !property.mortgaged && level > 0 && (
+                    <button
+                      type="button"
+                      disabled={(!ownTurnEnd && !inDebt) || property.locked}
+                      title={`Sell one tier back for ${tierRefund}`}
+                      onClick={() =>
+                        setPending({
+                          title: `Sell ${component.name} back to ${upgradeTierName(level - 1)}?`,
+                          message: `Receive ${tierRefund} coins now.`,
+                          note: `Rent drops to ${upgradedRent(component.rent, level - 1)}. A tier returns half of what it cost.`,
+                          confirmLabel: `Sell back +${tierRefund}`,
+                          run: () => void send({ type: 'DOWNGRADE_COMPONENT', teamId: me.id, index: property.index }),
+                        })
+                      }
+                    >
+                      Sell tier +{tierRefund}
+                    </button>
+                  )}
+                  {upgrades && !property.mortgaged && level < UPGRADE_MAX_LEVEL && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={!ownTurnEnd || inDebt || property.locked || cash < tierCost}
+                      title={
+                        cash < tierCost
+                          ? 'Not enough coins'
+                          : `Rent rises to ${upgradedRent(component.rent, level + 1)}`
+                      }
+                      onClick={() => {
+                        playStamp();
+                        void send({ type: 'UPGRADE_COMPONENT', teamId: me.id, index: property.index });
+                      }}
+                    >
+                      {upgradeTierName(level + 1)} &minus;{tierCost}
+                    </button>
+                  )}
                   {property.mortgaged ? (
                     <button
                       type="button"
@@ -70,7 +127,8 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
                   ) : (
                     <button
                       type="button"
-                      disabled={(!ownTurnEnd && !inDebt) || property.locked}
+                      disabled={(!ownTurnEnd && !inDebt) || property.locked || level > 0}
+                      title={level > 0 ? 'Sell every tier back to Base before mortgaging' : undefined}
                       onClick={() =>
                         setPending({
                           title: `Mortgage ${component.name}?`,

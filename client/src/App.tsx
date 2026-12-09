@@ -855,6 +855,7 @@ export function App(): JSX.Element {
         onSelectTile={handleSelectTile}
         highlightedTeamId={highlightedTeamId}
         onLocateTeam={handleLocateTeam}
+        role={role}
       />
 
       {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} lastAnswer={answerFeedback} />}

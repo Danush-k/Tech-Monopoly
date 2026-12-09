@@ -11,6 +11,8 @@ export interface ClientView {
     settings: {
       maxTeams: number; privateRoom: boolean; turnLimitSeconds: number; startingCash: number;
       practice?: boolean; maxRounds?: number;
+      /** Component upgrade mode, set by the host before play starts. */
+      upgrades?: boolean;
     };
     paused: boolean;
     serverTime: number;
@@ -27,7 +29,14 @@ export interface ClientView {
     duelsWon: number; tradesCompleted: number; hasProductPlan: boolean; rateLimitTurns: number; protectedTurns: number;
   }[];
   turnOrder: string[];
-  properties: Record<number, { index: number; ownerId: string | null; mortgaged: boolean; locked: boolean }>;
+  properties: Record<
+    number,
+    {
+      index: number; ownerId: string | null; mortgaged: boolean; locked: boolean;
+      /** Upgrade tier, 0 to UPGRADE_MAX_LEVEL. Absent means Base. */
+      level?: number;
+    }
+  >;
   turn: {
     round: number; teamId: string; phase: string; deadline: number;
     dice: [number, number] | null; bonusRollUsed?: boolean; rateLimited: boolean; resolveKind: string | null;

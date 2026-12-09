@@ -32,6 +32,33 @@ export const AUCTION_BID_INCREMENT = 10;
 export const RENT_CAP = 600;
 /** An owner with at least this many unmortgaged components on a side adds the base rent again. */
 export const SIDE_BONUS_THRESHOLD = 3;
+
+// ---------------------------------------------------------------------------
+// Component upgrades (an optional mode the host switches on before play)
+// ---------------------------------------------------------------------------
+
+/**
+ * In upgrade mode an owner invests in a component to raise its rent, through
+ * three tiers. The side bonus is off in this mode: rent comes from the tier a
+ * component has reached, not from how many of a side one team holds.
+ */
+export const UPGRADE_MAX_LEVEL = 3;
+
+/** Tier names, indexed by level. Level 0 is an un-upgraded component. */
+export const UPGRADE_TIERS = ['Base', 'Beta', 'Pro', 'Enterprise'] as const;
+export type UpgradeTier = (typeof UPGRADE_TIERS)[number];
+
+/** One upgrade costs this share of the component price, the same at every tier. */
+export const UPGRADE_COST_MULTIPLIER = 0.6;
+
+/** Rent multiplier at level 0, 1, 2 and 3. Level 0 is the plain base rent. */
+export const UPGRADE_RENT_MULTIPLIERS = [1, 2, 3, 4.5] as const;
+
+/** Downgrading returns this share of what the tier cost to build. */
+export const UPGRADE_REFUND_MULTIPLIER = 0.5;
+
+/** Rent ceiling in upgrade mode, which replaces the side bonus headroom. */
+export const UPGRADE_RENT_CAP = 900;
 /** A failed duel doubles the rent. */
 export const DUEL_FAIL_RENT_MULTIPLIER = 2;
 /** An armed Double Rent card doubles the rent. */
@@ -367,4 +394,36 @@ export function mortgageReceive(price: number): number {
 
 export function redeemCost(price: number): number {
   return mortgageReceive(price) + MORTGAGE_REDEEM_INTEREST;
+}
+
+/** What one upgrade costs. The same at every tier, so the price is easy to hold in mind. */
+export function upgradeCost(price: number): number {
+  return Math.floor(price * UPGRADE_COST_MULTIPLIER);
+}
+
+/** What taking one tier back off returns: half of what that tier cost to build. */
+export function upgradeRefund(price: number): number {
+  return Math.floor(upgradeCost(price) * UPGRADE_REFUND_MULTIPLIER);
+}
+
+/** Everything a team would get back by taking a component all the way to Base. */
+export function totalUpgradeRefund(price: number, level: number): number {
+  return upgradeRefund(price) * clampUpgradeLevel(level);
+}
+
+/** Rent for a component at a given tier, before market, cards and the cap. */
+export function upgradedRent(rent: number, level: number): number {
+  const multiplier = UPGRADE_RENT_MULTIPLIERS[clampUpgradeLevel(level)] ?? 1;
+  return Math.floor(rent * multiplier);
+}
+
+/** Keeps a level inside 0..UPGRADE_MAX_LEVEL, whatever a stored room holds. */
+export function clampUpgradeLevel(level: number | undefined): number {
+  if (!Number.isFinite(level ?? 0)) return 0;
+  return Math.min(UPGRADE_MAX_LEVEL, Math.max(0, Math.trunc(level ?? 0)));
+}
+
+/** The tier name for a level, for every screen that shows one. */
+export function upgradeTierName(level: number): UpgradeTier {
+  return UPGRADE_TIERS[clampUpgradeLevel(level)] ?? UPGRADE_TIERS[0];
 }

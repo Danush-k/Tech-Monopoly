@@ -55,6 +55,9 @@ beforeAll(async () => {
   rooms.create({ id: 'P', eventId: 'E', name: 'Practice', seed: 'p', questions: buildQuestions(), settings: { practice: true, maxRounds: 3 } });
   registerCredential(store, 'host', 'host-code', 'P');
   for (const teamId of ['P1', 'P2']) registerCredential(store, 'team', '1234', 'P', teamId);
+  rooms.create({ id: 'U', eventId: 'E', name: 'Upgrade room', seed: 'u', questions: buildQuestions() });
+  registerCredential(store, 'host', 'host-code', 'U');
+  for (const teamId of ['U1', 'U2']) registerCredential(store, 'team', '1234', 'U', teamId);
   registerCredential(store, 'judge', 'judge-code', 'A');
   for (const teamId of ['T1', 'T2']) registerCredential(store, 'team', '1234', 'A', teamId);
   app = createApp({ store, rooms, tickMs: 50 });
@@ -265,5 +268,63 @@ describe('server fixes', () => {
     expect((await send(host, { type: 'AWARD_QUEST', teamId: 'T1', questId: quest.id })).ok).toBe(true);
     await settle();
     expect(host.view!.teams.find((t) => t.id === 'T1')!.cash).toBe(before + 120);
+  });
+
+  it('lets only a host switch upgrade mode, and only before play starts', async () => {
+    const uHost = await open({ role: 'host', roomId: 'U', secret: 'host-code' });
+    for (const teamId of ['U1', 'U2']) {
+      expect((await send(uHost, { type: 'ADD_TEAM', teamId, name: teamId })).ok).toBe(true);
+    }
+    const u1 = await open({ role: 'team', roomId: 'U', teamId: 'U1', secret: '1234' });
+    const u2 = await open({ role: 'team', roomId: 'U', teamId: 'U2', secret: '1234' });
+
+    // A team may never set the room's rules.
+    const refused = await send(u1, { type: 'SET_UPGRADE_MODE', enabled: true });
+    expect(refused.ok).toBe(false);
+    expect(refused.error?.code).toBe('FORBIDDEN');
+
+    expect((await send(uHost, { type: 'SET_UPGRADE_MODE', enabled: true })).ok).toBe(true);
+    await settle();
+    // Every screen learns the mode, so each one can show the right rules.
+    expect(uHost.view!.room.settings.upgrades).toBe(true);
+    expect(u1.view!.room.settings.upgrades).toBe(true);
+
+    expect((await send(uHost, { type: 'START_PLAY' })).ok).toBe(true);
+    await settle();
+    const late = await send(uHost, { type: 'SET_UPGRADE_MODE', enabled: false });
+    expect(late.ok).toBe(false);
+    expect(late.error?.code).toBe('WRONG_STAGE');
+
+    // --- upgrading through the real server ---
+    const state = rooms.get('U')!;
+    // Hand U1 a component and its own turn, the way a real landing would.
+    state.properties[18]!.ownerId = 'U1';
+    state.turn = { ...state.turn!, teamId: 'U1', phase: 'TURN_END', resolve: null };
+    const cashBefore = state.teams['U1']!.cash;
+
+    expect((await send(u1, { type: 'UPGRADE_COMPONENT', teamId: 'U1', index: 18 })).ok).toBe(true);
+    await settle();
+    expect(rooms.get('U')!.properties[18]!.level).toBe(1);
+    // Seat Booking costs 300, so a tier costs 180.
+    expect(rooms.get('U')!.teams['U1']!.cash).toBe(cashBefore - 180);
+    // Both teams see the tier, so rent is never a surprise.
+    expect(u1.view!.properties[18]!.level).toBe(1);
+    expect(u2.view!.properties[18]!.level).toBe(1);
+
+    // A team may not upgrade a component another team owns.
+    expect((await send(u2, { type: 'UPGRADE_COMPONENT', teamId: 'U2', index: 18 })).ok).toBe(false);
+    // Nor may it act as another team.
+    const spoof = await send(u2, { type: 'UPGRADE_COMPONENT', teamId: 'U1', index: 18 });
+    expect(spoof.ok).toBe(false);
+    expect(spoof.error?.code).toBe('FORBIDDEN');
+
+    // Mortgaging is refused until the tier is sold back.
+    const early = await send(u1, { type: 'MORTGAGE', teamId: 'U1', index: 18 });
+    expect(early.ok).toBe(false);
+    expect(early.error?.code).toBe('MUST_DOWNGRADE');
+
+    // The tier survives a write to SQLite and a reload of the room.
+    const saved = store.loadRooms().find((r) => r.id === 'U');
+    expect(saved?.properties[18]?.level).toBe(1);
   });
 });

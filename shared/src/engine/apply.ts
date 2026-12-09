@@ -35,7 +35,11 @@ import {
   PRODUCT_PLAN_MAX_LENGTH,
   STAGE_ORDER,
   TRADE_OFFER_SECONDS,
+  UPGRADE_MAX_LEVEL,
   auctionOpeningBid,
+  upgradeCost,
+  upgradeRefund,
+  upgradeTierName,
   redeemCost,
 } from '../config.js';
 import type {
@@ -78,10 +82,14 @@ import {
   ownedBy,
   property,
   refillChanceDeck,
+  componentLevel,
+  setComponentLevel,
+  stripUpgrades,
   setOwner,
   sidesOwned,
   sidesWithBuildRight,
   team,
+  upgradesOn,
 } from './state.js';
 import {
   autoApproveDue,
@@ -192,6 +200,12 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return resetRoom(s, ev);
     case 'SET_MAX_TEAMS':
       return setMaxTeams(s, c.maxTeams, ev);
+    case 'SET_UPGRADE_MODE':
+      return setUpgradeMode(s, c.enabled, ev);
+    case 'UPGRADE_COMPONENT':
+      return upgradeComponent(s, c.teamId, c.index, now, ev);
+    case 'DOWNGRADE_COMPONENT':
+      return downgradeComponent(s, c.teamId, c.index, now, ev);
     case 'LOAD_QUESTIONS':
       return loadQuestionBank(s, c.questions, ev);
     case 'SET_STAGE':
@@ -402,6 +416,7 @@ function removeTeam(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: Gam
     p.ownerId = null;
     p.mortgaged = false;
     p.locked = false;
+    p.level = 0;
   }
   t.cards = [];
   t.armedDouble = false;
@@ -503,6 +518,7 @@ function resetRoom(s: RoomState, ev: GameEvent[]): void {
     p.ownerId = null;
     p.mortgaged = false;
     p.locked = false;
+    p.level = 0;
   }
   s.stage = 'LOBBY';
   s.turn = null;
@@ -538,6 +554,23 @@ function setMaxTeams(s: RoomState, maxTeams: number, ev: GameEvent[]): void {
   if (maxTeams < current) fail('INVALID_INPUT', `The room already has ${current} teams`);
   s.settings.maxTeams = maxTeams;
   ev.push({ type: 'MAX_TEAMS_SET', maxTeams });
+}
+
+/**
+ * Switches component upgrades on or off. Only before a game has been played
+ * here: the tier a component sits on changes what it charges, so flipping the
+ * rule mid-game would rewrite rents teams have already planned around.
+ */
+function setUpgradeMode(s: RoomState, enabled: boolean, ev: GameEvent[]): void {
+  if (s.stage === 'PLAY' || s.playStartedAt !== null) {
+    fail('WRONG_STAGE', 'Upgrade mode can only change before play starts');
+  }
+  if (s.settings.upgrades === enabled) return;
+  s.settings.upgrades = enabled;
+  // Nothing can be upgraded yet at this point, but clearing is cheap insurance
+  // against a room that was reset while tiers were still standing.
+  for (const p of Object.values(s.properties)) p.level = 0;
+  ev.push({ type: 'UPGRADE_MODE_SET', enabled });
 }
 
 /**
@@ -1505,8 +1538,90 @@ function mortgageCommand(s: RoomState, teamId: TeamId, index: TileIndex, now: nu
   if (p.ownerId !== teamId) fail('NOT_YOURS', 'You do not own that component');
   if (p.mortgaged) fail('ALREADY_MORTGAGED', 'That component is already mortgaged');
   if (p.locked) fail('LOCKED', 'That component is locked while rent is being resolved');
+  if (upgradesOn(s) && componentLevel(s, index) > 0) {
+    fail('MUST_DOWNGRADE', `Take ${componentAt(index)?.name ?? 'it'} back to Base before mortgaging it`);
+  }
   mortgage(s, teamId, index, now, ev);
   void t;
+  autoSettleDebt(s, teamId, now, ev);
+}
+
+// ---------------------------------------------------------------------------
+// Component upgrades
+// ---------------------------------------------------------------------------
+
+/**
+ * Shared guards for both directions. Upgrading spends, so it is limited to the
+ * owner's own turn; downgrading raises cash, so it is also allowed inside a
+ * debt window, exactly like mortgaging.
+ */
+function requireUpgradable(s: RoomState, teamId: TeamId, index: TileIndex, spending: boolean) {
+  requireTeam(s, teamId);
+  if (!upgradesOn(s)) fail('UPGRADES_OFF', 'This room is not playing with component upgrades');
+  if (s.stage !== 'PLAY') fail('WRONG_STAGE', 'Components can only be upgraded during PLAY');
+  const ownTurn = s.turn?.teamId === teamId;
+  const inDebt = isInDebt(s, teamId);
+  if (spending) {
+    requireTurn(s, teamId);
+    requireNotInDebt(s, teamId);
+  } else if (!ownTurn && !inDebt) {
+    fail('WRONG_PHASE', 'Downgrade during your own turn or your debt window');
+  }
+  // Never mid-question: the team is looking at a timer, not at the board.
+  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve) {
+    fail('WRONG_PHASE', 'A component cannot be changed while your question is open');
+  }
+  const component = componentAt(index);
+  if (!component) fail('NOT_A_COMPONENT', 'That tile cannot be upgraded');
+  const p = property(s, index);
+  if (p.ownerId !== teamId) fail('NOT_YOURS', 'You do not own that component');
+  if (p.locked) fail('LOCKED', 'That component is locked while rent is being resolved');
+  return { component, p };
+}
+
+/** Buys the next tier: Base to Beta, Beta to Pro, Pro to Enterprise. */
+function upgradeComponent(s: RoomState, teamId: TeamId, index: TileIndex, now: number, ev: GameEvent[]): void {
+  const { component, p } = requireUpgradable(s, teamId, index, true);
+  if (p.mortgaged) fail('ALREADY_MORTGAGED', 'Redeem the mortgage before upgrading');
+  const level = componentLevel(s, index);
+  if (level >= UPGRADE_MAX_LEVEL) {
+    fail('MAX_LEVEL', `${component.name} is already at ${upgradeTierName(UPGRADE_MAX_LEVEL)}`);
+  }
+  const cost = upgradeCost(component.price);
+  if (availableCash(s, teamId) < cost) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
+  const next = level + 1;
+  credit(s, teamId, -cost, 'upgrade', `${component.name} to ${upgradeTierName(next)}`, now);
+  setComponentLevel(s, index, next);
+  // An open offer that includes this component can no longer go through, so it
+  // closes now with a reason rather than failing silently when it is accepted.
+  cancelTradesForProperties(s, [index], `${component.name} was upgraded`, ev);
+  ev.push({ type: 'UPGRADED', teamId, index, level: next, cost });
+  ev.push({
+    type: 'CASH_CHANGED',
+    teamId,
+    delta: -cost,
+    reason: 'upgrade',
+    detail: `${component.name} \u2192 ${upgradeTierName(next)}`,
+  });
+}
+
+/** Sells one tier back, for half of what that tier cost. */
+function downgradeComponent(s: RoomState, teamId: TeamId, index: TileIndex, now: number, ev: GameEvent[]): void {
+  const { component } = requireUpgradable(s, teamId, index, false);
+  const level = componentLevel(s, index);
+  if (level <= 0) fail('NOT_UPGRADED', `${component.name} is already at ${upgradeTierName(0)}`);
+  const refund = upgradeRefund(component.price);
+  const next = level - 1;
+  setComponentLevel(s, index, next);
+  credit(s, teamId, refund, 'downgrade', `${component.name} to ${upgradeTierName(next)}`, now);
+  ev.push({ type: 'DOWNGRADED', teamId, index, level: next, refund, forced: false });
+  ev.push({
+    type: 'CASH_CHANGED',
+    teamId,
+    delta: refund,
+    reason: 'downgrade',
+    detail: `${component.name} \u2192 ${upgradeTierName(next)}`,
+  });
   autoSettleDebt(s, teamId, now, ev);
 }
 
@@ -1541,7 +1656,19 @@ function declareBankruptcy(s: RoomState, teamId: TeamId, now: number, ev: GameEv
     }
   }
   for (const p of ownedBy(s, teamId)) {
-    if (!p.mortgaged && !p.locked) mortgage(s, teamId, p.index, now, ev);
+    if (p.mortgaged || p.locked) continue;
+    // Tiers are sold back to the bank before the component is mortgaged, the
+    // same order a forced settlement uses.
+    if (upgradesOn(s)) {
+      const refund = stripUpgrades(s, p.index);
+      if (refund > 0) {
+        const c = componentAt(p.index);
+        credit(s, teamId, refund, 'downgrade', `sold ${c?.name ?? p.index} back to Base`, now);
+        ev.push({ type: 'DOWNGRADED', teamId, index: p.index, level: 0, refund, forced: true });
+        ev.push({ type: 'CASH_CHANGED', teamId, delta: refund, reason: 'downgrade', detail: 'bankruptcy' });
+      }
+    }
+    mortgage(s, teamId, p.index, now, ev);
   }
   const debt = s.debts[teamId];
   if (debt) {

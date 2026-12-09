@@ -1,8 +1,14 @@
 import { componentAt } from '../board.js';
-import { BANKRUPTCY_PROTECTION_TURNS, DEBT_WINDOW_SECONDS, mortgageReceive } from '../config.js';
+import {
+  BANKRUPTCY_PROTECTION_TURNS,
+  DEBT_WINDOW_SECONDS,
+  mortgageReceive,
+  upgradeRefund,
+  upgradeTierName,
+} from '../config.js';
 import type { Debt, LedgerReason, RoomState, TeamId } from '../types.js';
 import type { GameEvent } from './commands.js';
-import { credit, ownedBy, property, team } from './state.js';
+import { componentLevel, credit, ownedBy, property, setComponentLevel, team, upgradesOn } from './state.js';
 
 export type PaymentOutcome =
   | { kind: 'paid'; amount: number }
@@ -108,9 +114,35 @@ export function mortgage(
   return received;
 }
 
+/** Sells one upgrade tier back to the bank during a forced settlement. */
+function sellOneTier(
+  state: RoomState,
+  teamId: TeamId,
+  index: number,
+  price: number,
+  now: number,
+  events: GameEvent[],
+): void {
+  const level = componentLevel(state, index);
+  if (level <= 0) return;
+  const refund = upgradeRefund(price);
+  const next = level - 1;
+  setComponentLevel(state, index, next);
+  credit(state, teamId, refund, 'downgrade', 'sold to cover a debt', now);
+  events.push({ type: 'DOWNGRADED', teamId, index, level: next, refund, forced: true });
+  events.push({
+    type: 'CASH_CHANGED',
+    teamId,
+    delta: refund,
+    reason: 'downgrade',
+    detail: `sold back to ${upgradeTierName(next)}`,
+  });
+}
+
 /**
- * Settles an open debt now: auto-mortgage unlocked components, cheapest first
- * (lower board index breaks ties), then pay what is possible.
+ * Settles an open debt now: sell any upgrade tiers back, then auto-mortgage
+ * unlocked components, cheapest first (lower board index breaks ties), then
+ * pay what is possible.
  */
 export function forceSettleDebt(
   state: RoomState,
@@ -127,8 +159,29 @@ export function forceSettleDebt(
     .map((p) => ({ p, c: componentAt(p.index)! }))
     .sort((a, b) => a.c.price - b.c.price || a.p.index - b.p.index);
 
+  // Upgrade mode: tiers are sold back to the bank first, exactly as a board
+  // game sells houses before it mortgages. A component must be at Base before
+  // it can be mortgaged at all, so skipping this would leave a debt that the
+  // engine could not settle and would wrongly bankrupt the team.
+  if (upgradesOn(state)) {
+    for (const { p, c } of sellable) {
+      while (t.cash < debt.amount && componentLevel(state, p.index) > 0) {
+        sellOneTier(state, teamId, p.index, c.price, now, events);
+      }
+      if (t.cash >= debt.amount) break;
+    }
+  }
+
   for (const { p } of sellable) {
     if (t.cash >= debt.amount) break;
+    // A mortgage still needs the component at Base, whatever the cash position.
+    if (upgradesOn(state)) {
+      while (componentLevel(state, p.index) > 0) {
+        const c = componentAt(p.index);
+        if (!c) break;
+        sellOneTier(state, teamId, p.index, c.price, now, events);
+      }
+    }
     mortgage(state, teamId, p.index, now, events);
   }
 

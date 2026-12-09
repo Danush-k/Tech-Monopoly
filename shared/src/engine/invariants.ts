@@ -1,5 +1,5 @@
 import { COMPONENTS } from '../board.js';
-import { MAX_CARDS_PER_TEAM } from '../config.js';
+import { MAX_CARDS_PER_TEAM, UPGRADE_MAX_LEVEL } from '../config.js';
 import type { RoomState } from '../types.js';
 
 /**
@@ -98,6 +98,23 @@ export function checkInvariants(state: RoomState, options: InvariantOptions = {}
     }
   } else if (state.turn && state.stage !== 'CHANGE') {
     problems.push(`room is in ${state.stage} but still has an active turn`);
+  }
+
+  // Upgrade tiers: in range, only on owned and unmortgaged tiles, and only at
+  // all in a room that plays with upgrades.
+  const upgrades = state.settings.upgrades === true;
+  for (const c of COMPONENTS) {
+    const p = state.properties[c.index];
+    if (!p) continue;
+    const level = p.level ?? 0;
+    if (!Number.isInteger(level) || level < 0 || level > UPGRADE_MAX_LEVEL) {
+      problems.push(`tile ${c.index}: level ${level} is outside 0..${UPGRADE_MAX_LEVEL}`);
+      continue;
+    }
+    if (level === 0) continue;
+    if (!upgrades) problems.push(`tile ${c.index}: level ${level} but the room has upgrades off`);
+    if (p.ownerId === null) problems.push(`tile ${c.index}: level ${level} on an unowned component`);
+    if (p.mortgaged) problems.push(`tile ${c.index}: level ${level} on a mortgaged component`);
   }
 
   return problems;

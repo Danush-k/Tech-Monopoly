@@ -436,6 +436,30 @@ export function HostScreen({
                       </button>
                     </div>
                   </div>
+                  <div>
+                    <h3 style={{ margin: '0 0 4px' }}>Component upgrades</h3>
+                    <p className="muted" style={{ margin: '0 0 8px' }}>
+                      Teams invest in components to raise their rent, through Beta, Pro and
+                      Enterprise. The three-on-a-side bonus is off in this mode. Can only be
+                      changed before play starts.
+                    </p>
+                    <div className="row" style={{ gap: 6 }}>
+                      <button
+                        type="button"
+                        className={view.room.settings.upgrades ? 'primary' : ''}
+                        disabled={view.room.playStartedAt !== null || view.room.stage === 'PLAY'}
+                        onClick={() => {
+                          playStamp();
+                          run({ type: 'SET_UPGRADE_MODE', enabled: view.room.settings.upgrades !== true });
+                        }}
+                      >
+                        {view.room.settings.upgrades ? 'Upgrades are On' : 'Upgrades are Off'}
+                      </button>
+                      {(view.room.playStartedAt !== null || view.room.stage === 'PLAY') && (
+                        <span className="muted" style={{ fontSize: 12 }}>Locked once play starts</span>
+                      )}
+                    </div>
+                  </div>
                   <QuestionBankPanel view={view} />
                 </div>
               )}

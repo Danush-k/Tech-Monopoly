@@ -4,9 +4,11 @@ import {
   DUEL_FAIL_RENT_MULTIPLIER,
   MARKET_SHIFT_NEUTRAL,
   RENT_CAP,
+  UPGRADE_RENT_CAP,
+  upgradedRent,
 } from '../config.js';
 import type { RoomState, TileIndex } from '../types.js';
-import { hasSideBonus, property, team } from './state.js';
+import { componentLevel, hasSideBonus, property, team, upgradesOn } from './state.js';
 
 export interface RentBreakdown {
   base: number;
@@ -16,6 +18,10 @@ export interface RentBreakdown {
   doubleRentUsed: boolean;
   capped: boolean;
   amount: number;
+  /** Upgrade mode: the tier this component has reached, 0 when it is at Base. */
+  level: number;
+  /** True when this room plays with upgrades, so screens explain the right rule. */
+  upgrades: boolean;
 }
 
 export interface RentOptions {
@@ -26,12 +32,18 @@ export interface RentOptions {
 }
 
 /**
- * rent = base
- *   + base again if the owner holds >= 3 unmortgaged components on that side
- *   scaled by the market multiplier for that side, rounded down
- *   x2 on a failed duel
- *   x2 if the owner's Double Rent card is armed
- *   capped at RENT_CAP
+ * Classic rooms:
+ *   rent = base
+ *     + base again if the owner holds >= 3 unmortgaged components on that side
+ *
+ * Upgrade rooms: the side bonus is off and the tier sets the rent instead.
+ *   rent = base scaled by the tier multiplier (Base, Beta, Pro, Enterprise)
+ *
+ * Either way the result is then
+ *     scaled by the market multiplier for that side, rounded down
+ *     x2 on a failed duel
+ *     x2 if the owner's Double Rent card is armed
+ *     capped (a higher cap in upgrade mode, which has no side bonus)
  */
 export function computeRent(
   state: RoomState,
@@ -43,11 +55,15 @@ export function computeRent(
   const p = property(state, index);
   if (!p.ownerId) throw new Error(`Tile ${index} is unowned`);
 
+  const upgrades = upgradesOn(state);
+  const level = upgrades ? componentLevel(state, index) : 0;
   const base = component.rent;
-  const sideBonus = hasSideBonus(state, p.ownerId, component.side);
+  // A component at Base earns exactly what it earns in a classic room, so
+  // switching the mode on never quietly changes an un-upgraded board.
+  const sideBonus = upgrades ? false : hasSideBonus(state, p.ownerId, component.side);
   const marketMultiplier = state.market[component.side] ?? MARKET_SHIFT_NEUTRAL;
 
-  let amount = base;
+  let amount = upgrades ? upgradedRent(base, level) : base;
   if (sideBonus) amount += base;
   amount = Math.floor(amount * marketMultiplier);
 
@@ -58,8 +74,9 @@ export function computeRent(
   const doubleRentUsed = options.applyArmedDouble === true && owner.armedDouble;
   if (doubleRentUsed) amount *= DOUBLE_RENT_MULTIPLIER;
 
+  const cap = upgrades ? UPGRADE_RENT_CAP : RENT_CAP;
   const uncapped = amount;
-  amount = Math.min(amount, RENT_CAP);
+  amount = Math.min(amount, cap);
 
   return {
     base,
@@ -67,7 +84,9 @@ export function computeRent(
     marketMultiplier,
     duelFailed,
     doubleRentUsed,
-    capped: uncapped > RENT_CAP,
+    capped: uncapped > cap,
     amount,
+    level,
+    upgrades,
   };
 }

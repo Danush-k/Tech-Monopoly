@@ -172,6 +172,12 @@ export interface PropertyState {
   mortgaged: boolean;
   /** Locked while a rent resolution is in flight. */
   locked: boolean;
+  /**
+   * Upgrade tier, 0 to UPGRADE_MAX_LEVEL. Only ever above 0 in upgrade mode.
+   * Absent in rooms saved before the mode existed, so always read it through
+   * `componentLevel`, never directly.
+   */
+  level?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -395,6 +401,8 @@ export type LedgerReason =
   | 'auction_win'
   | 'mortgage'
   | 'redeem'
+  | 'upgrade'
+  | 'downgrade'
   | 'rent'
   | 'tax_audit'
   | 'debug_jail'
@@ -451,6 +459,11 @@ export interface RoomSettings {
   practice?: boolean;
   /** Rounds before play ends. Unset: rounds continue until the play clock cutoff. */
   maxRounds?: number;
+  /**
+   * Component upgrade mode. The host switches it on before play starts; it
+   * cannot change once a game is running. Off: the classic side-bonus rules.
+   */
+  upgrades?: boolean;
 }
 
 export type SideQuestStatus = 'open' | 'done' | 'cancelled';

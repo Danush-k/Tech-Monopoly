@@ -1,5 +1,13 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { BOARD, BOARD_SIZE, PASS_START_BONUS, gridPosition, type Tile } from '@tm/shared';
+import {
+  BOARD,
+  BOARD_SIZE,
+  PASS_START_BONUS,
+  gridPosition,
+  upgradeTierName,
+  upgradedRent,
+  type Tile,
+} from '@tm/shared';
 import { playTokenLand, playTokenStep } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { TileCard, type TilePopoverAnchor } from './TileCard.js';
@@ -542,6 +550,10 @@ function TileCell({
   if (isLocated) classes.push('team-located');
   if (property?.mortgaged) classes.push('mortgaged');
   if (property?.locked) classes.push('locked');
+  // Upgrade mode: the tier a component sits on, readable across the room.
+  const upgrades = view.room.settings.upgrades === true;
+  const level = upgrades && isComponent ? (property?.level ?? 0) : 0;
+  if (level > 0) classes.push('upgraded', `lvl-${level}`);
 
   const ownerColour = owner ? teamColour(owner.order, owner.id) : undefined;
   const tileStyle: React.CSSProperties = {
@@ -558,14 +570,18 @@ function TileCell({
       className={classes.join(' ')}
       style={tileStyle}
       onClick={() => onSelect(tile.index)}
-      aria-label={`${tile.name}${owner ? `, owned by ${owner.name}` : isComponent ? ', available for purchase' : ''}`}
+      aria-label={`${tile.name}${owner ? `, owned by ${owner.name}` : isComponent ? ', available for purchase' : ''}${
+        level > 0 ? `, upgraded to ${upgradeTierName(level)}` : ''
+      }`}
     >
       {isComponent && (
         <span className="outer-strip" aria-hidden="true">
           {owner
             ? property?.mortgaged
               ? `🔒 ${teamInitials(owner.name)}`
-              : `${teamInitials(owner.name)} · ${tile.rent}${fullSide ? ' × 2' : ''}`
+              : `${teamInitials(owner.name)} · ${upgrades ? upgradedRent(tile.rent, level) : tile.rent}${
+                  level > 0 ? ` ${'\u25B4'.repeat(level)}` : !upgrades && fullSide ? ' × 2' : ''
+                }`
             : inAuction
               ? 'AUCTION'
               : (

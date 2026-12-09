@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { componentAt } from '@tm/shared';
-import { emit } from '../socket.js';
+import { componentAt, upgradeTierName } from '@tm/shared';
+import { emit, send } from '../socket.js';
 import {
   getVolume,
   isSoundEnabled,
@@ -108,18 +108,59 @@ export function InvitePanel({ view }: { view: ClientView }): JSX.Element {
   );
 }
 
+/**
+ * Component upgrades. A host or the organiser flips it before play starts;
+ * everyone else reads it. Locked once a game has begun, because the tier a
+ * component sits on decides what it charges.
+ */
+function UpgradeModeRow({ view, role }: { view: ClientView; role?: string }): JSX.Element {
+  const on = view.room.settings.upgrades === true;
+  const canSet = role === 'host' || role === 'organiser';
+  const locked = view.room.playStartedAt !== null || view.room.stage === 'PLAY';
+
+  if (!canSet) {
+    return (
+      <div className="row">
+        <span className="muted">Component upgrades</span>
+        <span>{on ? 'On' : 'Off'}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="row">
+      <span className="muted">Component upgrades</span>
+      <button
+        type="button"
+        style={{ padding: '2px 10px', fontSize: 12 }}
+        disabled={locked}
+        title={locked ? 'Locked once play starts' : 'Teams upgrade components to raise rent'}
+        onClick={() => {
+          playUiSelect();
+          void send({ type: 'SET_UPGRADE_MODE', enabled: !on });
+        }}
+      >
+        {on ? 'On' : 'Off'}
+      </button>
+    </div>
+  );
+}
+
 export function RightPanel({
   view,
   onViewTrade,
   onSelectTile,
   highlightedTeamId,
   onLocateTeam,
+  role,
 }: {
   view: ClientView;
   onViewTrade: (threadId: string) => void;
   onSelectTile?: (index: number) => void;
   highlightedTeamId?: string | null;
   onLocateTeam?: (teamId: string) => void;
+  /** Hosts and the organiser may switch upgrade mode on before play starts. */
+  role?: string;
 }): JSX.Element {
   const me = view.me;
   const myTeam = me ? view.teams.find((t) => t.id === me.id) : undefined;
@@ -185,6 +226,9 @@ export function RightPanel({
                       <ComponentLogo index={property.index} size={18} />
                     </span>
                     <span className="owned-name">{component.name}</span>
+                    {view.room.settings.upgrades === true && (property.level ?? 0) > 0 && (
+                      <span className="tier-badge">{upgradeTierName(property.level ?? 0)}</span>
+                    )}
                     {property.mortgaged && <span className="owned-mortgaged-tag">Mortgaged</span>}
                   </button>
                 );
@@ -279,6 +323,7 @@ export function RightPanel({
             <div className="row"><span className="muted">Turn limit</span><span>{view.room.settings.turnLimitSeconds} sec</span></div>
             <div className="row"><span className="muted">Starting coins</span><Coins value={view.room.settings.startingCash} size={12} /></div>
             <div className="row"><span className="muted">Market shift</span><span>{view.marketShifted ? 'Applied' : 'After half time'}</span></div>
+            <UpgradeModeRow view={view} role={role} />
             <div className="row" style={{ marginTop: 4 }}>
               <span className="muted">Table colour</span>
               <div className="theme-swatches" role="group" aria-label="Background theme">

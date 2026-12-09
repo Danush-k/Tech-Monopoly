@@ -1,7 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { PASS_START_BONUS, componentAt, mortgageReceive, redeemCost, tileAt } from '@tm/shared';
+import {
+  PASS_START_BONUS,
+  UPGRADE_MAX_LEVEL,
+  componentAt,
+  mortgageReceive,
+  redeemCost,
+  tileAt,
+  upgradeCost,
+  upgradeRefund,
+  upgradeTierName,
+} from '@tm/shared';
 import { send } from '../socket.js';
-import { playMortgage, playUiClick } from '../sound.js';
+import { playMortgage, playStamp, playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
 import { CornerLogo, MysteryLogo } from './ComponentLogo.js';
@@ -36,8 +46,51 @@ export function TileCard({
   const inDebt = Boolean(me && view.debts[me.id]);
   const ownTurn = Boolean(me && view.turn?.teamId === me.id);
   const inOpenResolve = Boolean(ownTurn && !inDebt && view.turn?.phase === 'RESOLVE' && view.turn.resolveKind !== null);
+  const upgrades = view.room.settings.upgrades === true;
+  const level = upgrades ? (property?.level ?? 0) : 0;
+  const tierCost = component ? upgradeCost(component.price) : 0;
+  const tierRefund = component ? upgradeRefund(component.price) : 0;
   const canMortgage =
-    Boolean(component && isOwner && property && !property.mortgaged && !property.locked && (ownTurn || inDebt) && !inOpenResolve);
+    Boolean(
+      component &&
+        isOwner &&
+        property &&
+        !property.mortgaged &&
+        !property.locked &&
+        (ownTurn || inDebt) &&
+        !inOpenResolve &&
+        level === 0,
+    );
+  // Buying a tier spends, so it is own-turn only; selling one back raises cash,
+  // so it is also allowed while a debt window is open. Same rule as mortgaging.
+  const canUpgrade =
+    Boolean(
+      upgrades &&
+        component &&
+        isOwner &&
+        property &&
+        !property.mortgaged &&
+        !property.locked &&
+        ownTurn &&
+        !inDebt &&
+        !inOpenResolve &&
+        level < UPGRADE_MAX_LEVEL &&
+        myCash >= tierCost,
+    );
+  const canDowngrade =
+    Boolean(
+      upgrades && component && isOwner && property && !property.locked && (ownTurn || inDebt) && !inOpenResolve && level > 0,
+    );
+
+  const upgradeHint = !ownTurn
+    ? 'Available on your turn'
+    : level >= UPGRADE_MAX_LEVEL
+      ? `Already at ${upgradeTierName(UPGRADE_MAX_LEVEL)}`
+      : property?.mortgaged
+        ? 'Redeem the mortgage first'
+        : myCash < tierCost
+          ? 'Not enough coins'
+          : `Raise the rent to ${upgradeTierName(level + 1)}`;
   const canRedeem =
     Boolean(
       component &&
@@ -81,12 +134,55 @@ export function TileCard({
 
       {component ? (
         <PropertyCard view={view} index={index}>
+          {upgrades && isOwner && property && !property.mortgaged && level < UPGRADE_MAX_LEVEL && (
+            <button
+              type="button"
+              className="deed-buy"
+              disabled={!canUpgrade}
+              title={upgradeHint}
+              onClick={() => {
+                if (!me) return;
+                playStamp();
+                void send({ type: 'UPGRADE_COMPONENT', teamId: me.id, index });
+              }}
+            >
+              <span>
+                Upgrade to {upgradeTierName(level + 1)} &mdash; <Coins value={tierCost} size={13} />
+              </span>
+            </button>
+          )}
+          {upgrades && isOwner && level > 0 && (
+            <button
+              type="button"
+              className="deed-mortgage"
+              disabled={!canDowngrade}
+              title={canDowngrade ? 'Sell this tier back for half' : 'Available on your turn or while settling debt'}
+              onClick={() => {
+                if (!me) return;
+                playUiClick();
+                void send({ type: 'DOWNGRADE_COMPONENT', teamId: me.id, index });
+              }}
+            >
+              <span>
+                Sell back to {upgradeTierName(level - 1)} &mdash; +<Coins value={tierRefund} size={13} />
+              </span>
+            </button>
+          )}
+          {upgrades && isOwner && level > 0 && (
+            <p className="deed-balance">Take it back to Base before trading or mortgaging it.</p>
+          )}
           {isOwner && property && !property.mortgaged && (
             <button
               type="button"
               className="deed-mortgage"
               disabled={!canMortgage}
-              title={canMortgage ? 'Mortgage this component for coins' : 'Available on your turn or while settling debt'}
+              title={
+                level > 0
+                  ? 'Take it back to Base before mortgaging'
+                  : canMortgage
+                    ? 'Mortgage this component for coins'
+                    : 'Available on your turn or while settling debt'
+              }
               onClick={() => {
                 if (!me) return;
                 playMortgage();

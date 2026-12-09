@@ -149,6 +149,7 @@ export function Projector({
         <div className="proj-status">
           <span className="proj-pill">{view.room.name}</span>
           {practice && <span className="proj-pill practice">Practice game</span>}
+          {view.room.settings.upgrades && <span className="proj-pill upgrades">Upgrades</span>}
           <span className="proj-pill stage">{view.room.stage}</span>
           {turn && <span className="proj-pill">{capitalise(roundLabel(turn.round, view, now))}</span>}
           {view.room.paused && <span className="proj-pill paused">Paused</span>}

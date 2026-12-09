@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { CHANCE_DECK, PASS_START_BONUS, componentAt } from '@tm/shared';
+import { CHANCE_DECK, PASS_START_BONUS, componentAt, upgradeTierName } from '@tm/shared';
 import type { GameEvent } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
@@ -22,6 +22,14 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
     case 'DUEL_RESULT': return `${who(event.teamId)} ${event.won ? 'won' : 'lost'} the duel.`;
     case 'MORTGAGED': return `${who(event.teamId)} mortgaged ${componentAt(event.index)?.name} for ${event.received} coins.`;
     case 'REDEEMED': return `${who(event.teamId)} redeemed ${componentAt(event.index)?.name}.`;
+    case 'UPGRADED':
+      return `${who(event.teamId)} upgraded ${componentAt(event.index)?.name} to ${upgradeTierName(event.level)} for ${event.cost} coins.`;
+    case 'DOWNGRADED':
+      return event.forced
+        ? `${who(event.teamId)}'s ${componentAt(event.index)?.name} was sold back to ${upgradeTierName(event.level)} to cover a debt (+${event.refund} coins).`
+        : `${who(event.teamId)} sold ${componentAt(event.index)?.name} back to ${upgradeTierName(event.level)} for ${event.refund} coins.`;
+    case 'UPGRADE_MODE_SET':
+      return `Component upgrades are ${event.enabled ? 'on' : 'off'} for this room.`;
     case 'CARD_DRAWN': return `${who(event.teamId)} drew a ${cardLabel(event.card)} card.`;
     case 'CARD_USED': return `${who(event.teamId)} used ${cardLabel(event.card)}.`;
     case 'DOUBLE_RENT_ARMED': return `${who(event.teamId)} armed Double Rent.`;

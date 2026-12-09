@@ -8,7 +8,7 @@ import {
 import type { PowerCard, RoomState, TeamId, TradeSide } from '../types.js';
 import type { GameEvent } from './commands.js';
 import { MAX_CARDS_PER_TEAM } from '../config.js';
-import { availableCash, credit, property, setOwner, team } from './state.js';
+import { availableCash, componentLevel, credit, property, setOwner, team, upgradesOn } from './state.js';
 
 export function emptySide(): TradeSide {
   return { cash: 0, components: [], cards: [] };
@@ -70,6 +70,11 @@ export function validateTrade(
       const p = property(state, index);
       if (p.ownerId !== teamId) return `${t.name} no longer owns ${c.name}`;
       if (p.locked) return `${c.name} is locked while rent is being resolved`;
+      // A tier is an investment in a tile, not a thing that changes hands:
+      // the owner takes it back to Base (for half) before the tile can move.
+      if (upgradesOn(state) && componentLevel(state, index) > 0) {
+        return `${c.name} must be taken back to Base before it can be traded`;
+      }
     }
     const hand = [...t.cards];
     for (const card of side.cards) {

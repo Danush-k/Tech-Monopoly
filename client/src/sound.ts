@@ -874,6 +874,10 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
       return 'purchase';
     case 'MORTGAGED':
       return mine(event.teamId) || watching ? 'mortgage' : null;
+    case 'UPGRADED':
+      return 'purchase';
+    case 'DOWNGRADED':
+      return mine(event.teamId) || watching ? 'mortgage' : null;
     case 'AUCTION_STARTED':
       return 'auctionStart';
     case 'BID_PLACED':

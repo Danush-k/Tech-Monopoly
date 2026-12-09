@@ -6,7 +6,9 @@ import {
   SIDE_BONUS_THRESHOLD,
   STARTING_CASH,
   TURN_BUDGET_SECONDS,
+  clampUpgradeLevel,
   redeemCost,
+  totalUpgradeRefund,
 } from '../config.js';
 import type {
   LedgerEntry,
@@ -72,7 +74,7 @@ export function createRoom(options: {
   const settings = { ...DEFAULT_SETTINGS, ...options.settings };
   const properties: Record<TileIndex, PropertyState> = {};
   for (const c of COMPONENTS) {
-    properties[c.index] = { index: c.index, ownerId: null, mortgaged: false, locked: false };
+    properties[c.index] = { index: c.index, ownerId: null, mortgaged: false, locked: false, level: 0 };
   }
   return {
     id: options.id,
@@ -172,6 +174,38 @@ export function hasSideBonus(state: RoomState, teamId: TeamId, side: Side): bool
 }
 
 // ---------------------------------------------------------------------------
+// Upgrades
+// ---------------------------------------------------------------------------
+
+/** True when this room plays with component upgrades. */
+export function upgradesOn(state: RoomState): boolean {
+  return state.settings.upgrades === true;
+}
+
+/**
+ * A component's upgrade tier. The only way to read it: rooms saved before the
+ * mode existed have no `level`, and a level is always clamped to a real tier.
+ */
+export function componentLevel(state: RoomState, index: TileIndex): number {
+  return clampUpgradeLevel(property(state, index).level);
+}
+
+/** Sets a tier, keeping it inside the allowed range. */
+export function setComponentLevel(state: RoomState, index: TileIndex, level: number): void {
+  property(state, index).level = clampUpgradeLevel(level);
+}
+
+/** Takes a component back to Base, returning what the owner gets for it. */
+export function stripUpgrades(state: RoomState, index: TileIndex): number {
+  const level = componentLevel(state, index);
+  if (level === 0) return 0;
+  const component = componentAt(index);
+  if (!component) return 0;
+  setComponentLevel(state, index, 0);
+  return totalUpgradeRefund(component.price, level);
+}
+
+// ---------------------------------------------------------------------------
 // Ledger and cash
 // ---------------------------------------------------------------------------
 
@@ -227,6 +261,9 @@ export function netWorth(state: RoomState, teamId: TeamId): number {
     if (!c) continue;
     const value = Math.floor(c.price * (state.market[c.side] ?? MARKET_SHIFT_NEUTRAL));
     total += p.mortgaged ? Math.max(0, value - redeemCost(c.price)) : value;
+    // Upgrades count for what the team could actually get back for them, the
+    // same way a mortgaged component counts for its equity rather than its price.
+    total += totalUpgradeRefund(c.price, clampUpgradeLevel(p.level));
   }
   return total;
 }

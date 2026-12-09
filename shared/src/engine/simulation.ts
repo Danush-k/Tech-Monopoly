@@ -64,6 +64,18 @@ function candidates(state: RoomState, rng: Rng): Command[] {
           out.push({ type: 'REDEEM', teamId, index: component.index });
         }
         out.push({ type: 'ARM_DOUBLE_RENT', teamId });
+        // Upgrade mode: push both directions so the fuzzer exercises buying a
+        // tier, selling one back, and every rejection in between.
+        const owned = COMPONENTS.filter((c) => state.properties[c.index]?.ownerId === teamId);
+        const pick = owned[rng.int(0, Math.max(0, owned.length - 1))];
+        if (pick) {
+          out.push({ type: 'UPGRADE_COMPONENT', teamId, index: pick.index });
+          out.push({ type: 'DOWNGRADE_COMPONENT', teamId, index: pick.index });
+        }
+        if (component) {
+          out.push({ type: 'UPGRADE_COMPONENT', teamId, index: component.index });
+          out.push({ type: 'DOWNGRADE_COMPONENT', teamId, index: component.index });
+        }
         break;
       }
       case 'RESOLVE': {
@@ -165,6 +177,8 @@ export interface SimulationOptions {
   maxSteps?: number;
   /** Re-add the whole ledger after every command. Off for bulk runs. */
   deepLedger?: boolean;
+  /** Play this game with component upgrades. Unset: the seed decides. */
+  upgrades?: boolean;
 }
 
 export function simulate(seed: string, teamCount: number, options: SimulationOptions = {}): SimulationResult {
@@ -191,6 +205,11 @@ export function simulate(seed: string, teamCount: number, options: SimulationOpt
     const problems = checkInvariants(state, { ledger: deepLedger });
     if (problems.length > 0) throw new SimulationFailure(seed, step, command, problems);
   };
+
+  // Roughly half of all seeds play with upgrades, so the mode gets the same
+  // fuzzing as the classic rules rather than a handful of hand-written cases.
+  const upgrades = options.upgrades ?? rng.next() < 0.5;
+  if (upgrades) run({ type: 'SET_UPGRADE_MODE', enabled: true }, 0);
 
   for (let i = 0; i < teamCount; i++) run({ type: 'ADD_TEAM', teamId: `T${i}`, name: `Team ${i}` }, 0);
   run({ type: 'START_PLAY' }, 0);

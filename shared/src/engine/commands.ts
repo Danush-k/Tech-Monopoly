@@ -24,6 +24,9 @@ export type Command =
   /** Back to LOBBY with the same teams: money, tiles, cards, judging and scores all cleared. */
   | { type: 'RESET_ROOM' }
   | { type: 'SET_MAX_TEAMS'; maxTeams: number }
+  | { type: 'SET_UPGRADE_MODE'; enabled: boolean }
+  | { type: 'UPGRADE_COMPONENT'; teamId: TeamId; index: TileIndex }
+  | { type: 'DOWNGRADE_COMPONENT'; teamId: TeamId; index: TileIndex }
   /** Replaces the room's question bank. The server validates it first. */
   | { type: 'LOAD_QUESTIONS'; questions: Question[] }
   | { type: 'SET_STAGE'; stage: 'BRIEFING' | 'PLANNING' | 'CHANGE' | 'DEMO' | 'RESULTS' }
@@ -126,6 +129,16 @@ export type GameEvent =
   | { type: 'DUEL_RESULT'; teamId: TeamId; won: boolean }
   | { type: 'MORTGAGED'; teamId: TeamId; index: TileIndex; received: number }
   | { type: 'REDEEMED'; teamId: TeamId; index: TileIndex; cost: number }
+  | { type: 'UPGRADED'; teamId: TeamId; index: TileIndex; level: number; cost: number }
+  | {
+      type: 'DOWNGRADED';
+      teamId: TeamId;
+      index: TileIndex;
+      level: number;
+      refund: number;
+      /** True when a debt settlement sold the tier off rather than the owner. */
+      forced: boolean;
+    }
   | { type: 'CARD_DRAWN'; teamId: TeamId; card: PowerCard }
   | { type: 'CARD_USED'; teamId: TeamId; card: PowerCard }
   | { type: 'CARD_DISCARDED'; teamId: TeamId; card: PowerCard }
@@ -160,6 +173,7 @@ export type GameEvent =
   | { type: 'PRODUCT_PLAN_SENT'; teamId: TeamId }
   | { type: 'ROOM_RESET'; gameNumber: number }
   | { type: 'MAX_TEAMS_SET'; maxTeams: number }
+  | { type: 'UPGRADE_MODE_SET'; enabled: boolean }
   | { type: 'QUESTIONS_LOADED'; count: number }
   | { type: 'RATE_LIMITED'; teamId: TeamId; turns: number }
   | { type: 'RATE_LIMIT_BLOCKED'; teamId: TeamId; index: TileIndex }
@@ -190,6 +204,10 @@ export type EngineErrorCode =
   | 'ALREADY_OWNED'
   | 'ALREADY_MORTGAGED'
   | 'NOT_MORTGAGED'
+  | 'UPGRADES_OFF'
+  | 'MAX_LEVEL'
+  | 'NOT_UPGRADED'
+  | 'MUST_DOWNGRADE'
   | 'LOCKED'
   | 'INSUFFICIENT_FUNDS'
   | 'NO_SUCH_CARD'
