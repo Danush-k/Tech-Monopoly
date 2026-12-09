@@ -195,49 +195,55 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
 }
 
 function LaurelWreath({ side }: { side: 'left' | 'right' }): JSX.Element {
-  const leafPairs: Array<{ x: number; y: number; a1: number; a2: number; s: number }> = [
-    { x: 56, y: 124, a1: -55, a2: 12, s: 0.85 },
-    { x: 43, y: 112, a1: -48, a2: 18, s: 0.95 },
-    { x: 33, y: 97, a1: -36, a2: 28, s: 1 },
-    { x: 26, y: 80, a1: -24, a2: 38, s: 1.02 },
-    { x: 24, y: 62, a1: -10, a2: 48, s: 1 },
-    { x: 27, y: 44, a1: 6, a2: 60, s: 0.94 },
-    { x: 35, y: 28, a1: 22, a2: 72, s: 0.86 },
-    { x: 47, y: 15, a1: 36, a2: 86, s: 0.74 },
+  // Alternating outer and inner almond leaves along the curved stem, matching the reference wreath.
+  const leaves: Array<{ x: number; y: number; rot: number; scale: number }> = [
+    // Outer leaves (left side of curve)
+    { x: 48, y: 122, rot: -158, scale: 0.92 },
+    { x: 35, y: 109, rot: -146, scale: 1.0 },
+    { x: 26, y: 92, rot: -132, scale: 1.06 },
+    { x: 22, y: 73, rot: -116, scale: 1.08 },
+    { x: 23, y: 54, rot: -98, scale: 1.04 },
+    { x: 29, y: 36, rot: -78, scale: 0.96 },
+    { x: 39, y: 21, rot: -58, scale: 0.86 },
+    // Inner leaves (right side of curve)
+    { x: 55, y: 118, rot: -102, scale: 0.92 },
+    { x: 44, y: 103, rot: -88, scale: 1.0 },
+    { x: 36, y: 85, rot: -74, scale: 1.04 },
+    { x: 32, y: 67, rot: -58, scale: 1.02 },
+    { x: 33, y: 49, rot: -42, scale: 0.96 },
+    { x: 39, y: 33, rot: -26, scale: 0.88 },
+    { x: 48, y: 20, rot: -12, scale: 0.8 },
+    // Tip leaf
+    { x: 52, y: 12, rot: -34, scale: 0.86 },
   ];
 
   return (
     <svg
       className={`podium-laurel ${side}`}
-      viewBox="0 0 90 144"
+      viewBox="0 0 96 144"
       fill="none"
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={`laurel-grad-${side}`} x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`laurel-grad-${side}`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#fde68a" />
-          <stop offset="60%" stopColor="#f2b441" />
-          <stop offset="100%" stopColor="#b45309" />
+          <stop offset="50%" stopColor="#eab308" />
+          <stop offset="100%" stopColor="#a16207" />
         </linearGradient>
       </defs>
       <path
-        d="M66 132C40 118 22 92 23 62C24 38 35 19 52 10"
+        d="M84 131C56 131 33 108 29 76C26 50 35 28 51 15"
         stroke={`url(#laurel-grad-${side})`}
-        strokeWidth="1.6"
+        strokeWidth="2.4"
         strokeLinecap="round"
-        opacity="0.7"
       />
-      {leafPairs.map((p, i) => (
-        <g key={i} transform={`translate(${p.x} ${p.y}) scale(${p.s})`} fill={`url(#laurel-grad-${side})`}>
-          <path
-            d="M0 0C4 -7 12 -10 17 -8C14 -2 7 2 0 0Z"
-            transform={`rotate(${p.a1})`}
-          />
-          <path
-            d="M0 0C4 -6 11 -9 16 -7C13 -1 7 2 0 0Z"
-            transform={`rotate(${p.a2}) scale(0.9)`}
-          />
-        </g>
+      {leaves.map((l, i) => (
+        <path
+          key={i}
+          d="M0 0C5 -7 14 -9 21 -5C16 2 8 5 0 0Z"
+          transform={`translate(${l.x} ${l.y}) rotate(${l.rot}) scale(${l.scale})`}
+          fill={`url(#laurel-grad-${side})`}
+        />
       ))}
     </svg>
   );

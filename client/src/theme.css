@@ -2564,7 +2564,7 @@ a {
   height: 168px;
   transform: translateY(-50%);
   color: var(--accent);
-  opacity: 0.22;
+  opacity: 0.34;
   pointer-events: none;
 }
 
