@@ -4,6 +4,7 @@ import { send } from '../socket.js';
 import { playMortgage, playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
+import { CornerLogo, MysteryLogo } from './ComponentLogo.js';
 import { PropertyCard } from './PropertyCard.js';
 
 export interface TilePopoverAnchor {
@@ -73,10 +74,12 @@ export function TileCard({
       ? { left: `calc(50% + ${anchor.caretPos}px)` }
       : { top: `calc(50% + ${anchor.caretPos}px)` };
 
+  const specialKind = tile.kind === 'corner' ? tile.corner : tile.kind === 'mystery' ? tile.mystery : '';
+
   return (
     <div
       ref={cardRef}
-      className={`tile-popover caret-${anchor.caretSide}${component ? ' is-deed' : ''}`}
+      className={`tile-popover caret-${anchor.caretSide} is-deed`}
       style={anchor.style}
       role="dialog"
       aria-label={`${tile.name} details`}
@@ -142,31 +145,68 @@ export function TileCard({
           )}
         </PropertyCard>
       ) : (
-        <>
-          <div className="tile-popover-head">
-            <h3>{tile.name}</h3>
+        <div
+          className="deed-card special-deed"
+          style={{ '--band': specialBand(specialKind) } as React.CSSProperties}
+        >
+          <div className="deed-band">
+            <span className="deed-side">
+              {tile.kind === 'corner' ? 'CORNER' : 'EVENT TILE'}
+            </span>
+            <span className="deed-name">{tile.name}</span>
           </div>
-          <p className="muted" style={{ textAlign: 'center', margin: '6px 0 0', lineHeight: 1.5 }}>
-            {describeTile(tile.kind === 'corner' ? tile.corner : tile.kind === 'mystery' ? tile.mystery : '')}
-          </p>
-        </>
+
+          <div className="deed-picture" aria-hidden="true">
+            {tile.kind === 'corner' ? (
+              <CornerLogo corner={tile.corner} />
+            ) : tile.kind === 'mystery' ? (
+              <MysteryLogo mystery={tile.mystery} />
+            ) : null}
+          </div>
+
+          <p className="deed-special-desc">{describeTile(specialKind)}</p>
+        </div>
       )}
     </div>
   );
 }
 
+function specialBand(kind: string): string {
+  switch (kind) {
+    case 'start':
+    case 'mystery_box':
+    case 'secret_mission':
+      return '#f2b441';
+    case 'tax_audit':
+    case 'hacker_attack':
+      return '#e8705a';
+    case 'treasure':
+    case 'client_twist':
+    case 'hackathon':
+      return '#7fd99a';
+    case 'chance':
+    case 'server_glitch':
+      return '#6cc8f0';
+    case 'black_market':
+      return '#c084fc';
+    case 'debug_jail':
+    default:
+      return '#94a3b8';
+  }
+}
+
 function describeTile(kind: string): string {
   switch (kind) {
     case 'start': return `Pass or land here by dice movement and collect ${PASS_START_BONUS} coins.`;
-    case 'debug_jail': return 'Answer a bug question. Wrong costs 100 credits. A Jail Pass skips it. Nobody is ever held here.';
-    case 'hackathon': return 'Every team in the room gets the same task for two minutes. The first correct answer wins 200 credits.';
-    case 'tax_audit': return 'Pay 100 credits.';
-    case 'chance': return 'Draw a Chance card: credits in, credits out, a bug bounty, or one of six AI cards.';
+    case 'debug_jail': return 'Answer a bug question. Wrong costs 100 coins. A Jail Pass skips it. Nobody is ever held here.';
+    case 'hackathon': return 'Every team in the room gets the same task for two minutes. The first correct answer wins 200 coins.';
+    case 'tax_audit': return 'Pay 100 coins.';
+    case 'chance': return 'Draw a Chance card: coins in, coins out, a bug bounty, or one of six AI cards.';
     case 'treasure': return 'One random power card, free.';
-    case 'mystery_box': return 'Pay 50 credits to open. Often nothing, sometimes credits or a card.';
-    case 'black_market': return 'Pay 100 credits for one power card, hidden until you buy it.';
+    case 'mystery_box': return 'Pay 50 coins to open. Often nothing, sometimes coins or a card.';
+    case 'black_market': return 'Pay 100 coins for one power card, hidden until you buy it.';
     case 'client_twist': return 'A new app requirement. A judge verifying it is worth 10 marks. Two per team at most.';
-    case 'hacker_attack': return 'A security question. Wrong costs 100 credits.';
+    case 'hacker_attack': return 'A security question. Wrong costs 100 coins.';
     case 'server_glitch': return 'Jump to a random tile and resolve it. No Start bonus on the way.';
     case 'secret_mission': return 'One hidden goal per team, worth 10 marks if it is true when PLAY ends.';
     default: return '';

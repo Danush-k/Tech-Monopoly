@@ -4130,6 +4130,21 @@ body {
   padding: 8px 0 4px;
 }
 
+.deed-card.special-deed .deed-picture svg {
+  width: 54px;
+  height: 54px;
+}
+
+.deed-special-desc {
+  margin: 0;
+  padding: 10px 6px 6px;
+  border-top: 1px solid var(--paper-line);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--paper-ink);
+}
+
 .tile-popover.is-deed {
   width: auto;
   padding: 0;
