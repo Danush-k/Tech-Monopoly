@@ -205,7 +205,7 @@ a {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 6;
+  z-index: 12;
 }
 
 .piece-shadow {
@@ -384,7 +384,7 @@ a {
 }
 
 .tile.team-located {
-  z-index: 7;
+  z-index: 5;
   border-color: var(--locate-color, var(--accent));
   box-shadow:
     0 0 0 2.5px var(--locate-color, var(--accent)),
