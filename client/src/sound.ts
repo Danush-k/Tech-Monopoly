@@ -255,11 +255,11 @@ export function playCoinLoss(): void {
   tone(293.66, 0.14, 'sine', 0.048, 0.06, 210);
 }
 
-/** Gentle notification bell when a trade offer or submission arrives. */
+/** Clear notification bell when a trade offer or counter arrives. */
 export function playTradePing(): void {
   if (!isSoundEnabled()) return;
-  tone(880, 0.09, 'sine', 0.045, 0);
-  tone(1174.66, 0.17, 'sine', 0.05, 0.07);
+  tone(880, 0.1, 'triangle', 0.055, 0);
+  tone(1174.66, 0.2, 'sine', 0.065, 0.075);
 }
 
 /** Playful sparkle arpeggio for Mystery Box, Chance, and Side Quests. */
@@ -907,11 +907,8 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
 
     // --- Trading ---
     case 'TRADE_SENT':
-      return role === 'team' && myTeamId && (event.toTeamId === myTeamId || event.toTeamId === 'ALL')
-        ? 'tradePing'
-        : null;
     case 'TRADE_COUNTERED':
-      return role === 'team' && myTeamId && event.teamId !== myTeamId ? 'tradePing' : null;
+      return null; // Handled directly via view.trades watcher in App.tsx so every incoming offer/counter pings reliably.
     case 'TRADE_REJECTED':
     case 'TRADE_CANCELLED':
       return 'cancel';

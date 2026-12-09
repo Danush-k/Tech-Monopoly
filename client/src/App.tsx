@@ -16,6 +16,7 @@ import {
   playEventSounds,
   playFanfare,
   playTimeUp,
+  playTradePing,
   playUiClick,
   playUiClose,
   playUiOpen,
@@ -289,6 +290,34 @@ export function App(): JSX.Element {
       !view?.room.paused,
   );
   const canEndTurn = Boolean(myTurn && turn?.phase === 'TURN_END');
+  const seenIncomingTradesRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!view || !me) {
+      seenIncomingTradesRef.current = null;
+      return;
+    }
+    const incomingKeys = view.trades
+      .filter(
+        (t) =>
+          (t.status === 'open' || t.status === 'countered') &&
+          ((t.broadcast && t.fromTeamId !== me.id) ||
+            (!t.broadcast && (t.counters % 2 === 1 ? t.fromTeamId === me.id : t.toTeamId === me.id))),
+      )
+      .map((t) => `${t.id}:${t.counters}`);
+
+    if (seenIncomingTradesRef.current === null) {
+      seenIncomingTradesRef.current = new Set(incomingKeys);
+      return;
+    }
+    let hasNew = false;
+    for (const key of incomingKeys) {
+      if (!seenIncomingTradesRef.current.has(key)) {
+        seenIncomingTradesRef.current.add(key);
+        hasNew = true;
+      }
+    }
+    if (hasNew) playTradePing();
+  }, [view?.trades, me?.id]);
   const wrapUpNotifiedRef = useRef(false);
   useEffect(() => {
     const ready = canEndTurn && !interactionBlocked && !isPaused;
