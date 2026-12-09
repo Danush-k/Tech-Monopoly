@@ -196,15 +196,48 @@ export function RightPanel({
         {openTrades.length === 0 ? (
           <p className="muted sidebar-empty">No open offers</p>
         ) : (
-          <div className="stack" style={{ gap: 4, marginTop: 6 }}>
-            {openTrades.map((trade) => (
-              <button key={trade.id} type="button" className="trade-row" onClick={() => onViewTrade(trade.id)}>
-                <span className="trade-row-label">
-                  {nameOf(view, trade.fromTeamId)} &rarr; {trade.toTeamId === 'ALL' ? 'everyone' : nameOf(view, trade.toTeamId)}
-                </span>
-                <span className="muted">View</span>
-              </button>
-            ))}
+          <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+            {openTrades.map((trade) => {
+              const fromTeam = view.teams.find((t) => t.id === trade.fromTeamId);
+              const toTeam = trade.toTeamId === 'ALL' ? undefined : view.teams.find((t) => t.id === trade.toTeamId);
+              const needsReply = Boolean(
+                me &&
+                  !trade.broadcast &&
+                  (trade.counters % 2 === 1 ? trade.fromTeamId === me.id : trade.toTeamId === me.id),
+              );
+              return (
+                <button
+                  key={trade.id}
+                  type="button"
+                  className={`trade-row${needsReply ? ' needs-reply' : ''}`}
+                  onClick={() => onViewTrade(trade.id)}
+                >
+                  <span className="trade-row-label">
+                    {fromTeam && (
+                      <span
+                        className="trade-team-dot"
+                        style={{ background: teamColour(fromTeam.order, fromTeam.id) }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <strong>{nameOf(view, trade.fromTeamId)}</strong>
+                    <span className="muted">&rarr;</span>
+                    {toTeam && (
+                      <span
+                        className="trade-team-dot"
+                        style={{ background: teamColour(toTeam.order, toTeam.id) }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <strong>{trade.toTeamId === 'ALL' ? 'Everyone' : nameOf(view, trade.toTeamId)}</strong>
+                    {trade.counters > 0 && <span className="trade-row-badge">#{trade.counters}</span>}
+                  </span>
+                  <span className={`trade-row-view${needsReply ? ' highlight' : ''}`}>
+                    {needsReply ? 'Reply' : 'View'}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
