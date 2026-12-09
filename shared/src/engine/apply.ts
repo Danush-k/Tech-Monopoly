@@ -385,13 +385,15 @@ function requireNotInDebt(s: RoomState, teamId: TeamId): void {
 
 function addTeam(s: RoomState, teamId: TeamId, name: string, members: string[], ev: GameEvent[]): void {
   if (s.stage !== 'LOBBY') fail('WRONG_STAGE', 'Teams may only join in the lobby');
-  if (s.teams[teamId]) fail('DUPLICATE_TEAM', 'That team already exists');
-  if (Object.keys(s.teams).length >= s.settings.maxTeams) fail('ROOM_FULL', 'The room is full');
+  const existing = s.teams[teamId];
+  if (existing && existing.status !== 'removed') fail('DUPLICATE_TEAM', 'That team already exists');
+  const activeCount = Object.values(s.teams).filter((t) => t.status !== 'removed').length;
+  if (activeCount >= s.settings.maxTeams) fail('ROOM_FULL', 'The room is full');
   const t = createTeam(teamId, name, s.settings.startingCash);
   t.members = members;
-  t.order = Object.keys(s.teams).length;
+  t.order = existing ? existing.order : Object.keys(s.teams).length;
   s.teams[teamId] = t;
-  s.turnOrder.push(teamId);
+  if (!s.turnOrder.includes(teamId)) s.turnOrder.push(teamId);
   ev.push({ type: 'TEAM_ADDED', teamId, name });
 }
 

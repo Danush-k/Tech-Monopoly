@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   DEFAULT_CHANGE_REQUEST,
   MAX_TEAMS_LIMIT,
@@ -46,7 +46,6 @@ export function HostScreen({
   const [note, setNote] = useState<string | null>(null);
   const [maxTeams, setMaxTeams] = useState(view.room.settings.maxTeams);
   const [organiserTab, setOrganiserTab] = useState<'plans' | 'bank'>('plans');
-  const correctionRef = useRef<HTMLDivElement>(null);
   const isOrganiser = role === 'organiser';
   const practice = view.room.settings.practice === true;
   const run = (command: Parameters<typeof send>[0]): void => {
@@ -248,57 +247,40 @@ export function HostScreen({
             {pinNote && <p className="muted" style={{ margin: '6px 0 0' }}>{pinNote}</p>}
 
             <div className="host-team-list">
-              {view.teams.length === 0 && <p className="muted" style={{ margin: '8px 0 0' }}>No teams added yet.</p>}
-              {view.teams.map((team) => {
-                const colour = teamColour(team.order, team.id);
-                return (
-                  <div key={team.id} className="host-team-row">
-                    <div className="host-team-info">
-                      <span
-                        className="team-badge"
-                        style={{ background: colour, width: 26, height: 26, fontSize: 10 }}
-                      >
-                        {teamInitials(team.name)}
-                      </span>
-                      <span className={`dot${team.connected ? ' on' : ''}`} title={team.connected ? 'Online' : 'Offline'} />
-                      <strong className="host-team-name">{team.name}</strong>
-                      {team.status !== 'active' && <span className="tag">{team.status}</span>}
-                      {(stage === 'PLANNING' || team.hasProductPlan) && (
-                        <span className={`tag${team.hasProductPlan ? ' ok' : ''}`}>
-                          {team.hasProductPlan ? 'Plan sent' : 'No plan'}
-                        </span>
-                      )}
-                    </div>
-                    <div className="host-team-actions">
-                      <Coins value={team.cash} size={13} />
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => {
-                          setTarget(team.id);
-                          correctionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                        }}
-                      >
-                        Adjust
-                      </button>
-                      {team.status === 'removed' ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playTeamJoined();
-                            run({ type: 'READMIT_TEAM', teamId: team.id });
-                          }}
+              {view.teams.filter((t) => t.status !== 'removed').length === 0 && (
+                <p className="muted" style={{ margin: '8px 0 0' }}>No teams added yet.</p>
+              )}
+              {view.teams
+                .filter((team) => team.status !== 'removed')
+                .map((team) => {
+                  const colour = teamColour(team.order, team.id);
+                  return (
+                    <div key={team.id} className="host-team-row">
+                      <div className="host-team-info">
+                        <span
+                          className="team-badge"
+                          style={{ background: colour, width: 26, height: 26, fontSize: 10 }}
                         >
-                          Re-admit
-                        </button>
-                      ) : (
+                          {teamInitials(team.name)}
+                        </span>
+                        <span className={`dot${team.connected ? ' on' : ''}`} title={team.connected ? 'Online' : 'Offline'} />
+                        <strong className="host-team-name">{team.name}</strong>
+                        {team.status !== 'active' && <span className="tag">{team.status}</span>}
+                        {(stage === 'PLANNING' || team.hasProductPlan) && (
+                          <span className={`tag${team.hasProductPlan ? ' ok' : ''}`}>
+                            {team.hasProductPlan ? 'Plan sent' : 'No plan'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="host-team-actions">
+                        <Coins value={team.cash} size={13} />
                         <button
                           type="button"
                           className="danger"
                           onClick={() =>
                             setPendingConfirm({
                               title: `Remove ${team.name}?`,
-                              message: 'Its components return to the bank and its turns are skipped.',
+                              message: 'Its components return to the bank and it is removed from the active teams.',
                               confirmLabel: 'Remove team',
                               run: () => run({ type: 'REMOVE_TEAM', teamId: team.id }),
                             })
@@ -306,15 +288,11 @@ export function HostScreen({
                         >
                           Remove
                         </button>
-                      )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
-            <p className="muted" style={{ margin: '10px 0 0', fontSize: 11.5 }}>
-              Re-admitting restores nothing automatically — use Coin Correction to adjust balances.
-            </p>
           </div>
 
           <HostQuests view={view} />
@@ -339,14 +317,16 @@ export function HostScreen({
         </div>
 
         <div className="host-col-side">
-          <div className="panel" ref={correctionRef}>
+          <div className="panel">
             <h2 style={{ marginTop: 0 }}>Coin correction</h2>
             <div className="host-correction-grid">
               <select value={target} onChange={(event) => setTarget(event.target.value)}>
                 <option value="">Pick a team</option>
-                {view.teams.map((team) => (
-                  <option key={team.id} value={team.id}>{team.name}</option>
-                ))}
+                {view.teams
+                  .filter((team) => team.status !== 'removed')
+                  .map((team) => (
+                    <option key={team.id} value={team.id}>{team.name}</option>
+                  ))}
               </select>
               <input type="number" value={delta} onChange={(event) => setDelta(Number(event.target.value))} />
             </div>
