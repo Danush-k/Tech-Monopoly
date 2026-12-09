@@ -37,8 +37,16 @@ export function TradeComposer({
   const others = view.teams.filter((t) => t.id !== me?.id && t.status !== 'removed');
   const existing = threadId ? view.trades.find((t) => t.id === threadId) : undefined;
   const [partner, setPartner] = useState(existing ? counterpartOf(existing, me?.id) : (others[0]?.id ?? ''));
-  const [mine, setMine] = useState<TradeSide>(empty());
-  const [theirs, setTheirs] = useState<TradeSide>(empty());
+  const [mine, setMine] = useState<TradeSide>(() =>
+    existing
+      ? { cash: existing.to.cash, components: [...existing.to.components], cards: [...existing.to.cards] as PowerCard[] }
+      : empty(),
+  );
+  const [theirs, setTheirs] = useState<TradeSide>(() =>
+    existing
+      ? { cash: existing.from.cash, components: [...existing.from.components], cards: [...existing.from.cards] as PowerCard[] }
+      : empty(),
+  );
   const [note, setNote] = useState('');
   const [showNote, setShowNote] = useState(false);
   const [sending, setSending] = useState(false);
@@ -75,8 +83,8 @@ export function TradeComposer({
             type: 'COUNTER_TRADE',
             teamId: me.id,
             threadId: existing.id,
-            from: mine,
-            to: theirs,
+            from: theirs,
+            to: mine,
             note,
           })
         : await send({
