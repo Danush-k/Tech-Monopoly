@@ -288,23 +288,31 @@ export function App(): JSX.Element {
       !view?.room.paused,
   );
   const canEndTurn = Boolean(myTurn && turn?.phase === 'TURN_END');
-  const turnEndTickRef = useRef<number | null>(null);
-  const turnEndSecsLeft =
-    canEndTurn && turn ? Math.max(0, Math.ceil((turn.deadline - effectiveNow) / 1000)) : 0;
+  const turnTickRef = useRef<number | null>(null);
+  const modalCountdownOpen = Boolean(
+    view?.auction ||
+      (myTurn &&
+        !interactionBlocked &&
+        turn &&
+        (turn.phase === 'RESOLVE' || turn.phase === 'REROLL_PROMPT' || turn.phase === 'CARD_DISCARD')),
+  );
+  const watchTurnClock = Boolean(turn && view?.room.stage === 'PLAY' && !isPaused && !modalCountdownOpen);
+  const turnSecsLeft =
+    watchTurnClock && turn ? Math.max(0, Math.ceil((turn.deadline - effectiveNow) / 1000)) : 0;
 
   useEffect(() => {
-    if (!canEndTurn) {
-      turnEndTickRef.current = null;
+    if (!watchTurnClock) {
+      turnTickRef.current = null;
       return;
     }
-    if (turnEndSecsLeft >= 1 && turnEndSecsLeft <= 5 && turnEndTickRef.current !== turnEndSecsLeft) {
-      turnEndTickRef.current = turnEndSecsLeft;
-      playAuctionTick(turnEndSecsLeft);
-    } else if (turnEndSecsLeft === 0 && turnEndTickRef.current !== 0) {
-      turnEndTickRef.current = 0;
+    if (turnSecsLeft >= 1 && turnSecsLeft <= 5 && turnTickRef.current !== turnSecsLeft) {
+      turnTickRef.current = turnSecsLeft;
+      playAuctionTick(turnSecsLeft);
+    } else if (turnSecsLeft === 0 && turnTickRef.current !== 0) {
+      turnTickRef.current = 0;
       playTimeUp();
     }
-  }, [canEndTurn, turnEndSecsLeft]);
+  }, [watchTurnClock, turnSecsLeft]);
 
   const runAction = useCallback(async (command: Parameters<typeof send>[0]): Promise<void> => {
     setActionBusy(true);
