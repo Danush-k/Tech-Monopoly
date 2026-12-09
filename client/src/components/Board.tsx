@@ -64,6 +64,7 @@ interface BoardProps {
   onSelectTile: (index: number) => void;
   onCloseTile?: () => void;
   onMovingChange?: (moving: boolean) => void;
+  diceRolling?: boolean;
   selectedColour?: string | null;
   children: React.ReactNode;
 }
@@ -124,6 +125,7 @@ export const Board = memo(function Board({
   onSelectTile,
   onCloseTile,
   onMovingChange,
+  diceRolling = false,
   children,
 }: BoardProps): JSX.Element {
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -135,6 +137,8 @@ export const Board = memo(function Board({
   const wasMovingRef = useRef(false);
   const onMovingChangeRef = useRef(onMovingChange);
   onMovingChangeRef.current = onMovingChange;
+  const diceRollingRef = useRef(diceRolling);
+  diceRollingRef.current = diceRolling;
   const prevOwnersRef = useRef<Record<number, string | null>>({});
   const [landedTile, setLandedTile] = useState<number | null>(null);
   const [newlyPurchasedTile, setNewlyPurchasedTile] = useState<number | null>(null);
@@ -198,7 +202,7 @@ export const Board = memo(function Board({
         existing.queue = [];
         existing.hop = null;
         setLandedTile(team.position);
-        setTimeout(() => setLandedTile(null), 500);
+        setTimeout(() => setLandedTile((cur) => (cur === team.position ? null : cur)), 1300);
       } else {
         for (let step = 1; step <= dist; step++) {
           existing.queue.push((lastPlanned + step) % BOARD_SIZE);
@@ -255,7 +259,7 @@ export const Board = memo(function Board({
             motionRef.current[team.id] = m;
           }
 
-          if (!m.hop && m.queue.length > 0) {
+          if (!m.hop && m.queue.length > 0 && !diceRollingRef.current) {
             const nextTile = m.queue.shift()!;
             m.hop = { from: m.settledPos, to: nextTile, fromRest: true, start: now, duration: HOP_MS };
           }
@@ -301,7 +305,7 @@ export const Board = memo(function Board({
               } else {
                 playTokenLand();
                 setLandedTile(m.settledPos);
-                setTimeout(() => setLandedTile((cur) => (cur === m!.settledPos ? null : cur)), 550);
+                setTimeout(() => setLandedTile((cur) => (cur === m!.settledPos ? null : cur)), 1300);
               }
             }
           } else {

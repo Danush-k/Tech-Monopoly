@@ -325,17 +325,25 @@ a {
 }
 
 .tile.just-landed {
-  animation: tile-land 0.5s ease-out;
+  z-index: 6;
+  animation: tile-land 1.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes tile-land {
   0% {
-    transform: scale(1.06);
-    box-shadow: 0 0 22px rgba(242, 180, 65, 0.75);
+    transform: scale(1.08);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.75), 0 0 28px rgba(242, 180, 65, 0.85);
+    background-color: rgba(242, 180, 65, 0.22);
   }
-
+  45% {
+    transform: scale(1.03);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.5), 0 0 20px rgba(242, 180, 65, 0.55);
+  }
   100% {
     transform: scale(1);
+    box-shadow: none;
   }
 }
 

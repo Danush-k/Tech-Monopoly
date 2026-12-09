@@ -177,6 +177,7 @@ export function App(): JSX.Element {
     const fresh = log.slice(seenLogRef.current);
     seenLogRef.current = log.length;
     if (fresh.some((e) => e.type === 'DICE_ROLLED')) {
+      setDiceRolling(true);
       setRollSeq((n) => n + 1);
     }
     const role = session?.role ?? 'team';
@@ -504,6 +505,7 @@ export function App(): JSX.Element {
         onSelectTile={handleSelectTile}
         onCloseTile={() => setSelectedTile(null)}
         onMovingChange={setTokenMoving}
+        diceRolling={diceRolling}
         selectedColour={myColour}
       >
         <div className="board-print" aria-hidden="true">
