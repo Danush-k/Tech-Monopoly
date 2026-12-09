@@ -4913,6 +4913,25 @@ button:hover:not(:disabled) {
   animation-fill-mode: forwards;
 }
 
+.trade-last-offer {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(242, 180, 65, 0.08);
+  border: 1px solid rgba(242, 180, 65, 0.35);
+}
+
+.trade-item-pill.was-in-offer:not(.selected) {
+  border-color: rgba(242, 180, 65, 0.55);
+}
+
+.tag.last-tag {
+  border-color: rgba(242, 180, 65, 0.55);
+  color: var(--accent);
+  font-size: 10px;
+  padding: 1px 5px;
+}
+
 @keyframes confetti-fall {
   0% {
     opacity: 1;

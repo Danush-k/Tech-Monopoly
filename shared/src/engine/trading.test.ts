@@ -221,7 +221,7 @@ describe('trade lifecycle', () => {
     expect(h.cash('B')).toBe(880);
   });
 
-  it('allows one counter, which restarts the clock and flips the responder', () => {
+  it('allows back-and-forth counters, flipping the responder each time', () => {
     const { h, threadId } = openOffer();
     h.run({
       type: 'COUNTER_TRADE',
@@ -231,6 +231,7 @@ describe('trade lifecycle', () => {
       to: side({ components: [11, 13] }),
     });
     expect(h.state.trades[0]!.status).toBe('countered');
+    expect(h.state.trades[0]!.counters).toBe(1);
     expect(
       h.tryRun({
         type: 'COUNTER_TRADE',
@@ -239,9 +240,19 @@ describe('trade lifecycle', () => {
         from: side({ components: [9] }),
         to: side({ components: [11, 13] }),
       }),
-    ).toBe('TRADE_NOT_FOUND');
+    ).toBe('NOT_YOURS');
     expect(h.tryRun({ type: 'ACCEPT_TRADE', teamId: 'B', threadId })).toBe('NOT_YOURS');
-    h.run({ type: 'ACCEPT_TRADE', teamId: 'A', threadId });
+    // A can counter back, flipping the responder to B again.
+    h.run({
+      type: 'COUNTER_TRADE',
+      teamId: 'A',
+      threadId,
+      from: side({ components: [9] }),
+      to: side({ components: [11, 13], cash: 50 }),
+    });
+    expect(h.state.trades[0]!.counters).toBe(2);
+    expect(h.tryRun({ type: 'ACCEPT_TRADE', teamId: 'A', threadId })).toBe('NOT_YOURS');
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId });
     expect(h.state.properties[9]!.ownerId).toBe('B');
   });
 

@@ -36,18 +36,24 @@ export function TradeComposer({
   const me = view.me;
   const others = view.teams.filter((t) => t.id !== me?.id && t.status !== 'removed');
   const existing = threadId ? view.trades.find((t) => t.id === threadId) : undefined;
+  const iAmFrom = existing ? me?.id === existing.fromTeamId : true;
+  const prevMine: TradeSide | null = existing
+    ? (() => {
+        const s = iAmFrom ? existing.from : existing.to;
+        return { cash: s.cash, components: [...s.components], cards: [...s.cards] as PowerCard[] };
+      })()
+    : null;
+  const prevTheirs: TradeSide | null = existing
+    ? (() => {
+        const s = iAmFrom ? existing.to : existing.from;
+        return { cash: s.cash, components: [...s.components], cards: [...s.cards] as PowerCard[] };
+      })()
+    : null;
+
   const [partner, setPartner] = useState(existing ? counterpartOf(existing, me?.id) : (others[0]?.id ?? ''));
-  const [mine, setMine] = useState<TradeSide>(() =>
-    existing
-      ? { cash: existing.to.cash, components: [...existing.to.components], cards: [...existing.to.cards] as PowerCard[] }
-      : empty(),
-  );
-  const [theirs, setTheirs] = useState<TradeSide>(() =>
-    existing
-      ? { cash: existing.from.cash, components: [...existing.from.components], cards: [...existing.from.cards] as PowerCard[] }
-      : empty(),
-  );
-  const [note, setNote] = useState('');
+  const [mine, setMine] = useState<TradeSide>(() => prevMine ?? empty());
+  const [theirs, setTheirs] = useState<TradeSide>(() => prevTheirs ?? empty());
+  const [note, setNote] = useState(existing?.note ?? '');
   const [showNote, setShowNote] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,8 +89,8 @@ export function TradeComposer({
             type: 'COUNTER_TRADE',
             teamId: me.id,
             threadId: existing.id,
-            from: theirs,
-            to: mine,
+            from: iAmFrom ? mine : theirs,
+            to: iAmFrom ? theirs : mine,
             note,
           })
         : await send({
@@ -118,9 +124,38 @@ export function TradeComposer({
         >
           &times;
         </button>
-        <h3 style={{ textAlign: 'center', margin: '0 0 18px' }}>
-          {existing ? 'Counter trade offer' : 'Create a trade'}
+        <h3 style={{ textAlign: 'center', margin: '0 0 14px' }}>
+          {existing
+            ? existing.counters > 0
+              ? `Counter offer #${existing.counters + 1}`
+              : 'Counter trade offer'
+            : 'Create a trade'}
         </h3>
+
+        {existing && prevMine && prevTheirs && (
+          <div className="trade-last-offer">
+            <div className="row" style={{ marginBottom: 4 }}>
+              <span className="tag" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>
+                {existing.counters > 0 ? `Last counter (#${existing.counters})` : 'Current offer'}
+              </span>
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ padding: '2px 8px', fontSize: 11 }}
+                onClick={() => {
+                  setMine({ cash: prevMine.cash, components: [...prevMine.components], cards: [...prevMine.cards] });
+                  setTheirs({ cash: prevTheirs.cash, components: [...prevTheirs.components], cards: [...prevTheirs.cards] });
+                }}
+              >
+                Reset to last
+              </button>
+            </div>
+            <div className="trade-inbox-sides">
+              <TradeSideChips label="You" side={prevMine} />
+              <TradeSideChips label={nameOf(view, partner)} side={prevTheirs} />
+            </div>
+          </div>
+        )}
 
         <div className="trade-grid">
           <SideEditor
@@ -136,6 +171,7 @@ export function TradeComposer({
             }
             side={mine}
             setSide={setMine}
+            prevSide={prevMine}
             maxCash={myCash}
             components={myComponents.map((p) => p.index)}
             mortgagedSet={new Set(myComponents.filter((p) => p.mortgaged).map((p) => p.index))}
@@ -159,6 +195,7 @@ export function TradeComposer({
                   aria-label="Trade partner"
                   className="trade-partner-select"
                   value={partner}
+                  disabled={Boolean(existing)}
                   onChange={(event) => {
                     setPartner(event.target.value);
                     setTheirs(empty());
@@ -172,6 +209,7 @@ export function TradeComposer({
             }
             side={theirs}
             setSide={setTheirs}
+            prevSide={prevTheirs}
             maxCash={theirCash}
             components={theirComponents.map((p) => p.index)}
             mortgagedSet={new Set(theirComponents.filter((p) => p.mortgaged).map((p) => p.index))}
@@ -232,6 +270,7 @@ function SideEditor({
   header,
   side,
   setSide,
+  prevSide = null,
   maxCash,
   components,
   mortgagedSet,
@@ -241,6 +280,7 @@ function SideEditor({
   header: React.ReactNode;
   side: TradeSide;
   setSide: (next: TradeSide) => void;
+  prevSide?: TradeSide | null;
   maxCash: number;
   components: number[];
   mortgagedSet: Set<number>;
@@ -311,11 +351,12 @@ function SideEditor({
         {components.map((index) => {
           const comp = componentAt(index);
           const selected = side.components.includes(index);
+          const wasInPrev = prevSide?.components.includes(index) ?? false;
           return (
             <button
               key={index}
               type="button"
-              className={`trade-item-pill${selected ? ' selected' : ''}`}
+              className={`trade-item-pill${selected ? ' selected' : ''}${wasInPrev ? ' was-in-offer' : ''}`}
               onClick={() => {
                 playUiSelect();
                 toggle(index);
@@ -324,6 +365,7 @@ function SideEditor({
               <span className="row" style={{ gap: 6, justifyContent: 'flex-start' }}>
                 <ComponentLogo index={index} size={18} />
                 <span>{comp?.name}</span>
+                {wasInPrev && <span className="tag last-tag">Last</span>}
                 {mortgagedSet.has(index) && <span className="tag">Mortgaged</span>}
               </span>
               <Coins value={comp?.price ?? 0} size={12} />
@@ -392,8 +434,8 @@ export function TradeInbox({
         {live.length === 0 && <p className="muted">Nothing on the table.</p>}
         {live.map((trade) => {
           const iRespond =
-            (trade.status === 'open' && trade.toTeamId === me.id) ||
-            (trade.status === 'countered' && trade.fromTeamId === me.id);
+            (trade.status === 'open' || trade.status === 'countered') &&
+            (trade.counters % 2 === 1 ? trade.fromTeamId === me.id : trade.toTeamId === me.id);
           const fromTeam = view.teams.find((t) => t.id === trade.fromTeamId);
           const toTeam = trade.toTeamId === 'ALL' ? undefined : view.teams.find((t) => t.id === trade.toTeamId);
           return (
@@ -414,7 +456,9 @@ export function TradeInbox({
                   )}
                   <strong>{trade.toTeamId === 'ALL' ? 'Everyone' : nameOf(view, trade.toTeamId)}</strong>
                 </span>
-                <span className="tag">{trade.status}</span>
+                <span className="tag">
+                  {trade.counters > 0 ? `Counter #${trade.counters}` : trade.status}
+                </span>
               </div>
 
               <div className="trade-inbox-sides">

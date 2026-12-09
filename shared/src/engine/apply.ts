@@ -1715,7 +1715,7 @@ function acceptTrade(s: RoomState, teamId: TeamId, threadId: string, now: number
     fail('TRADE_NOT_FOUND', 'That offer is already closed');
   }
   if (thread.broadcast) fail('TRADE_INVALID', 'Respond to a broadcast with a response, not an accept');
-  const responder = thread.status === 'countered' ? thread.fromTeamId : thread.toTeamId;
+  const responder = thread.counters % 2 === 1 ? thread.fromTeamId : thread.toTeamId;
   if (teamId !== responder) fail('NOT_YOURS', 'That offer is not yours to accept');
 
   // Re-check atomically: ownership, cash and card limits may have changed.
@@ -1745,7 +1745,7 @@ function rejectTrade(s: RoomState, teamId: TeamId, threadId: string, ev: GameEve
   if (thread.status !== 'open' && thread.status !== 'countered') {
     fail('TRADE_NOT_FOUND', 'That offer is already closed');
   }
-  const responder = thread.status === 'countered' ? thread.fromTeamId : thread.toTeamId;
+  const responder = thread.counters % 2 === 1 ? thread.fromTeamId : thread.toTeamId;
   if (teamId !== responder) fail('NOT_YOURS', 'That offer is not yours to reject');
   thread.status = 'rejected';
   ev.push({ type: 'TRADE_REJECTED', threadId });
@@ -1762,11 +1762,13 @@ function counterTrade(
   ev: GameEvent[],
 ): void {
   const thread = findThread(s, threadId);
-  if (thread.status !== 'open') fail('TRADE_NOT_FOUND', 'That offer cannot be countered');
+  if (thread.status !== 'open' && thread.status !== 'countered') {
+    fail('TRADE_NOT_FOUND', 'That offer cannot be countered');
+  }
   if (thread.broadcast) fail('TRADE_INVALID', 'Use a broadcast response instead');
-  if (teamId !== thread.toTeamId) fail('NOT_YOURS', 'Only the receiver may counter');
-  if (thread.counters >= 1) fail('ALREADY_COUNTERED', 'An offer may be countered once');
-  const problem = validateTrade(s, thread.fromTeamId, teamId, from, to, note);
+  const responder = thread.counters % 2 === 1 ? thread.fromTeamId : thread.toTeamId;
+  if (teamId !== responder) fail('NOT_YOURS', 'Only the responder may counter');
+  const problem = validateTrade(s, thread.fromTeamId, thread.toTeamId as TeamId, from, to, note);
   if (problem) fail('TRADE_INVALID', problem);
   thread.from = from;
   thread.to = to;
