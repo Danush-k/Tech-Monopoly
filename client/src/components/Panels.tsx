@@ -146,6 +146,37 @@ function UpgradeModeRow({ view, role }: { view: ClientView; role?: string }): JS
   );
 }
 
+function EdgePinsRow({ view, role }: { view: ClientView; role?: string }): JSX.Element {
+  const on = view.room.settings.edgePinsInside !== false;
+  const canSet = role === 'host' || role === 'organiser';
+
+  if (!canSet) {
+    return (
+      <div className="row">
+        <span className="muted">Edge token pins</span>
+        <span>{on ? 'Inside rim' : 'On tile'}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="row">
+      <span className="muted">Edge token pins</span>
+      <button
+        type="button"
+        style={{ padding: '2px 10px', fontSize: 12 }}
+        title="Place edge player pins inside the centre perimeter (corner pins stay inside corners)"
+        onClick={() => {
+          playUiSelect();
+          void send({ type: 'SET_EDGE_PINS_INSIDE', enabled: !on });
+        }}
+      >
+        {on ? 'Inside rim' : 'On tile'}
+      </button>
+    </div>
+  );
+}
+
 export function RightPanel({
   view,
   onViewTrade,
@@ -331,6 +362,7 @@ export function RightPanel({
             </div>
             <div className="row"><span className="muted">Market shift</span><span>{view.marketShifted ? 'Applied' : 'After half time'}</span></div>
             <UpgradeModeRow view={view} role={role} />
+            <EdgePinsRow view={view} role={role} />
             <div className="row" style={{ marginTop: 4 }}>
               <span className="muted">Table colour</span>
               <div className="theme-swatches" role="group" aria-label="Background theme">

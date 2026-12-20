@@ -45,6 +45,10 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
       return event.maxHolders === null
         ? 'Max component holders reset to default (n - 2).'
         : `Max component holders set to ${event.maxHolders}.`;
+    case 'EDGE_PINS_INSIDE_SET':
+      return event.enabled
+        ? 'Edge player pins moved inside the board perimeter.'
+        : 'Edge player pins moved onto the tiles.';
     case 'PROMPT_INJECTION': return `${who(event.attackerId)} launches a prompt injection at ${who(event.teamId)}.`;
     case 'OPEN_SOURCE_PAID': return `${who(event.teamId)} earned ${event.amount} coins from open source (${event.sides} sides).`;
     case 'PREMIUM_PLAN_PAID': return `${who(event.teamId)} collected ${event.total} coins in subscriptions.`;

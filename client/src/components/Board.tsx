@@ -80,8 +80,18 @@ interface BoardProps {
 }
 
 /** Formation offset (px) when multiple tokens share the same tile. */
-function slotOffset(slot: number, total: number, edge: 'corner' | 'top' | 'right' | 'bottom' | 'left'): [number, number] {
+function slotOffset(
+  slot: number,
+  total: number,
+  edge: 'corner' | 'top' | 'right' | 'bottom' | 'left',
+  edgePinsInside = false,
+): [number, number] {
   if (total <= 1) return [0, 0];
+  if (edgePinsInside && edge !== 'corner') {
+    const step = total <= 3 ? 21 : 17;
+    const offset = (slot - (total - 1) / 2) * step;
+    return edge === 'top' || edge === 'bottom' ? [offset, 0] : [0, offset];
+  }
   const horizontal = edge === 'top' || edge === 'bottom' || edge === 'corner';
   if (total === 2) {
     return horizontal
@@ -106,12 +116,20 @@ function computeRestOffset(
   col: number,
   w: number,
   h: number,
+  edgePinsInside: boolean,
 ): { dx: number; dy: number; edge: 'corner' | 'top' | 'right' | 'bottom' | 'left' } {
   const edge = edgeOf(row, col);
   if (edge === 'corner') {
     const dx = col === 1 ? w * 0.27 : -w * 0.27;
     const dy = row === 1 ? h * 0.27 : -h * 0.27;
     return { dx, dy, edge };
+  }
+  if (edgePinsInside) {
+    const rimGap = 20;
+    if (edge === 'top') return { dx: 0, dy: h * 0.5 + rimGap, edge };
+    if (edge === 'bottom') return { dx: 0, dy: -(h * 0.5 + rimGap), edge };
+    if (edge === 'left') return { dx: w * 0.5 + rimGap, dy: 0, edge };
+    return { dx: -(w * 0.5 + rimGap), dy: 0, edge };
   }
   if (edge === 'top') return { dx: w * 0.24, dy: h * 0.28, edge };
   if (edge === 'bottom') return { dx: w * 0.24, dy: -h * 0.28, edge };
@@ -169,8 +187,11 @@ export const Board = memo(function Board({
     ? teamColour(highlightedTeam.order, highlightedTeam.id)
     : undefined;
   const posKey = activeTeams.map((t) => `${t.id}:${t.position}`).join('|');
+  const edgePinsInside = view.room.settings.edgePinsInside !== false;
+  const edgePinsInsideRef = useRef(edgePinsInside);
+  edgePinsInsideRef.current = edgePinsInside;
 
-  // Measure actual tile centers and inner-corner resting docks from the DOM.
+  // Measure actual tile centers and resting docks (inner perimeter for edges when enabled) from the DOM.
   useEffect(() => {
     const measure = (): void => {
       const anchors: TileAnchor[] = [];
@@ -180,7 +201,7 @@ export const Board = memo(function Board({
           const cx = el.offsetLeft + el.offsetWidth / 2;
           const cy = el.offsetTop + el.offsetHeight / 2;
           const { row, col } = gridPosition(i);
-          const { dx, dy, edge } = computeRestOffset(row, col, el.offsetWidth, el.offsetHeight);
+          const { dx, dy, edge } = computeRestOffset(row, col, el.offsetWidth, el.offsetHeight, edgePinsInside);
           anchors[i] = {
             x: cx,
             y: cy,
@@ -198,7 +219,7 @@ export const Board = memo(function Board({
     const ro = new ResizeObserver(measure);
     ro.observe(boardEl);
     return () => ro.disconnect();
-  }, []);
+  }, [edgePinsInside]);
 
   // Enqueue sequential tile-by-tile hops whenever a team's authoritative position changes.
   useEffect(() => {
@@ -301,7 +322,7 @@ export const Board = memo(function Board({
             const isFinalHop = m.queue.length === 0;
             const slotGroup = byTile.get(m.hop.to) ?? [team.id];
             const [ox, oy] = isFinalHop
-              ? slotOffset(slotGroup.indexOf(team.id), slotGroup.length, cTo.edge)
+              ? slotOffset(slotGroup.indexOf(team.id), slotGroup.length, cTo.edge, edgePinsInsideRef.current)
               : [0, 0];
             const endX = isFinalHop ? cTo.restX + ox : cTo.x;
             const endY = isFinalHop ? cTo.restY + oy : cTo.y;
@@ -331,7 +352,7 @@ export const Board = memo(function Board({
           } else {
             const c = centers[m.settledPos] ?? { x: 0, y: 0, restX: 0, restY: 0, edge: 'corner' as const };
             const slotGroup = byTile.get(m.settledPos) ?? [team.id];
-            const [ox, oy] = slotOffset(slotGroup.indexOf(team.id), slotGroup.length, c.edge);
+            const [ox, oy] = slotOffset(slotGroup.indexOf(team.id), slotGroup.length, c.edge, edgePinsInsideRef.current);
             x = c.restX + ox;
             y = c.restY + oy;
           }
@@ -339,6 +360,12 @@ export const Board = memo(function Board({
           const pieceEl = pieceRefs.current[team.id];
           if (pieceEl) {
             pieceEl.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + arcY).toFixed(1)}px, 0) translate(-50%, -50%) rotate(${tiltDeg.toFixed(1)}deg)`;
+            const settledEdge = !m.hop && edgePinsInsideRef.current ? (centers[m.settledPos]?.edge ?? 'corner') : 'corner';
+            const nextAttr = settledEdge === 'corner' ? '' : settledEdge;
+            if (pieceEl.dataset.pointer !== nextAttr) {
+              if (nextAttr) pieceEl.dataset.pointer = nextAttr;
+              else delete pieceEl.dataset.pointer;
+            }
           }
           const shadowEl = shadowRefs.current[team.id];
           if (shadowEl) {
@@ -406,7 +433,7 @@ export const Board = memo(function Board({
             onSelect={onSelectTile}
           />
         ))}
-        <div className="board-centre">{children}</div>
+        <div className={`board-centre${edgePinsInside ? ' pins-inside-rim' : ''}`}>{children}</div>
         <div className="board-tokens-layer" aria-hidden="true">
           {activeTeams.map((team) => (
             <div key={team.id}>

@@ -181,6 +181,7 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
     c.type === 'READMIT_TEAM' ||
     c.type === 'HOST_ADJUST_CASH' ||
     c.type === 'SET_MAX_COMPONENT_HOLDERS' ||
+    c.type === 'SET_EDGE_PINS_INSIDE' ||
     c.type === 'END_PLAY' ||
     c.type === 'SET_STAGE';
   if (s.paused && !allowedWhilePaused) {
@@ -207,6 +208,10 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return setMaxTeams(s, c.maxTeams, ev);
     case 'SET_MAX_COMPONENT_HOLDERS':
       return setMaxComponentHolders(s, c.maxHolders, ev);
+    case 'SET_EDGE_PINS_INSIDE':
+      s.settings.edgePinsInside = c.enabled;
+      ev.push({ type: 'EDGE_PINS_INSIDE_SET', enabled: c.enabled });
+      return;
     case 'SET_UPGRADE_MODE':
       return setUpgradeMode(s, c.enabled, ev);
     case 'UPGRADE_COMPONENT':

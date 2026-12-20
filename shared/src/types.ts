@@ -476,6 +476,12 @@ export interface RoomSettings {
    * (4 holders = 1 buy + 3 trades for a 6-team room).
    */
   maxComponentHolders?: number;
+  /**
+   * Edge player token placement. True (default): edge tile pins rest along the
+   * inner perimeter of the board centre pointing to their tile; corner pins
+   * stay inside the corner boxes. False: all pins rest inside the tiles.
+   */
+  edgePinsInside?: boolean;
 }
 
 export type SideQuestStatus = 'open' | 'done' | 'cancelled';

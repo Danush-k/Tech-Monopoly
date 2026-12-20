@@ -25,6 +25,7 @@ export type Command =
   | { type: 'RESET_ROOM' }
   | { type: 'SET_MAX_TEAMS'; maxTeams: number }
   | { type: 'SET_MAX_COMPONENT_HOLDERS'; maxHolders: number | null }
+  | { type: 'SET_EDGE_PINS_INSIDE'; enabled: boolean }
   | { type: 'SET_UPGRADE_MODE'; enabled: boolean }
   | { type: 'UPGRADE_COMPONENT'; teamId: TeamId; index: TileIndex }
   | { type: 'DOWNGRADE_COMPONENT'; teamId: TeamId; index: TileIndex }
@@ -175,6 +176,7 @@ export type GameEvent =
   | { type: 'ROOM_RESET'; gameNumber: number }
   | { type: 'MAX_TEAMS_SET'; maxTeams: number }
   | { type: 'MAX_COMPONENT_HOLDERS_SET'; maxHolders: number | null }
+  | { type: 'EDGE_PINS_INSIDE_SET'; enabled: boolean }
   | { type: 'UPGRADE_MODE_SET'; enabled: boolean }
   | { type: 'QUESTIONS_LOADED'; count: number }
   | { type: 'RATE_LIMITED'; teamId: TeamId; turns: number }
