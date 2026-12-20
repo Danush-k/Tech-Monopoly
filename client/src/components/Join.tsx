@@ -4,7 +4,7 @@ import { playError, playTeamJoined, playUiSelect, unlockAudio } from '../sound.j
 import { ComponentLogo, CornerLogo, MysteryLogo } from './ComponentLogo.js';
 import { Die } from './DieSvg.js';
 
-type Role = 'team' | 'spectator' | 'judge' | 'host' | 'organiser';
+type Role = 'team' | 'spectator' | 'judge' | 'host';
 
 export function Join({
   onSignIn,
@@ -146,7 +146,6 @@ export function Join({
             ['spectator', 'Spectator'],
             ['judge', 'Judge'],
             ['host', 'Host'],
-            ['organiser', 'Organiser'],
           ] as const).map(([value, label]) => (
             <button
               key={value}

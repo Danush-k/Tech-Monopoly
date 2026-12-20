@@ -180,7 +180,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
         {standings.some((row) => row.tied) && (
           <div className="tie-callout">
             <span aria-hidden="true">ⓘ</span>
-            <span>A tie survived every tie-break. The organiser runs a sudden-death question.</span>
+            <span>A tie survived every tie-break. The host runs a sudden-death question.</span>
           </div>
         )}
       </div>

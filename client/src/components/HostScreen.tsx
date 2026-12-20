@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import {
   DEFAULT_CHANGE_REQUEST,
+  MAX_COMPONENT_HOLDERS,
   MAX_TEAMS_LIMIT,
+  MIN_COMPONENT_HOLDERS,
   MIN_TEAMS_TO_START,
   PRE_PLAY_STAGES,
   STAGE_MINUTES,
   STAGE_ORDER,
+  defaultMaxComponentHolders,
+  effectiveMaxHolders,
 } from '@tm/shared';
 import { emit, send } from '../socket.js';
 import { playError, playPause, playResume, playStamp, playTeamJoined, playUiClick } from '../sound.js';
@@ -22,7 +26,6 @@ const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
 
 export function HostScreen({
   view,
-  role,
   onSignOut: _onSignOut,
 }: {
   view: ClientView;
@@ -45,8 +48,10 @@ export function HostScreen({
   } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [maxTeams, setMaxTeams] = useState(view.room.settings.maxTeams);
-  const [organiserTab, setOrganiserTab] = useState<'plans' | 'bank'>('plans');
-  const isOrganiser = role === 'organiser';
+  const currentMaxHolders = effectiveMaxHolders(view.room.settings);
+  const defaultHolders = defaultMaxComponentHolders(view.room.settings.maxTeams);
+  const [maxHoldersInput, setMaxHoldersInput] = useState(currentMaxHolders);
+  const [hostTab, setHostTab] = useState<'plans' | 'bank'>('bank');
   const practice = view.room.settings.practice === true;
   const run = (command: Parameters<typeof send>[0]): void => {
     setNote(null);
@@ -297,23 +302,21 @@ export function HostScreen({
 
           <HostQuests view={view} />
 
-          {isOrganiser && (
-            <div className="panel">
-              <h2 style={{ marginTop: 0 }}>Change request</h2>
-              <input value={changeText} onChange={(event) => setChangeText(event.target.value)} />
-              <button
-                type="button"
-                className="primary full"
-                style={{ marginTop: 8 }}
-                onClick={() => {
-                  playStamp();
-                  run({ type: 'SET_CHANGE_REQUEST', text: changeText });
-                }}
-              >
-                Publish to every team
-              </button>
-            </div>
-          )}
+          <div className="panel">
+            <h2 style={{ marginTop: 0 }}>Change request</h2>
+            <input value={changeText} onChange={(event) => setChangeText(event.target.value)} />
+            <button
+              type="button"
+              className="primary full"
+              style={{ marginTop: 8 }}
+              onClick={() => {
+                playStamp();
+                run({ type: 'SET_CHANGE_REQUEST', text: changeText });
+              }}
+            >
+              Publish to every team
+            </button>
+          </div>
         </div>
 
         <div className="host-col-side">
@@ -387,86 +390,150 @@ export function HostScreen({
             </div>
           </div>
 
-          {isOrganiser ? (
-            <div className="panel">
-              <div className="tabs" style={{ marginBottom: 12 }}>
-                <button
-                  type="button"
-                  className={`tab${organiserTab === 'plans' ? ' active' : ''}`}
-                  onClick={() => setOrganiserTab('plans')}
-                >
-                  Product plans
-                </button>
-                <button
-                  type="button"
-                  className={`tab${organiserTab === 'bank' ? ' active' : ''}`}
-                  onClick={() => setOrganiserTab('bank')}
-                >
-                  Room &amp; Bank
-                </button>
-              </div>
-              {organiserTab === 'plans' ? (
-                <ProductPlans view={view} />
-              ) : (
-                <div className="stack">
-                  <div>
-                    <h3 style={{ margin: '0 0 4px' }}>Room size</h3>
-                    <p className="muted" style={{ margin: '0 0 8px' }}>
-                      Max teams ({MIN_TEAMS_TO_START}&ndash;{MAX_TEAMS_LIMIT}).
-                    </p>
-                    <div className="row" style={{ gap: 6 }}>
-                      <input
-                        type="number"
-                        aria-label="Maximum teams"
-                        min={Math.max(MIN_TEAMS_TO_START, view.teams.length)}
-                        max={MAX_TEAMS_LIMIT}
-                        value={maxTeams}
-                        onChange={(event) => setMaxTeams(Number(event.target.value))}
-                      />
-                      <button
-                        type="button"
-                        className="primary"
-                        disabled={maxTeams === view.room.settings.maxTeams}
-                        onClick={() => {
-                          playStamp();
-                          run({ type: 'SET_MAX_TEAMS', maxTeams });
-                        }}
-                      >
-                        Save
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <h3 style={{ margin: '0 0 4px' }}>Component upgrades</h3>
-                    <p className="muted" style={{ margin: '0 0 8px' }}>
-                      Teams invest in components to raise their rent, through Beta, Pro and
-                      Enterprise. The three-on-a-side bonus is off in this mode. Can only be
-                      changed before play starts.
-                    </p>
-                    <div className="row" style={{ gap: 6 }}>
-                      <button
-                        type="button"
-                        className={view.room.settings.upgrades ? 'primary' : ''}
-                        disabled={view.room.playStartedAt !== null || view.room.stage === 'PLAY'}
-                        onClick={() => {
-                          playStamp();
-                          run({ type: 'SET_UPGRADE_MODE', enabled: view.room.settings.upgrades !== true });
-                        }}
-                      >
-                        {view.room.settings.upgrades ? 'Upgrades are On' : 'Upgrades are Off'}
-                      </button>
-                      {(view.room.playStartedAt !== null || view.room.stage === 'PLAY') && (
-                        <span className="muted" style={{ fontSize: 12 }}>Locked once play starts</span>
-                      )}
-                    </div>
-                  </div>
-                  <QuestionBankPanel view={view} />
-                </div>
-              )}
+          <div className="panel">
+            <div className="tabs" style={{ marginBottom: 12 }}>
+              <button
+                type="button"
+                className={`tab${hostTab === 'bank' ? ' active' : ''}`}
+                onClick={() => setHostTab('bank')}
+              >
+                Room &amp; Bank
+              </button>
+              <button
+                type="button"
+                className={`tab${hostTab === 'plans' ? ' active' : ''}`}
+                onClick={() => setHostTab('plans')}
+              >
+                Product plans
+              </button>
             </div>
-          ) : (
-            <ProductPlans view={view} />
-          )}
+            {hostTab === 'plans' ? (
+              <ProductPlans view={view} />
+            ) : (
+              <div className="stack">
+                <div>
+                  <h3 style={{ margin: '0 0 4px' }}>Room size</h3>
+                  <p className="muted" style={{ margin: '0 0 8px' }}>
+                    Max teams ({MIN_TEAMS_TO_START}&ndash;{MAX_TEAMS_LIMIT}).
+                  </p>
+                  <div className="row" style={{ gap: 6 }}>
+                    <input
+                      type="number"
+                      aria-label="Maximum teams"
+                      min={Math.max(MIN_TEAMS_TO_START, view.teams.length)}
+                      max={MAX_TEAMS_LIMIT}
+                      value={maxTeams}
+                      onChange={(event) => setMaxTeams(Number(event.target.value))}
+                    />
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={maxTeams === view.room.settings.maxTeams}
+                      onClick={() => {
+                        playStamp();
+                        run({ type: 'SET_MAX_TEAMS', maxTeams });
+                      }}
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <h3 style={{ margin: '0 0 4px' }}>Max component holders (trade limit)</h3>
+                  <p className="muted" style={{ margin: '0 0 8px' }}>
+                    Total holders per component including initial buy &amp; past owners. Default{' '}
+                    <strong>n &minus; 2 = {defaultHolders}</strong> ({Math.max(0, defaultHolders - 1)} trades).
+                    Once reached, a component cannot return to the market.
+                  </p>
+                  <div className="row" style={{ gap: 6 }}>
+                    <input
+                      type="number"
+                      aria-label="Max component holders"
+                      min={MIN_COMPONENT_HOLDERS}
+                      max={MAX_COMPONENT_HOLDERS}
+                      value={maxHoldersInput}
+                      onChange={(event) => setMaxHoldersInput(Number(event.target.value))}
+                    />
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={
+                        !Number.isInteger(maxHoldersInput) ||
+                        maxHoldersInput < MIN_COMPONENT_HOLDERS ||
+                        maxHoldersInput > MAX_COMPONENT_HOLDERS ||
+                        maxHoldersInput === view.room.settings.maxComponentHolders
+                      }
+                      onClick={() => {
+                        playStamp();
+                        run({ type: 'SET_MAX_COMPONENT_HOLDERS', maxHolders: maxHoldersInput });
+                      }}
+                    >
+                      Save
+                    </button>
+                    {view.room.settings.maxComponentHolders !== undefined && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playStamp();
+                          setMaxHoldersInput(defaultHolders);
+                          run({ type: 'SET_MAX_COMPONENT_HOLDERS', maxHolders: null });
+                        }}
+                      >
+                        Default ({defaultHolders})
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <h3 style={{ margin: '0 0 4px' }}>Player locator pins</h3>
+                  <p className="muted" style={{ margin: '0 0 8px' }}>
+                    When on, edge tile pins sit inside the board centre perimeter pointing to
+                    their tile. Corner pins always stay inside corner boxes.
+                  </p>
+                  <button
+                    type="button"
+                    className={view.room.settings.edgePinsInside !== false ? 'primary' : ''}
+                    onClick={() => {
+                      playStamp();
+                      run({
+                        type: 'SET_EDGE_PINS_INSIDE',
+                        enabled: view.room.settings.edgePinsInside === false,
+                      });
+                    }}
+                  >
+                    {view.room.settings.edgePinsInside !== false
+                      ? 'Edge pins: Inside perimeter'
+                      : 'Edge pins: On tile'}
+                  </button>
+                </div>
+                <div>
+                  <h3 style={{ margin: '0 0 4px' }}>Component upgrades</h3>
+                  <p className="muted" style={{ margin: '0 0 8px' }}>
+                    Teams invest in components to raise their rent, through Beta, Pro and
+                    Enterprise. The three-on-a-side bonus is off in this mode. Can only be
+                    changed before play starts.
+                  </p>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button
+                      type="button"
+                      className={view.room.settings.upgrades ? 'primary' : ''}
+                      disabled={view.room.playStartedAt !== null || view.room.stage === 'PLAY'}
+                      onClick={() => {
+                        playStamp();
+                        run({ type: 'SET_UPGRADE_MODE', enabled: view.room.settings.upgrades !== true });
+                      }}
+                    >
+                      {view.room.settings.upgrades ? 'Upgrades are On' : 'Upgrades are Off'}
+                    </button>
+                    {(view.room.playStartedAt !== null || view.room.stage === 'PLAY') && (
+                      <span className="muted" style={{ fontSize: 12 }}>Locked once play starts</span>
+                    )}
+                  </div>
+                </div>
+                <QuestionBankPanel view={view} />
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

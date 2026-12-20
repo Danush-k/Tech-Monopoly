@@ -445,7 +445,7 @@ export function App(): JSX.Element {
     { id: 'game', label: 'Game' },
     ...(role === 'team' ? [{ id: 'build' as const, label: 'Build' }] : []),
     ...(role === 'judge' ? [{ id: 'judge' as const, label: 'Judge' }] : []),
-    ...(role === 'host' || role === 'organiser' ? [{ id: 'host' as const, label: 'Host' }] : []),
+    ...(role === 'host' ? [{ id: 'host' as const, label: 'Host' }] : []),
     { id: 'results', label: 'Results' },
   ];
 
@@ -673,7 +673,7 @@ export function App(): JSX.Element {
           )}
         </Suspense>
 
-        {!turn && (role === 'host' || role === 'organiser') &&
+        {!turn && role === 'host' &&
           view.room.playStartedAt === null &&
           (PRE_PLAY_STAGES as readonly string[]).includes(view.room.stage) && (
           <button
@@ -688,7 +688,7 @@ export function App(): JSX.Element {
             {actionBusy ? 'Starting...' : 'Start game'}
           </button>
         )}
-        {!turn && (role === 'host' || role === 'organiser') &&
+        {!turn && role === 'host' &&
           view.room.playStartedAt !== null && view.room.stage !== 'PLAY' && (
           <button
             type="button"

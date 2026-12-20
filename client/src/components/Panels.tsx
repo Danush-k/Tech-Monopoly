@@ -109,13 +109,13 @@ export function InvitePanel({ view }: { view: ClientView }): JSX.Element {
 }
 
 /**
- * Component upgrades. A host or the organiser flips it before play starts;
+ * Component upgrades. A host flips it before play starts;
  * everyone else reads it. Locked once a game has begun, because the tier a
  * component sits on decides what it charges.
  */
 function UpgradeModeRow({ view, role }: { view: ClientView; role?: string }): JSX.Element {
   const on = view.room.settings.upgrades === true;
-  const canSet = role === 'host' || role === 'organiser';
+  const canSet = role === 'host';
   const locked = view.room.playStartedAt !== null || view.room.stage === 'PLAY';
 
   if (!canSet) {
@@ -148,7 +148,7 @@ function UpgradeModeRow({ view, role }: { view: ClientView; role?: string }): JS
 
 function EdgePinsRow({ view, role }: { view: ClientView; role?: string }): JSX.Element {
   const on = view.room.settings.edgePinsInside !== false;
-  const canSet = role === 'host' || role === 'organiser';
+  const canSet = role === 'host';
 
   if (!canSet) {
     return (
@@ -190,7 +190,7 @@ export function RightPanel({
   onSelectTile?: (index: number) => void;
   highlightedTeamId?: string | null;
   onLocateTeam?: (teamId: string) => void;
-  /** Hosts and the organiser may switch upgrade mode on before play starts. */
+  /** Hosts may switch upgrade mode on before play starts. */
   role?: string;
 }): JSX.Element {
   const me = view.me;

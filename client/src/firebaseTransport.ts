@@ -42,7 +42,6 @@ const DEFAULT_FIREBASE_CONFIG = {
 
 const DEFAULT_HOST_CODE = import.meta.env['VITE_TM_HOST_CODE'] || 'host';
 const DEFAULT_JUDGE_CODE = import.meta.env['VITE_TM_JUDGE_CODE'] || 'judge';
-const DEFAULT_ORGANISER_CODE = import.meta.env['VITE_TM_ORGANISER_CODE'] || 'organiser';
 
 type Listener = (...args: unknown[]) => void;
 
@@ -175,10 +174,6 @@ class FirebaseSocketAdapter {
         }),
       );
     }
-    const orgSnap = await get(ref(this.db, 'credentials/organiser'));
-    if (!orgSnap.exists()) {
-      writes.push(set(ref(this.db, 'credentials/organiser'), DEFAULT_ORGANISER_CODE));
-    }
     await Promise.all(writes);
   }
 
@@ -286,8 +281,8 @@ class FirebaseSocketAdapter {
       }
     });
 
-    // Host / Organiser runs the authoritative game engine & timer loop
-    if (session.role === 'host' || session.role === 'organiser') {
+    // Host runs the authoritative game engine & timer loop
+    if (session.role === 'host') {
       void this.refreshAllRooms(
         this.latestState ??
           createRoom({ id: roomId, eventId: 'csi-event', name: `Room ${roomId}`, seed: `${roomId}-init`, questions: [] }),
@@ -472,10 +467,7 @@ class FirebaseSocketAdapter {
       const roomId = req.roomId ?? 'A';
       const secret = (req.secret ?? '').trim();
 
-      if (req.role === 'organiser') {
-        const expected = ((await get(ref(this.db, 'credentials/organiser'))).val() as string | null) ?? DEFAULT_ORGANISER_CODE;
-        if (secret !== expected) return { ok: false, error: 'Wrong organiser passcode' } as T;
-      } else if (req.role === 'host') {
+      if (req.role === 'host') {
         const expected = ((await get(ref(this.db, `credentials/${roomId}/host`))).val() as string | null) ?? DEFAULT_HOST_CODE;
         if (secret !== expected) return { ok: false, error: 'Wrong host passcode' } as T;
       } else if (req.role === 'judge') {
@@ -526,7 +518,7 @@ class FirebaseSocketAdapter {
 
     if (event === 'team:pin') {
       const session = this.currentSession;
-      if (!session?.roomId || (session.role !== 'host' && session.role !== 'organiser')) {
+      if (!session?.roomId || session.role !== 'host') {
         return { ok: false, error: 'Only a host may set a team PIN' } as T;
       }
       const { teamId, pin } = payload as { teamId: string; pin: string };
@@ -558,7 +550,7 @@ class FirebaseSocketAdapter {
 
     if (event === 'chat:delete') {
       const session = this.currentSession;
-      if (!session?.roomId || (session.role !== 'host' && session.role !== 'organiser')) {
+      if (!session?.roomId || session.role !== 'host') {
         return { ok: false, error: 'Only a host may delete a message' } as T;
       }
       const { id } = payload as { id: string };

@@ -35,8 +35,7 @@ if (restored.length === 0) {
     registerCredential(store, 'host', process.env['TM_HOST_CODE'] ?? 'host', id);
     registerCredential(store, 'judge', process.env['TM_JUDGE_CODE'] ?? 'judge', id);
   }
-  registerCredential(store, 'organiser', process.env['TM_ORGANISER_CODE'] ?? 'organiser');
-  console.log('Created rooms A and B. Set TM_HOST_CODE, TM_JUDGE_CODE and TM_ORGANISER_CODE before the event.');
+  console.log('Created rooms A and B. Set TM_HOST_CODE and TM_JUDGE_CODE before the event.');
 }
 
 // The practice room is always there, including on a database made before it existed.

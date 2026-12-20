@@ -86,7 +86,6 @@ export function sessionUserId(request: LoginRequest): string {
 
 function credentialId(role: Role, roomId?: string, teamId?: string): string {
   if (role === 'team') return `team:${roomId}:${teamId}`;
-  if (role === 'organiser') return 'organiser';
   return `${role}:${roomId}`;
 }
 
@@ -160,7 +159,6 @@ export function login(
 
 /** Which roles may send which commands. */
 const ROLE_COMMANDS: Record<Role, 'all' | string[]> = {
-  organiser: 'all',
   host: 'all',
   judge: [
     'JUDGE_APPROVE', 'JUDGE_RETURN', 'JUDGE_SCORE', 'JUDGE_CHANGE_SCORE',
@@ -181,13 +179,8 @@ const ROLE_COMMANDS: Record<Role, 'all' | string[]> = {
 };
 
 /**
- * Changing a room's size or its question bank belongs to the organiser. Restarting and resetting
- * a room are open to the host as well (both screens ask to confirm first).
+ * Changing a room's settings, question bank, and lifecycle belongs to the host.
  */
-export function needsOrganiser(command: { type: string }): boolean {
-  return command.type === 'SET_MAX_TEAMS' || command.type === 'LOAD_QUESTIONS';
-}
-
 export function maySend(role: Role, commandType: string): boolean {
   const allowed = ROLE_COMMANDS[role];
   if (allowed === 'all') return true;

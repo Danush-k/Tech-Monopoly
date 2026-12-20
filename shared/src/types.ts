@@ -100,7 +100,7 @@ export type ResolveKind =
 // Roles
 // ---------------------------------------------------------------------------
 
-export type Role = 'organiser' | 'host' | 'judge' | 'team' | 'spectator';
+export type Role = 'host' | 'judge' | 'team' | 'spectator';
 
 export interface Session {
   token: string;

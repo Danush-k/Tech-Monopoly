@@ -4,7 +4,7 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import type { Command, Role } from '@tm/shared';
-import { RateLimiter, actsAsSelf, login, maySend, needsOrganiser, registerCredential } from './auth.js';
+import { RateLimiter, actsAsSelf, login, maySend, registerCredential } from './auth.js';
 import { deleteChat, sendChat } from './chat.js';
 import type { Store } from './db.js';
 import { RoomManager } from './room-manager.js';
@@ -215,10 +215,6 @@ export function createApp(options: AppOptions): App {
         ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'Your role cannot do that' } });
         return;
       }
-      if (session.role !== 'organiser' && needsOrganiser(command)) {
-        ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'Only the organiser can do that' } });
-        return;
-      }
       if (!actsAsSelf(session.role, session.teamId, (command as { teamId?: unknown }).teamId)) {
         ack?.({ ok: false, error: { code: 'FORBIDDEN', message: 'You may only act as your own team' } });
         return;
@@ -247,7 +243,7 @@ export function createApp(options: AppOptions): App {
     /** Hosts set each team's PIN; it is stored as a salted hash like any passcode. */
     socket.on('team:pin', (payload: { teamId: string; pin: string }, ack?: (r: unknown) => void) => {
       const session = sessions.get(socket);
-      if (!session?.roomId || (session.role !== 'host' && session.role !== 'organiser')) {
+      if (!session?.roomId || session.role !== 'host') {
         ack?.({ ok: false, error: 'Only a host may set a team PIN' });
         return;
       }
@@ -280,7 +276,7 @@ export function createApp(options: AppOptions): App {
     socket.on('chat:delete', (payload: { id: string }, ack?: (r: unknown) => void) => {
       const session = sessions.get(socket);
       const state = session?.roomId ? rooms.get(session.roomId) : undefined;
-      if (!session || !state || (session.role !== 'host' && session.role !== 'organiser')) {
+      if (!session || !state || session.role !== 'host') {
         ack?.({ ok: false, error: 'Only a host may delete a message' });
         return;
       }

@@ -999,7 +999,7 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
 /** Picks the cue a single event deserves for this viewer, or null for silence. */
 export function cueForEvent(event: GameEvent, role: string, myTeamId?: string): CueName | null {
   if (role === 'judge') return cueForJudge(event);
-  if (role === 'host' || role === 'organiser') return cueForHost(event);
+  if (role === 'host') return cueForHost(event);
   return cueForPlayer(event, role, myTeamId);
 }
 

@@ -13,6 +13,10 @@ export interface ClientView {
       practice?: boolean; maxRounds?: number;
       /** Component upgrade mode, set by the host before play starts. */
       upgrades?: boolean;
+      /** Max total holders per component (initial buy + trades). Unset = n - 2. */
+      maxComponentHolders?: number;
+      /** True (default): edge player pins rest inside board centre rim. */
+      edgePinsInside?: boolean;
     };
     paused: boolean;
     serverTime: number;
@@ -35,6 +39,8 @@ export interface ClientView {
       index: number; ownerId: string | null; mortgaged: boolean; locked: boolean;
       /** Upgrade tier, 0 to UPGRADE_MAX_LEVEL. Absent means Base. */
       level?: number;
+      /** Total acquisitions/transfers including initial buyer and past owners. */
+      holdersUsed?: number;
     }
   >;
   turn: {
@@ -73,7 +79,7 @@ export interface ClientView {
   submissions: ClientSubmission[];
   scoring: Record<string, { changeMarks: number; twistsVerified: number; combosConfirmed: string[]; demoMarks: number }>;
   sideQuests: SideQuest[];
-  /** Host and organiser only. */
+  /** Host only. */
   questionBank: { buy: number; bug: number; security: number; hackathon: number; warnings: string[] } | null;
   standings: {
     teamId: string;

@@ -75,12 +75,12 @@ export interface ClientView {
   /** Every team's product plan, for judges and hosts only; empty for everyone else. */
   productPlans: Record<TeamId, string>;
   ledgerTail: RoomState['ledger'];
-  /** A team sees only its own submissions; judges, hosts and organisers see all. */
+  /** A team sees only its own submissions; judges and hosts see all. */
   submissions: Submission[];
   scoring: RoomState['scoring'];
   /** Side quests: public, so the projector and every team see them. */
   sideQuests: NonNullable<RoomState['sideQuests']>;
-  /** Hosts and the organiser see how complete the room's question bank is. Never the questions. */
+  /** Hosts see how complete the room's question bank is. Never the questions. */
   questionBank: QuestionBankSummary | null;
   /** Live standings, so every screen shows the same numbers. */
   standings: {
@@ -146,7 +146,7 @@ function publicTeam(team: RoomState['teams'][string]): PublicTeam {
 
 /** Judges and hosts read every product plan; a team only ever sees its own (in `me`). */
 function productPlansFor(state: RoomState, role: Role): Record<TeamId, string> {
-  if (role !== 'judge' && role !== 'host' && role !== 'organiser') return {};
+  if (role !== 'judge' && role !== 'host') return {};
   const plans: Record<TeamId, string> = {};
   for (const team of Object.values(state.teams)) {
     if (team.productPlan) plans[team.id] = team.productPlan;
@@ -233,7 +233,7 @@ export function viewFor(
     trades: tradesFor(state, role, teamId),
     market: state.market,
     marketShifted: state.marketShifted,
-    chat: state.chat.filter((m) => !m.deleted || role === 'host' || role === 'organiser'),
+    chat: state.chat.filter((m) => !m.deleted || role === 'host'),
     hackathon: state.hackathon
       ? {
           deadline: state.hackathon.deadline,
@@ -258,7 +258,7 @@ export function viewFor(
     submissions: submissionsFor(state, role, teamId),
     scoring: state.scoring,
     sideQuests: state.sideQuests ?? [],
-    questionBank: role === 'host' || role === 'organiser' ? questionBankSummary(state) : null,
+    questionBank: role === 'host' ? questionBankSummary(state) : null,
     standings: rank(standingsPool(state, allRooms))
       .map((row, i) => ({ ...row, eventRank: i + 1 }))
       .filter((row) => row.roomId === state.id)
@@ -277,7 +277,7 @@ export function viewFor(
 
 function changeRequestFor(state: RoomState, role: Role): string | null {
   const text = state.changeRequest ?? DEFAULT_CHANGE_REQUEST;
-  if (role === 'host' || role === 'organiser' || role === 'judge') return text;
+  if (role === 'host' || role === 'judge') return text;
   const revealed = state.stage === 'CHANGE' && !state.settings.practice;
   return revealed ? text : null;
 }
@@ -308,7 +308,7 @@ function standingsPool(state: RoomState, allRooms: RoomState[]): RoomState[] {
 }
 
 function tradesFor(state: RoomState, role: Role, teamId: TeamId | undefined): RoomState['trades'] {
-  if (role === 'host' || role === 'organiser') return state.trades;
+  if (role === 'host') return state.trades;
   if (role === 'team' && teamId) {
     return state.trades.filter((t) => t.broadcast || t.fromTeamId === teamId || t.toTeamId === teamId);
   }
@@ -317,7 +317,7 @@ function tradesFor(state: RoomState, role: Role, teamId: TeamId | undefined): Ro
 
 function submissionsFor(state: RoomState, role: Role, teamId: TeamId | undefined): Submission[] {
   const all = Object.values(state.submissions);
-  if (role === 'judge' || role === 'host' || role === 'organiser') return all;
+  if (role === 'judge' || role === 'host') return all;
   if (!teamId) return [];
   return all.filter((submission) => submission.teamId === teamId);
 }

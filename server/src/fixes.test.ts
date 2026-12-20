@@ -51,7 +51,6 @@ beforeAll(async () => {
   rooms = new RoomManager({ store });
   rooms.create({ id: 'A', eventId: 'E', name: 'Room A', seed: 'fixes', questions: buildQuestions() });
   registerCredential(store, 'host', 'host-code', 'A');
-  registerCredential(store, 'organiser', 'org-code');
   rooms.create({ id: 'P', eventId: 'E', name: 'Practice', seed: 'p', questions: buildQuestions(), settings: { practice: true, maxRounds: 3 } });
   registerCredential(store, 'host', 'host-code', 'P');
   for (const teamId of ['P1', 'P2']) registerCredential(store, 'team', '1234', 'P', teamId);
@@ -143,11 +142,8 @@ describe('server fixes', () => {
     expect(host.view!.room.stage).toBe('CHANGE');
   });
 
-  it('lets the host restart a finished game, and leaves room size to the organiser', async () => {
-    expect((await send(host, { type: 'SET_MAX_TEAMS', maxTeams: 8 })).error?.code).toBe('FORBIDDEN');
-    const organiser = await open({ role: 'organiser', roomId: 'A', secret: 'org-code' });
-    expect(organiser.reply.ok).toBe(true);
-    expect((await send(organiser, { type: 'SET_MAX_TEAMS', maxTeams: 8 })).ok).toBe(true);
+  it('lets the host set room size and restart a finished game', async () => {
+    expect((await send(host, { type: 'SET_MAX_TEAMS', maxTeams: 8 })).ok).toBe(true);
 
     // Restarting a game that has already been played must say so.
     expect((await send(host, { type: 'START_PLAY' })).ok).toBe(false);
@@ -195,31 +191,29 @@ describe('server fixes', () => {
     expect(allRanks).toEqual(allRanks.map((_, i) => i + 1));
   });
 
-  it('lets only the organiser load a question bank, and never mid-game', async () => {
+  it('lets the host load a question bank, and never mid-game', async () => {
     rooms.create({ id: 'Q', eventId: 'E', name: 'Room Q', seed: 'q', questions: [] });
     registerCredential(store, 'host', 'host-code', 'Q');
     const hostQ = await open({ role: 'host', roomId: 'Q', secret: 'host-code' });
-    const organiser = await open({ role: 'organiser', roomId: 'Q', secret: 'org-code' });
     const bank = buildQuestions().map((q) => ({ ...q, room: 'Q' }));
 
     await settle();
-    expect(organiser.view!.questionBank!.buy).toBe(0);
-    expect(organiser.view!.questionBank!.warnings.length).toBeGreaterThan(0);
+    expect(hostQ.view!.questionBank!.buy).toBe(0);
+    expect(hostQ.view!.questionBank!.warnings.length).toBeGreaterThan(0);
 
-    expect((await send(hostQ, { type: 'LOAD_QUESTIONS', questions: bank })).error?.code).toBe('FORBIDDEN');
     const broken = [{ id: 'x', type: 'buy', text: 'No options' }];
-    expect((await send(organiser, { type: 'LOAD_QUESTIONS', questions: broken })).error?.code).toBe('INVALID_INPUT');
+    expect((await send(hostQ, { type: 'LOAD_QUESTIONS', questions: broken })).error?.code).toBe('INVALID_INPUT');
 
-    expect((await send(organiser, { type: 'LOAD_QUESTIONS', questions: bank })).ok).toBe(true);
+    expect((await send(hostQ, { type: 'LOAD_QUESTIONS', questions: bank })).ok).toBe(true);
     await settle();
-    expect(organiser.view!.questionBank!.buy).toBeGreaterThanOrEqual(28 * 3);
-    expect(organiser.view!.questionBank!.warnings).toEqual([]);
-    // Teams never receive the bank.
+    expect(hostQ.view!.questionBank!.buy).toBeGreaterThanOrEqual(28 * 3);
+    expect(hostQ.view!.questionBank!.warnings).toEqual([]);
+    // Hosts never receive the raw answer field.
     expect(JSON.stringify(hostQ.view)).not.toContain('"answer"');
 
     for (const teamId of ['T1', 'T2']) await send(hostQ, { type: 'ADD_TEAM', teamId, name: teamId });
     expect((await send(hostQ, { type: 'START_PLAY' })).ok).toBe(true);
-    expect((await send(organiser, { type: 'LOAD_QUESTIONS', questions: bank })).error?.code).toBe('WRONG_STAGE');
+    expect((await send(hostQ, { type: 'LOAD_QUESTIONS', questions: bank })).error?.code).toBe('WRONG_STAGE');
   });
 
   it('keeps the change request from teams until the board game ends', async () => {
