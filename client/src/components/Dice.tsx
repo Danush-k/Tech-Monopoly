@@ -102,7 +102,7 @@ export function Dice({
     duration: number;
     idleTime: number;
     dice: [DiePhysics, DiePhysics] | null;
-  }>({ active: false, elapsed: 0, duration: 1.55, idleTime: 0, dice: null });
+  }>({ active: false, elapsed: 0, duration: 2.2, idleTime: 0, dice: null });
 
   const d0 = dice?.[0] ?? null;
   const d1 = dice?.[1] ?? null;
@@ -224,7 +224,7 @@ export function Dice({
 
     let raf = 0;
     let last = performance.now();
-    const gravity = -24;
+    const gravity = -18;
 
     const frame = (now: number): void => {
       const dt = Math.min(0.033, (now - last) / 1000);
@@ -254,16 +254,16 @@ export function Dice({
           die.pos.x = THREE.MathUtils.lerp(die.pos.x + die.vel.x * dt, die.baseX, easeOut * 0.18 + t * 0.12);
           die.pos.z = THREE.MathUtils.lerp(die.pos.z + die.vel.z * dt, die.baseZ, easeOut * 0.18 + t * 0.12);
 
-          // Tumble dynamically for 72% of the throw, then slerp smoothly onto exact server target face
-          if (t < 0.72) {
-            const spinScale = 1 - t * 0.35;
+          // Tumble dynamically for 76% of the throw, then slerp smoothly onto exact server target face
+          if (t < 0.76) {
+            const spinScale = 1 - t * 0.4;
             const spinDelta = new THREE.Quaternion().setFromEuler(
               new THREE.Euler(die.angVel.x * spinScale * dt, die.angVel.y * spinScale * dt, die.angVel.z * spinScale * dt),
             );
             die.mesh.quaternion.premultiply(spinDelta).normalize();
             die.startQuat.copy(die.mesh.quaternion);
           } else {
-            const settleT = Math.min(1, (t - 0.72) / 0.28);
+            const settleT = Math.min(1, (t - 0.76) / 0.24);
             const smooth = settleT * settleT * (3 - 2 * settleT);
             die.mesh.quaternion.copy(die.startQuat).slerp(die.endQuat, smooth);
           }
@@ -323,15 +323,15 @@ export function Dice({
     const anim = animRef.current;
     if (anim.dice) {
       const [left, right] = anim.dice;
-      left.pos.set(-1.1, 0.28, 0.25);
-      left.vel.set(0.65, 5.2, -0.55);
-      left.angVel.set(20, 16, 13);
+      left.pos.set(-1.15, 0.32, 0.26);
+      left.vel.set(0.55, 5.0, -0.45);
+      left.angVel.set(15, 12, 10);
       left.bounced = 0;
       left.endQuat.copy(targetQuaternion(d0, -0.22 + (Math.random() - 0.5) * 0.25));
 
-      right.pos.set(1.1, 0.32, -0.25);
-      right.vel.set(-0.65, 5.6, 0.55);
-      right.angVel.set(-17, 19, -15);
+      right.pos.set(1.15, 0.36, -0.26);
+      right.vel.set(-0.55, 5.4, 0.45);
+      right.angVel.set(-13, 14, -12);
       right.bounced = 0;
       right.endQuat.copy(targetQuaternion(d1, 0.26 + (Math.random() - 0.5) * 0.25));
 
@@ -343,11 +343,11 @@ export function Dice({
       setRolling(false);
       setSettled(true);
       playDiceLand();
-    }, 1550);
+    }, 2200);
 
     const confirmTimer = setTimeout(() => {
       playConfirm();
-    }, 1640);
+    }, 2320);
 
     return () => {
       clearTimeout(landTimer);

@@ -50,7 +50,7 @@ describe('buying an unowned component', () => {
     const h = harness();
     landOn(h, 'A', 11);
     h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
-    h.advance(PHASE_SECONDS.buyOrPass + 5);
+    h.advance(PHASE_SECONDS.buyOrPass + MAX_MOVE_ALLOWANCE_SECONDS + 1);
     expect(h.state.auction).not.toBeNull();
   });
 

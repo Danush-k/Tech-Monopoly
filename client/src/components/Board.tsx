@@ -141,10 +141,18 @@ function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
 
+const DICE_WAIT_MS = 3100; // 2.2s dice roll + 0.9s read beat before token starts hopping
+const HOP_MS = 520;
+const STEP_PAUSE_MS = 60;
+const LAND_HOLD_MS = 1400;
+const LAND_HIGHLIGHT_MS = 3200;
+
 interface TokenMotion {
   settledPos: number;
   queue: number[];
   hop: { from: number; to: number; fromRest: boolean; start: number; duration: number } | null;
+  nextHopAt?: number;
+  stepFromRest?: boolean;
 }
 
 export const Board = memo(function Board({
@@ -165,10 +173,26 @@ export const Board = memo(function Board({
   const motionRef = useRef<Record<string, TokenMotion>>({});
   const wasMovingRef = useRef(false);
   const landHoldUntilRef = useRef(0);
+  const diceHoldUntilRef = useRef(0);
+  const prevDiceKeyRef = useRef<string | null>(null);
   const onMovingChangeRef = useRef(onMovingChange);
   onMovingChangeRef.current = onMovingChange;
   const diceRollingRef = useRef(diceRolling);
   diceRollingRef.current = diceRolling;
+
+  // Latch the dice hold synchronously on the very first render that receives a new roll
+  // so the rAF loop can never start hopping a frame before React finishes effects.
+  const currentDiceKey = view.turn?.dice
+    ? `${view.turn.round}-${view.turn.teamId}-${view.turn.bonusRollUsed ? 1 : 0}-${view.turn.dice[0]}-${view.turn.dice[1]}`
+    : '';
+  if (prevDiceKeyRef.current === null) {
+    prevDiceKeyRef.current = currentDiceKey;
+  } else if (currentDiceKey && currentDiceKey !== prevDiceKeyRef.current) {
+    prevDiceKeyRef.current = currentDiceKey;
+    diceHoldUntilRef.current = performance.now() + DICE_WAIT_MS;
+  } else {
+    prevDiceKeyRef.current = currentDiceKey;
+  }
   const prevOwnersRef = useRef<Record<number, string | null>>({});
   const [landedTile, setLandedTile] = useState<number | null>(null);
   const [newlyPurchasedTile, setNewlyPurchasedTile] = useState<number | null>(null);
@@ -243,8 +267,10 @@ export const Board = memo(function Board({
         existing.settledPos = team.position;
         existing.queue = [];
         existing.hop = null;
+        existing.stepFromRest = true;
+        existing.nextHopAt = 0;
         setLandedTile(team.position);
-        setTimeout(() => setLandedTile((cur) => (cur === team.position ? null : cur)), 2500);
+        setTimeout(() => setLandedTile((cur) => (cur === team.position ? null : cur)), LAND_HIGHLIGHT_MS);
       } else {
         for (let step = 1; step <= dist; step++) {
           existing.queue.push((lastPlanned + step) % BOARD_SIZE);
@@ -279,12 +305,11 @@ export const Board = memo(function Board({
   // 60 FPS rAF loop driving GPU transforms directly without React re-renders.
   useEffect(() => {
     let raf = 0;
-    const HOP_MS = 360;
-    const LAND_HOLD_MS = 850;
 
     const frame = (now: number): void => {
       const centers = tileCentersRef.current;
       if (centers.length === BOARD_SIZE) {
+        const waitingForDice = diceRollingRef.current || now < diceHoldUntilRef.current;
         // Compute resting slots per tile for non-overlapping formation.
         const byTile = new Map<number, string[]>();
         for (const team of activeTeams) {
@@ -298,13 +323,15 @@ export const Board = memo(function Board({
         for (const team of activeTeams) {
           let m = motionRef.current[team.id];
           if (!m) {
-            m = { settledPos: team.position, queue: [], hop: null };
+            m = { settledPos: team.position, queue: [], hop: null, stepFromRest: true, nextHopAt: 0 };
             motionRef.current[team.id] = m;
           }
 
-          if (!m.hop && m.queue.length > 0 && !diceRollingRef.current) {
+          if (!m.hop && m.queue.length > 0 && !waitingForDice && now >= (m.nextHopAt ?? 0)) {
             const nextTile = m.queue.shift()!;
-            m.hop = { from: m.settledPos, to: nextTile, fromRest: true, start: now, duration: HOP_MS };
+            const fromRest = m.stepFromRest ?? true;
+            m.hop = { from: m.settledPos, to: nextTile, fromRest, start: now, duration: HOP_MS };
+            m.stepFromRest = false;
           }
 
           let x = 0;
@@ -332,39 +359,45 @@ export const Board = memo(function Board({
             x = startX + (endX - startX) * t;
             y = startY + (endY - startY) * t;
             const arc = Math.sin(rawT * Math.PI);
-            arcY = -arc * 12;
+            arcY = -arc * 15;
             const dx = endX - startX;
-            tiltDeg = arc * (dx >= 0 ? 7 : -7);
-            shadowScale = 1 - arc * 0.28;
-            shadowOpacity = 0.48 - arc * 0.22;
+            tiltDeg = arc * (dx >= 0 ? 8 : -8);
+            shadowScale = 1 - arc * 0.3;
+            shadowOpacity = 0.48 - arc * 0.24;
 
             if (rawT >= 1) {
               m.settledPos = m.hop.to;
               m.hop = null;
               if (m.queue.length > 0) {
                 playTokenStep();
-                const nextTile = m.queue.shift()!;
-                m.hop = { from: m.settledPos, to: nextTile, fromRest: false, start: now, duration: HOP_MS };
+                m.nextHopAt = now + STEP_PAUSE_MS;
               } else {
                 playTokenLand();
+                m.stepFromRest = true;
+                m.nextHopAt = 0;
                 const landed = m.settledPos;
                 landHoldUntilRef.current = now + LAND_HOLD_MS;
                 setLandedTile(landed);
-                setTimeout(() => setLandedTile((cur) => (cur === landed ? null : cur)), 2500);
+                setTimeout(() => setLandedTile((cur) => (cur === landed ? null : cur)), LAND_HIGHLIGHT_MS);
               }
             }
           } else {
             const c = centers[m.settledPos] ?? { x: 0, y: 0, restX: 0, restY: 0, edge: 'corner' as const };
             const slotGroup = byTile.get(m.settledPos) ?? [team.id];
             const [ox, oy] = slotOffset(slotGroup.indexOf(team.id), slotGroup.length, c.edge, edgePinsInsideRef.current);
-            x = c.restX + ox;
-            y = c.restY + oy;
+            if (!m.stepFromRest && m.queue.length > 0) {
+              x = c.x;
+              y = c.y;
+            } else {
+              x = c.restX + ox;
+              y = c.restY + oy;
+            }
           }
 
           const pieceEl = pieceRefs.current[team.id];
           if (pieceEl) {
             pieceEl.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + arcY).toFixed(1)}px, 0) translate(-50%, -50%) rotate(${tiltDeg.toFixed(1)}deg)`;
-            const settledEdge = !m.hop && edgePinsInsideRef.current ? (centers[m.settledPos]?.edge ?? 'corner') : 'corner';
+            const settledEdge = !m.hop && m.queue.length === 0 && edgePinsInsideRef.current ? (centers[m.settledPos]?.edge ?? 'corner') : 'corner';
             const nextAttr = settledEdge === 'corner' ? '' : settledEdge;
             if (pieceEl.dataset.pointer !== nextAttr) {
               if (nextAttr) pieceEl.dataset.pointer = nextAttr;
@@ -381,7 +414,9 @@ export const Board = memo(function Board({
           activeTeams.some((t) => {
             const m = motionRef.current[t.id];
             return Boolean(m && (m.hop !== null || m.queue.length > 0));
-          }) || now < landHoldUntilRef.current;
+          }) ||
+          now < landHoldUntilRef.current ||
+          now < diceHoldUntilRef.current;
         if (anyMoving !== wasMovingRef.current) {
           wasMovingRef.current = anyMoving;
           onMovingChangeRef.current?.(anyMoving);

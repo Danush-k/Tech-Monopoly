@@ -128,10 +128,17 @@ export function App(): JSX.Element {
   const seenLogRef = useRef(0);
   const logSeededRef = useRef(false);
 
+  const DICE_WAIT_MS = 3100; // 2.2s 3D dice roll + 0.9s read beat before locator moves
+
   const [rollSeq, setRollSeq] = useState(0);
   const [diceRolling, setDiceRolling] = useState(false);
   const [tokenMoving, setTokenMoving] = useState(false);
   const interactionBlocked = diceRolling || tokenMoving;
+  const rawTurnDice = view?.turn?.dice ?? null;
+  const turnDiceKey = view?.turn && rawTurnDice
+    ? `${view.turn.round}-${view.turn.teamId}-${view.turn.bonusRollUsed ? 1 : 0}-${rawTurnDice[0]}-${rawTurnDice[1]}`
+    : '';
+  const prevTurnDiceKeyRef = useRef<string | null>(null);
   const [enteringGame, setEnteringGame] = useState(false);
   const hadSessionRef = useRef(Boolean(session));
   const [tipIndex] = useState(() => Math.floor(Math.random() * GAME_TIPS.length));
@@ -172,10 +179,25 @@ export function App(): JSX.Element {
   }, [session]);
 
   useEffect(() => {
+    if (!view) return;
+    if (prevTurnDiceKeyRef.current === null) {
+      prevTurnDiceKeyRef.current = turnDiceKey;
+      return;
+    }
+    if (turnDiceKey && turnDiceKey !== prevTurnDiceKeyRef.current) {
+      prevTurnDiceKeyRef.current = turnDiceKey;
+      setDiceRolling(true);
+      const id = setTimeout(() => setDiceRolling(false), DICE_WAIT_MS);
+      return () => clearTimeout(id);
+    }
+    prevTurnDiceKeyRef.current = turnDiceKey;
+  }, [Boolean(view), turnDiceKey]);
+
+  useEffect(() => {
     if (rollSeq === 0) return;
     setDiceRolling(true);
-    // Keep locator waiting until the 1.55s 3D dice roll settles plus a short read beat.
-    const id = setTimeout(() => setDiceRolling(false), 1850);
+    // Keep locator waiting until the 2.2s 3D dice roll settles plus a 0.9s read beat.
+    const id = setTimeout(() => setDiceRolling(false), DICE_WAIT_MS);
     return () => clearTimeout(id);
   }, [rollSeq]);
 
@@ -666,7 +688,7 @@ export function App(): JSX.Element {
           {turn ? (
             <Dice
               dice={turn.dice}
-              rollKey={`${turn.round}-${turn.teamId}-${turn.bonusRollUsed ? 1 : 0}-${rollSeq}-${turn.dice?.[0] ?? 0}-${turn.dice?.[1] ?? 0}`}
+              rollKey={turnDiceKey || `${turn.round}-${turn.teamId}-${rollSeq}`}
               isMine={myTurn}
             />
           ) : (
