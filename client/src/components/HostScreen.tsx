@@ -125,6 +125,15 @@ export function HostScreen({
                 Start play
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                playUiClick();
+                document.getElementById('ownership-ledger')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            >
+              Property log
+            </button>
             {view.room.paused ? (
               <button
                 type="button"

@@ -49,7 +49,7 @@ export function OwnershipPanel({ view }: { view: ClientView }): JSX.Element {
   }, [view.properties, maxHolders, filter]);
 
   return (
-    <div className="panel ownership-ledger">
+    <div id="ownership-ledger" className="panel ownership-ledger">
       <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         <div>
           <h2 style={{ margin: 0 }}>Component Ownership Ledger</h2>

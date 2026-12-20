@@ -111,6 +111,64 @@ button.btn-counter:hover:not(:disabled) {
   color: #eef9ff;
 }
 
+.host-log-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+
+.host-log-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.host-log-pill.active {
+  background: rgba(242, 180, 65, 0.16);
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.host-log-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.host-log-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.host-log-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.modal.full-ledger-modal {
+  width: min(1040px, 94vw);
+  max-width: min(1040px, 94vw);
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
 input,
 textarea,
 select {

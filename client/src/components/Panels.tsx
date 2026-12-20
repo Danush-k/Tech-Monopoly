@@ -16,6 +16,7 @@ import type { ClientView } from '../useGame.js';
 import { teamColour, teamInitials } from './Board.js';
 import { CoinIcon, Coins } from './CoinIcon.js';
 import { ComponentLogo } from './ComponentLogo.js';
+import { OwnershipPanel } from './OwnershipPanel.js';
 import { TeamQuests } from './SideQuests.js';
 
 /** Room chat, shown in the left drawer. */
@@ -206,6 +207,15 @@ export function RightPanel({
   const [volume, setVolumeState] = useState(getVolume);
   const [bgTheme, setBgTheme] = useState(getSavedBgTheme);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [hostLogTeam, setHostLogTeam] = useState<string>('ALL');
+  const [showFullLedger, setShowFullLedger] = useState(false);
+  const isHost = role === 'host';
+  const orderedTeams = (() => {
+    const orderIndex = new Map(view.turnOrder.map((id, i) => [id, i]));
+    return view.teams
+      .filter((t) => t.status !== 'removed')
+      .sort((a, b) => (orderIndex.get(a.id) ?? a.order) - (orderIndex.get(b.id) ?? b.order) || a.order - b.order);
+  })();
 
   const ownedCounts = new Map<string, number>();
   for (const prop of Object.values(view.properties)) {
@@ -312,6 +322,180 @@ export function RightPanel({
           {me.cards.length > 0 && (
             <p className="muted sidebar-empty">Cards: {me.cards.map(cardLabel).join(', ')}</p>
           )}
+        </div>
+      )}
+
+      {!me && isHost && (
+        <div className="panel sidebar-section host-prop-log">
+          <div className="row" style={{ gap: 6 }}>
+            <h2 style={{ margin: 0 }}>Property log</h2>
+            <button
+              type="button"
+              style={{ padding: '2px 8px', fontSize: 11 }}
+              onClick={() => {
+                playUiSelect();
+                setShowFullLedger(true);
+              }}
+            >
+              Full ledger
+            </button>
+          </div>
+          {orderedTeams.length === 0 ? (
+            <p className="muted sidebar-empty">No active teams yet.</p>
+          ) : (
+            <>
+              <div className="host-log-pills" role="tablist" aria-label="Filter property log by team">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={hostLogTeam === 'ALL'}
+                  className={`host-log-pill${hostLogTeam === 'ALL' ? ' active' : ''}`}
+                  onClick={() => {
+                    playUiSelect();
+                    setHostLogTeam('ALL');
+                  }}
+                >
+                  All
+                </button>
+                {orderedTeams.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={hostLogTeam === t.id}
+                    className={`host-log-pill${hostLogTeam === t.id ? ' active' : ''}`}
+                    onClick={() => {
+                      playUiSelect();
+                      setHostLogTeam(t.id);
+                    }}
+                  >
+                    <span
+                      className="host-log-dot"
+                      style={{ background: teamColour(t.order, t.id) }}
+                      aria-hidden="true"
+                    />
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+              <div className="host-log-body">
+                {orderedTeams
+                  .filter((t) => hostLogTeam === 'ALL' || hostLogTeam === t.id)
+                  .map((team) => {
+                    const current = Object.values(view.properties).filter((p) => p.ownerId === team.id);
+                    const past = Object.values(view.properties).filter((p) => {
+                      if (p.ownerId === team.id) return false;
+                      return (p.ownerHistory ?? []).some((h) => h.teamId === team.id);
+                    });
+                    return (
+                      <div key={team.id} className="host-log-team">
+                        {hostLogTeam === 'ALL' && (
+                          <div className="host-log-team-head">
+                            <span className="row" style={{ gap: 5, justifyContent: 'flex-start' }}>
+                              <span
+                                className="team-badge"
+                                style={{ background: teamColour(team.order, team.id), width: 17, height: 17, fontSize: 9 }}
+                              >
+                                {teamInitials(team.name)}
+                              </span>
+                              <strong>{team.name}</strong>
+                            </span>
+                            <span className="muted" style={{ fontSize: 10.5 }}>
+                              {current.length} held{past.length > 0 ? ` · ${past.length} traded` : ''}
+                            </span>
+                          </div>
+                        )}
+                        {current.length === 0 && past.length === 0 ? (
+                          <p className="muted" style={{ fontSize: 11.5, margin: '2px 0 4px' }}>
+                            No properties held yet.
+                          </p>
+                        ) : (
+                          <div className="owned-list">
+                            {current.map((property) => {
+                              const component = componentAt(property.index);
+                              if (!component) return null;
+                              const history = property.ownerHistory ?? [];
+                              const used = property.holdersUsed ?? history.length;
+                              const maxed = used >= maxHolders;
+                              const timesHeld = history.filter((h) => h.teamId === team.id).length;
+                              return (
+                                <button
+                                  key={property.index}
+                                  type="button"
+                                  className={`owned-item side-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}
+                                  title={`Inspect ${component.name} (${used}/${maxHolders} holders)`}
+                                  onClick={() => onSelectTile?.(property.index)}
+                                >
+                                  <span className="owned-logo" aria-hidden="true">
+                                    <ComponentLogo index={property.index} size={16} />
+                                  </span>
+                                  <span className="owned-name">{component.name}</span>
+                                  {timesHeld > 1 && <span className="tier-badge">{timesHeld}×</span>}
+                                  {property.mortgaged && <span className="owned-mortgaged-tag">M</span>}
+                                  <span className={`tier-badge${maxed ? ' locked-for-trade' : ' trade-count-badge'}`}>
+                                    {maxed ? `🔒 ${used}/${maxHolders}` : `${used}/${maxHolders}`}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                            {past.length > 0 && (
+                              <div className="owned-past-divider">
+                                <span>Previously held</span>
+                              </div>
+                            )}
+                            {past.map((property) => {
+                              const component = componentAt(property.index);
+                              if (!component) return null;
+                              const used = property.holdersUsed ?? (property.ownerHistory?.length ?? 0);
+                              const maxed = used >= maxHolders;
+                              const nextOwner = property.ownerId ? nameOf(view, property.ownerId) : 'Bank';
+                              return (
+                                <button
+                                  key={`past-${team.id}-${property.index}`}
+                                  type="button"
+                                  className={`owned-item side-${component.side} is-past`}
+                                  title={`Previously held by ${team.name} — now ${nextOwner} (${used}/${maxHolders})`}
+                                  onClick={() => onSelectTile?.(property.index)}
+                                >
+                                  <span className="owned-logo" aria-hidden="true">
+                                    <ComponentLogo index={property.index} size={16} />
+                                  </span>
+                                  <span className="owned-name">{component.name}</span>
+                                  <span className="owned-past-tag">→ {property.ownerId ? teamInitials(nextOwner) : 'Bank'}</span>
+                                  <span className={`tier-badge${maxed ? ' locked-for-trade' : ' trade-count-badge'}`}>
+                                    {used}/{maxHolders}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {showFullLedger && (
+        <div className="backdrop" onClick={() => setShowFullLedger(false)}>
+          <div
+            className="modal full-ledger-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Component Ownership Ledger"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="row" style={{ marginBottom: 10 }}>
+              <span className="muted" style={{ fontSize: 12 }}>Host view · All teams &amp; all 28 components</span>
+              <button type="button" onClick={() => setShowFullLedger(false)}>
+                Close
+              </button>
+            </div>
+            <OwnershipPanel view={view} />
+          </div>
         </div>
       )}
 
