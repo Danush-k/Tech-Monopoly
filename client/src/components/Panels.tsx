@@ -605,15 +605,20 @@ function TeamsPanel({
     };
   }, []);
 
-  // Ranked by net worth (cash plus components), so the panel doubles as the leaderboard.
-  const worth = new Map(view.standings.map((row) => [row.teamId, row.netWorth]));
+  // Fixed circular turn order (1 -> 2 -> 3 -> 1 -> 2 -> 3), never reshuffling mid-game.
+  const orderIndex = new Map(view.turnOrder.map((id, i) => [id, i]));
   const activeTeams = [...view.teams]
     .filter((t) => t.status !== 'removed')
-    .sort((a, b) => (worth.get(b.id) ?? b.cash) - (worth.get(a.id) ?? a.cash) || a.order - b.order);
+    .sort((a, b) => (orderIndex.get(a.id) ?? a.order) - (orderIndex.get(b.id) ?? b.order) || a.order - b.order);
 
   return (
     <div className="panel">
-      <h2>Standings</h2>
+      <div className="row" style={{ marginBottom: 4 }}>
+        <h2 style={{ margin: 0 }}>Standings</h2>
+        <span className="muted" style={{ fontSize: 10, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+          Turn order
+        </span>
+      </div>
       <div className="stack teams-stack" style={{ gap: 2 }}>
         {activeTeams.map((team) => {
           const delta = deltas[team.id];

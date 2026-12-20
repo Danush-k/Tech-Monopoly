@@ -37,6 +37,7 @@ import {
   PRODUCT_PLAN_MAX_LENGTH,
   STAGE_ORDER,
   TRADE_OFFER_SECONDS,
+  TURN_BUDGET_SECONDS,
   UPGRADE_MAX_LEVEL,
   auctionOpeningBid,
   upgradeCost,
@@ -113,6 +114,7 @@ import {
   applyMarketShift,
   beginTurn,
   canStartRound,
+  mustRollAgain,
   nextTeamInRound,
   playElapsedMs,
   setPhase,
@@ -278,6 +280,9 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return hackathonAnswer(s, c.teamId, c.option, now, rng, ev);
     case 'END_TURN':
       requirePhase(s, c.teamId, 'TURN_END');
+      if (mustRollAgain(s.turn)) {
+        fail('MUST_ROLL_AGAIN', 'You rolled doubles — you must roll again');
+      }
       return endTurn(s, now, rng, ev);
     case 'MORTGAGE':
       return mortgageCommand(s, c.teamId, c.index, now, ev);
@@ -705,19 +710,13 @@ function rollDice(rng: Rng): [number, number] {
 
 function roll(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
   let turn = s.turn;
-  if (
-    turn &&
-    turn.teamId === teamId &&
-    turn.phase === 'TURN_END' &&
-    turn.dice &&
-    turn.dice[0] === turn.dice[1] &&
-    !turn.bonusRollUsed
-  ) {
+  if (turn && turn.teamId === teamId && mustRollAgain(turn)) {
     turn.bonusRollUsed = true;
     turn.rerolled = false;
     turn.resolve = null;
     turn.pendingCard = null;
     turn.phase = 'ROLL';
+    turn.deadline = now + TURN_BUDGET_SECONDS * 1000;
   } else {
     turn = requirePhase(s, teamId, 'ROLL');
   }
@@ -2153,6 +2152,7 @@ function tick(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): void {
       return openTurnEnd(s, now, rng, ev);
     }
     case 'TURN_END':
+      if (mustRollAgain(turn)) return roll(s, turn.teamId, now, rng, ev);
       return endTurn(s, now, rng, ev);
     case 'RESOLVE':
       return resolveTimeout(s, now, rng, ev);

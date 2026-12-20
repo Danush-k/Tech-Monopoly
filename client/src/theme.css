@@ -92,6 +92,25 @@ button.danger {
   color: #ffd9d1;
 }
 
+button.danger:hover:not(:disabled) {
+  background: #522926;
+  border-color: #f87171;
+  color: #fff1ee;
+}
+
+button.btn-counter {
+  background: #173046;
+  border-color: #38bdf8;
+  color: #ccefff;
+  font-weight: 600;
+}
+
+button.btn-counter:hover:not(:disabled) {
+  background: #1f4463;
+  border-color: #7dd3fc;
+  color: #eef9ff;
+}
+
 input,
 textarea,
 select {

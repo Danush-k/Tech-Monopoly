@@ -459,9 +459,9 @@ describe('component holder and trade limit', () => {
 
   it('records ordered ownerHistory for buy, trade, auction, preserves on removal, and clears on reset', () => {
     const h = harness({ teams: ['A', 'B', 'C'] });
-    // Buy tile 1 as A
-    h.state.teams['A']!.position = 39;
-    h.dice(1, 1);
+    // Buy tile 1 as A (use non-doubles roll 1,2 from tile 38 so END_TURN is valid)
+    h.state.teams['A']!.position = 38;
+    h.dice(1, 2);
     h.run({ type: 'ROLL', teamId: 'A' });
     h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
     h.run({ type: 'BUY', teamId: 'A' });

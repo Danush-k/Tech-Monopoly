@@ -67,7 +67,9 @@ describe('corners', () => {
 
   it('never holds a team at Debug Jail', () => {
     const h = harness();
-    landOn(h, 'A', 10);
+    h.state.teams['A']!.position = 7;
+    h.dice(1, 2);
+    h.run({ type: 'ROLL', teamId: 'A' });
     h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
     h.run({ type: 'END_TURN', teamId: 'A' });
     expect(h.state.turn!.teamId).toBe('B');

@@ -533,6 +533,7 @@ export function TradeInbox({
                     {onCounter && (
                       <button
                         type="button"
+                        className="btn-counter"
                         onClick={() => {
                           playUiOpen();
                           onClose();
@@ -544,6 +545,7 @@ export function TradeInbox({
                     )}
                     <button
                       type="button"
+                      className="danger"
                       onClick={() => {
                         playCancel();
                         void send({ type: 'REJECT_TRADE', teamId: me.id, threadId: trade.id });
@@ -568,6 +570,7 @@ export function TradeInbox({
                 {trade.fromTeamId === me.id && (
                   <button
                     type="button"
+                    className="danger"
                     onClick={() => {
                       playCancel();
                       void send({ type: 'CANCEL_TRADE', teamId: me.id, threadId: trade.id });

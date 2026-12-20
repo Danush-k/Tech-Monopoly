@@ -54,9 +54,67 @@ describe('movement', () => {
     h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
     h.advance(PHASE_SECONDS.auction + 1);
     expect(h.state.turn?.phase).toBe('TURN_END');
+    expect(h.tryRun({ type: 'END_TURN', teamId: 'A' })).toBe('MUST_ROLL_AGAIN');
+    const prevDeadline = h.state.turn!.deadline;
     h.run({ type: 'ROLL', teamId: 'A' });
     expect(h.state.turn?.teamId).toBe('A');
     expect(h.state.turn?.bonusRollUsed).toBe(true);
+    expect(h.state.turn!.deadline).toBeGreaterThanOrEqual(prevDeadline);
+  });
+
+  it('auto-rolls instead of ending turn when TURN_END times out after doubles (6,6 / 5,5 / 4,4)', () => {
+    const h = harness({ teams: ['A', 'B'] });
+    h.state.teams['A']!.position = 1; // + (6,6) = 13 (Form Validation, component)
+    h.dice(6, 6);
+    h.dice(2, 3);
+    h.run({ type: 'ROLL', teamId: 'A' });
+    // Advance past buy question/auction so turn reaches TURN_END still holding (6,6)
+    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
+    h.advance(PHASE_SECONDS.auction + MAX_MOVE_ALLOWANCE_SECONDS + 1);
+    expect(h.state.turn?.teamId).toBe('A');
+    expect(h.state.turn?.phase).toBe('TURN_END');
+    expect(h.tryRun({ type: 'END_TURN', teamId: 'A' })).toBe('MUST_ROLL_AGAIN');
+    // Timeout on TURN_END must auto-roll for A instead of passing to B
+    h.advance(PHASE_SECONDS.turnEnd + 60);
+    expect(h.state.turn?.teamId).toBe('A');
+    expect(h.state.turn?.bonusRollUsed).toBe(true);
+    expect(h.state.teams['A']!.position).toBe(18); // 13 + 5
+  });
+
+  it('preserves owned components and strict circular turn order across doubles and rounds', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    const seenOrder: string[] = [];
+    // Start at tile 1 -> (1,1) doubles lands on tile 3 (Student Profile, component) -> bonus (2,1) lands on tile 6 (Organiser Role, component)
+    h.state.teams['A']!.position = 1;
+    h.dice(1, 1);
+    h.dice(2, 1);
+    seenOrder.push(h.state.turn!.teamId);
+    h.run({ type: 'ROLL', teamId: 'A' });
+    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
+    h.advance(PHASE_SECONDS.auction + MAX_MOVE_ALLOWANCE_SECONDS + 1);
+    expect(h.tryRun({ type: 'END_TURN', teamId: 'A' })).toBe('MUST_ROLL_AGAIN');
+    h.run({ type: 'ROLL', teamId: 'A' });
+    h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
+    h.run({ type: 'BUY', teamId: 'A' });
+    expect(h.state.properties[6]!.ownerId).toBe('A');
+    h.run({ type: 'END_TURN', teamId: 'A' });
+
+    // B then C then back to A in strict circular order; A's component stays owned by A
+    for (let i = 0; i < 4; i++) {
+      const tid = h.state.turn!.teamId;
+      seenOrder.push(tid);
+      h.dice(1, 2);
+      h.run({ type: 'ROLL', teamId: tid });
+      for (let guard = 0; guard < 4 && h.state.turn?.phase === 'RESOLVE'; guard++) {
+        h.advance(PHASE_SECONDS.buyQuestion + MAX_MOVE_ALLOWANCE_SECONDS + 1);
+      }
+      if (h.state.turn?.phase === 'TURN_END') {
+        h.run({ type: 'END_TURN', teamId: tid });
+      }
+      expect(h.state.properties[6]!.ownerId).toBe('A');
+    }
+    expect(seenOrder).toEqual(['A', 'B', 'C', 'A', 'B']);
+    expect(h.state.turnOrder).toEqual(['A', 'B', 'C']);
   });
 });
 

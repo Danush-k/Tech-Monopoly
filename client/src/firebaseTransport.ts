@@ -97,7 +97,9 @@ class FirebaseSocketAdapter {
   private chatUnsub: Unsubscribe | null = null;
   private presenceUnsub: Unsubscribe | null = null;
   private tickTimer: number | null = null;
+  private tickInFlight = false;
   private watchdogTimer: number | null = null;
+  private watchdogInFlight = false;
   private lastWatchdogAt = 0;
   private latestState: RoomState | null = null;
   private allRoomsCache: RoomState[] = [];
@@ -190,10 +192,12 @@ class FirebaseSocketAdapter {
       window.clearInterval(this.tickTimer);
       this.tickTimer = null;
     }
+    this.tickInFlight = false;
     if (this.watchdogTimer !== null) {
       window.clearInterval(this.watchdogTimer);
       this.watchdogTimer = null;
     }
+    this.watchdogInFlight = false;
     this.lastWatchdogAt = 0;
     this.latestState = null;
     this.eventsSeq = 0;
@@ -294,29 +298,35 @@ class FirebaseSocketAdapter {
         if (!key || !payload || this.processedCmds.has(payload.commandId)) return;
         this.processedCmds.add(payload.commandId);
 
-        let state = this.latestState;
-        if (!state) {
-          const curSnap = await get(snapRef);
-          const curVal = curSnap.val() as { stateJson?: string } | null;
-          if (curVal?.stateJson) state = JSON.parse(curVal.stateJson) as RoomState;
-        }
-        if (!state) return;
-
-        const result = apply(state, payload.command, Date.now());
-        if (result.ok) {
-          this.latestState = result.state;
-          this.eventsSeq += 1;
-          await set(snapRef, {
-            stateJson: JSON.stringify(result.state),
-            eventsSeq: this.eventsSeq,
-            eventsJson: JSON.stringify(result.events),
-            updatedAt: Date.now(),
-          });
-        }
-        await set(ref(this.db, `rooms/${roomId}/acks/${payload.commandId}`), {
-          ok: result.ok,
-          ...(result.ok ? {} : { error: { code: result.error.code, message: result.error.message } }),
-        });
+        let ackPayload: { ok: boolean; error?: { code: string; message: string } } = {
+          ok: false,
+          error: { code: 'TX_ABORTED', message: 'Could not apply action, please try again' },
+        };
+        await runTransaction(
+          snapRef,
+          (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
+            if (!current?.stateJson) return current;
+            const curState = JSON.parse(current.stateJson) as RoomState;
+            const result = apply(curState, payload.command, Date.now());
+            if (!result.ok) {
+              ackPayload = {
+                ok: false,
+                error: { code: result.error.code, message: result.error.message },
+              };
+              return undefined;
+            }
+            ackPayload = { ok: true };
+            const nextSeq = (current.eventsSeq ?? this.eventsSeq) + (result.events.length > 0 ? 1 : 0);
+            return {
+              stateJson: JSON.stringify(result.state),
+              eventsSeq: nextSeq,
+              eventsJson: JSON.stringify(result.events),
+              updatedAt: Date.now(),
+            };
+          },
+          { applyLocally: false },
+        );
+        await set(ref(this.db, `rooms/${roomId}/acks/${payload.commandId}`), ackPayload);
         await remove(ref(this.db, `rooms/${roomId}/commands/${key}`));
       });
 
@@ -326,45 +336,58 @@ class FirebaseSocketAdapter {
         if (!key || !item || this.processedChats.has(key)) return;
         this.processedChats.add(key);
 
-        const state = this.latestState;
-        if (state) {
-          if (item.action === 'send' && item.text) {
-            const clean = sanitizeChat(item.text.trim().slice(0, 200));
-            if (clean) {
-              state.chat.push({
-                id: item.id,
-                roomId,
-                teamId: item.teamId ?? null,
-                authorName: item.authorName ?? 'Player',
-                text: clean,
-                at: item.at,
-                deleted: false,
-              });
-              if (state.chat.length > 100) state.chat.splice(0, state.chat.length - 100);
-              await set(snapRef, {
-                stateJson: JSON.stringify(state),
-                eventsSeq: this.eventsSeq,
-                eventsJson: '[]',
-                updatedAt: Date.now(),
-              });
-            }
-          } else if (item.action === 'delete' && item.msgId) {
-            const target = state.chat.find((m) => m.id === item.msgId);
-            if (target) {
-              target.deleted = true;
-              await set(snapRef, {
-                stateJson: JSON.stringify(state),
-                eventsSeq: this.eventsSeq,
-                eventsJson: '[]',
-                updatedAt: Date.now(),
-              });
-            }
+        if (item.action === 'send' && item.text) {
+          const clean = sanitizeChat(item.text.trim().slice(0, 200));
+          if (clean) {
+            await runTransaction(
+              snapRef,
+              (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
+                if (!current?.stateJson) return current;
+                const curState = JSON.parse(current.stateJson) as RoomState;
+                curState.chat.push({
+                  id: item.id,
+                  roomId,
+                  teamId: item.teamId ?? null,
+                  authorName: item.authorName ?? 'Player',
+                  text: clean,
+                  at: item.at,
+                  deleted: false,
+                });
+                if (curState.chat.length > 100) curState.chat.splice(0, curState.chat.length - 100);
+                return {
+                  stateJson: JSON.stringify(curState),
+                  eventsSeq: current.eventsSeq ?? this.eventsSeq,
+                  eventsJson: '[]',
+                  updatedAt: Date.now(),
+                };
+              },
+              { applyLocally: false },
+            );
           }
+        } else if (item.action === 'delete' && item.msgId) {
+          await runTransaction(
+            snapRef,
+            (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
+              if (!current?.stateJson) return current;
+              const curState = JSON.parse(current.stateJson) as RoomState;
+              const target = curState.chat.find((m) => m.id === item.msgId);
+              if (!target) return undefined;
+              target.deleted = true;
+              return {
+                stateJson: JSON.stringify(curState),
+                eventsSeq: current.eventsSeq ?? this.eventsSeq,
+                eventsJson: '[]',
+                updatedAt: Date.now(),
+              };
+            },
+            { applyLocally: false },
+          );
         }
         await remove(ref(this.db, `rooms/${roomId}/chatQueue/${key}`));
       });
 
       this.tickTimer = window.setInterval(() => {
+        if (this.tickInFlight) return;
         const state = this.latestState;
         if (!state || state.paused) return;
         const now = Date.now();
@@ -376,31 +399,42 @@ class FirebaseSocketAdapter {
           state.trades.some((t) => (t.status === 'open' || t.status === 'countered') && now >= t.deadline);
         if (!due) return;
 
-        const result = apply(state, { type: 'TICK' }, now);
-        if (!result.ok) return;
-        const next = result.state;
-        const changed =
-          result.events.length > 0 ||
-          next.stage !== state.stage ||
-          JSON.stringify(next.turn) !== JSON.stringify(state.turn) ||
-          JSON.stringify(next.auction) !== JSON.stringify(state.auction) ||
-          JSON.stringify(next.debts) !== JSON.stringify(state.debts) ||
-          JSON.stringify(next.hackathon) !== JSON.stringify(state.hackathon) ||
-          JSON.stringify(next.trades) !== JSON.stringify(state.trades);
-        if (changed) {
-          this.latestState = next;
-          if (result.events.length > 0) this.eventsSeq += 1;
-          void set(snapRef, {
-            stateJson: JSON.stringify(next),
-            eventsSeq: this.eventsSeq,
-            eventsJson: JSON.stringify(result.events),
-            updatedAt: Date.now(),
-          });
-        }
+        this.tickInFlight = true;
+        void runTransaction(
+          snapRef,
+          (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
+            if (!current?.stateJson) return current;
+            const curState = JSON.parse(current.stateJson) as RoomState;
+            if (curState.paused) return undefined;
+            const txNow = Date.now();
+            const result = apply(curState, { type: 'TICK' }, txNow);
+            if (!result.ok) return undefined;
+            const next = result.state;
+            const changed =
+              result.events.length > 0 ||
+              next.stage !== curState.stage ||
+              JSON.stringify(next.turn) !== JSON.stringify(curState.turn) ||
+              JSON.stringify(next.auction) !== JSON.stringify(curState.auction) ||
+              JSON.stringify(next.debts) !== JSON.stringify(curState.debts) ||
+              JSON.stringify(next.hackathon) !== JSON.stringify(curState.hackathon) ||
+              JSON.stringify(next.trades) !== JSON.stringify(curState.trades);
+            if (!changed) return undefined;
+            return {
+              stateJson: JSON.stringify(next),
+              eventsSeq: (current.eventsSeq ?? this.eventsSeq) + (result.events.length > 0 ? 1 : 0),
+              eventsJson: JSON.stringify(result.events),
+              updatedAt: txNow,
+            };
+          },
+          { applyLocally: false },
+        ).finally(() => {
+          this.tickInFlight = false;
+        });
       }, 300);
     } else {
       // Deadline watchdog: settles auctions/timers immediately at 0s even if Host tab is backgrounded.
       this.watchdogTimer = window.setInterval(() => {
+        if (this.watchdogInFlight) return;
         const state = this.latestState;
         if (!state || state.paused || state.stage !== 'PLAY') return;
         const now = Date.now();
@@ -415,28 +449,36 @@ class FirebaseSocketAdapter {
         if (overdueDeadline === null) return;
 
         this.lastWatchdogAt = now;
-        void runTransaction(snapRef, (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
-          const stateJson = current?.stateJson ?? (this.latestState ? JSON.stringify(this.latestState) : null);
-          if (!stateJson) return current;
-          const curState = JSON.parse(stateJson) as RoomState;
-          const tickRes = apply(curState, { type: 'TICK' }, Date.now());
-          if (!tickRes.ok) return undefined;
-          const next = tickRes.state;
-          const changed =
-            tickRes.events.length > 0 ||
-            next.stage !== curState.stage ||
-            JSON.stringify(next.turn) !== JSON.stringify(curState.turn) ||
-            JSON.stringify(next.auction) !== JSON.stringify(curState.auction) ||
-            JSON.stringify(next.debts) !== JSON.stringify(curState.debts) ||
-            JSON.stringify(next.hackathon) !== JSON.stringify(curState.hackathon) ||
-            JSON.stringify(next.trades) !== JSON.stringify(curState.trades);
-          if (!changed) return undefined;
-          return {
-            stateJson: JSON.stringify(next),
-            eventsSeq: (current?.eventsSeq ?? this.eventsSeq) + (tickRes.events.length > 0 ? 1 : 0),
-            eventsJson: JSON.stringify(tickRes.events),
-            updatedAt: Date.now(),
-          };
+        this.watchdogInFlight = true;
+        void runTransaction(
+          snapRef,
+          (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
+            if (!current?.stateJson) return current;
+            const curState = JSON.parse(current.stateJson) as RoomState;
+            if (curState.paused || curState.stage !== 'PLAY') return undefined;
+            const txNow = Date.now();
+            const tickRes = apply(curState, { type: 'TICK' }, txNow);
+            if (!tickRes.ok) return undefined;
+            const next = tickRes.state;
+            const changed =
+              tickRes.events.length > 0 ||
+              next.stage !== curState.stage ||
+              JSON.stringify(next.turn) !== JSON.stringify(curState.turn) ||
+              JSON.stringify(next.auction) !== JSON.stringify(curState.auction) ||
+              JSON.stringify(next.debts) !== JSON.stringify(curState.debts) ||
+              JSON.stringify(next.hackathon) !== JSON.stringify(curState.hackathon) ||
+              JSON.stringify(next.trades) !== JSON.stringify(curState.trades);
+            if (!changed) return undefined;
+            return {
+              stateJson: JSON.stringify(next),
+              eventsSeq: (current.eventsSeq ?? this.eventsSeq) + (tickRes.events.length > 0 ? 1 : 0),
+              eventsJson: JSON.stringify(tickRes.events),
+              updatedAt: txNow,
+            };
+          },
+          { applyLocally: false },
+        ).finally(() => {
+          this.watchdogInFlight = false;
         });
       }, 300);
     }
@@ -581,9 +623,8 @@ class FirebaseSocketAdapter {
       await runTransaction(
         snapRef,
         (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
-          const stateJson = current?.stateJson ?? (this.latestState ? JSON.stringify(this.latestState) : null);
-          if (!stateJson) return current;
-          const curState = JSON.parse(stateJson) as RoomState;
+          if (!current?.stateJson) return current;
+          const curState = JSON.parse(current.stateJson) as RoomState;
           const res = apply(curState, command, Date.now());
           if (!res.ok) {
             txResult = {
@@ -593,7 +634,7 @@ class FirebaseSocketAdapter {
             return undefined;
           }
           txResult = { ok: true };
-          const nextSeq = (current?.eventsSeq ?? this.eventsSeq) + (res.events.length > 0 ? 1 : 0);
+          const nextSeq = (current.eventsSeq ?? this.eventsSeq) + (res.events.length > 0 ? 1 : 0);
           return {
             stateJson: JSON.stringify(res.state),
             eventsSeq: nextSeq,
@@ -601,6 +642,7 @@ class FirebaseSocketAdapter {
             updatedAt: Date.now(),
           };
         },
+        { applyLocally: false },
       );
       return txResult as T;
     }

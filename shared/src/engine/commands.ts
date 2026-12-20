@@ -242,6 +242,7 @@ export type EngineErrorCode =
   | 'INVALID_COLOUR'
   | 'COLOUR_TAKEN'
   | 'RATE_LIMITED'
+  | 'MUST_ROLL_AGAIN'
   | 'NOT_FOUND';
 
 export class EngineError extends Error {

@@ -336,7 +336,7 @@ export function App(): JSX.Element {
       turn.resolveIndex !== null &&
       !view?.room.paused,
   );
-  const canEndTurn = Boolean(myTurn && turn?.phase === 'TURN_END');
+  const canEndTurn = Boolean(myTurn && turn?.phase === 'TURN_END' && !canRollAgain);
   const seenIncomingTradesRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!view || !me) {
@@ -662,7 +662,10 @@ export function App(): JSX.Element {
                 <div className="table-status-text">
                   <strong>{myTurn ? 'Your turn' : nameOf(view, turn.teamId)}</strong>
                   <span>
-                    {phaseLabel(turn.phase)} &middot; {roundLabel(turn.round, view, effectiveNow)}
+                    {turn.phase === 'TURN_END' && turn.dice && turn.dice[0] === turn.dice[1] && !turn.bonusRollUsed
+                      ? 'rolled doubles · roll again'
+                      : phaseLabel(turn.phase)}{' '}
+                    &middot; {roundLabel(turn.round, view, effectiveNow)}
                     {view.room.settings.practice && ' · practice'}
                   </span>
                 </div>
@@ -812,7 +815,7 @@ export function App(): JSX.Element {
         {me && view.room.stage === 'PLAY' && (
           <div className="action-bar" role="toolbar" aria-label="Your actions">
             {(() => {
-              const rollReady = (canRoll || canRollAgain) && !actionBusy;
+              const rollReady = (canRoll || canRollAgain) && !interactionBlocked && !actionBusy;
               const endReady = canEndTurn && !interactionBlocked && !actionBusy;
               return (
                 <>
@@ -852,6 +855,7 @@ export function App(): JSX.Element {
                     type="button"
                     className={`action${endReady && !rollReady ? ' ready' : ''}`}
                     disabled={!endReady}
+                    title={canRollAgain ? 'You rolled doubles — you must roll again' : undefined}
                     onClick={() => void runAction({ type: 'END_TURN', teamId: me.id })}
                   >
                     <NavIcon name="end" />

@@ -18,6 +18,17 @@ export function playElapsedMs(state: RoomState, now: number): number {
   return Math.max(0, now - state.playStartedAt - state.pausedMs - pausedNow);
 }
 
+export function isDoubles(dice: [number, number] | null | undefined): boolean {
+  return Boolean(dice && dice[0] === dice[1]);
+}
+
+/** True when a team rolled doubles and has not yet taken its mandatory bonus roll. */
+export function mustRollAgain(
+  turn: { phase: TurnPhase; dice: [number, number] | null; bonusRollUsed?: boolean } | null | undefined,
+): boolean {
+  return Boolean(turn && turn.phase === 'TURN_END' && isDoubles(turn.dice) && !turn.bonusRollUsed);
+}
+
 export function setPhase(state: RoomState, phase: TurnPhase, _seconds: number, _now: number): void {
   if (!state.turn) throw new Error('No active turn');
   state.turn.phase = phase;
