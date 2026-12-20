@@ -125,7 +125,7 @@ function computeRestOffset(
     return { dx, dy, edge };
   }
   if (edgePinsInside) {
-    const rimGap = 20;
+    const rimGap = 23;
     if (edge === 'top') return { dx: 0, dy: h * 0.5 + rimGap, edge };
     if (edge === 'bottom') return { dx: 0, dy: -(h * 0.5 + rimGap), edge };
     if (edge === 'left') return { dx: w * 0.5 + rimGap, dy: 0, edge };
@@ -164,6 +164,7 @@ export const Board = memo(function Board({
   const tileCentersRef = useRef<TileAnchor[]>([]);
   const motionRef = useRef<Record<string, TokenMotion>>({});
   const wasMovingRef = useRef(false);
+  const landHoldUntilRef = useRef(0);
   const onMovingChangeRef = useRef(onMovingChange);
   onMovingChangeRef.current = onMovingChange;
   const diceRollingRef = useRef(diceRolling);
@@ -243,7 +244,7 @@ export const Board = memo(function Board({
         existing.queue = [];
         existing.hop = null;
         setLandedTile(team.position);
-        setTimeout(() => setLandedTile((cur) => (cur === team.position ? null : cur)), 1300);
+        setTimeout(() => setLandedTile((cur) => (cur === team.position ? null : cur)), 2500);
       } else {
         for (let step = 1; step <= dist; step++) {
           existing.queue.push((lastPlanned + step) % BOARD_SIZE);
@@ -278,7 +279,8 @@ export const Board = memo(function Board({
   // 60 FPS rAF loop driving GPU transforms directly without React re-renders.
   useEffect(() => {
     let raf = 0;
-    const HOP_MS = 205;
+    const HOP_MS = 360;
+    const LAND_HOLD_MS = 850;
 
     const frame = (now: number): void => {
       const centers = tileCentersRef.current;
@@ -330,7 +332,7 @@ export const Board = memo(function Board({
             x = startX + (endX - startX) * t;
             y = startY + (endY - startY) * t;
             const arc = Math.sin(rawT * Math.PI);
-            arcY = -arc * 10;
+            arcY = -arc * 12;
             const dx = endX - startX;
             tiltDeg = arc * (dx >= 0 ? 7 : -7);
             shadowScale = 1 - arc * 0.28;
@@ -345,8 +347,10 @@ export const Board = memo(function Board({
                 m.hop = { from: m.settledPos, to: nextTile, fromRest: false, start: now, duration: HOP_MS };
               } else {
                 playTokenLand();
-                setLandedTile(m.settledPos);
-                setTimeout(() => setLandedTile((cur) => (cur === m!.settledPos ? null : cur)), 1300);
+                const landed = m.settledPos;
+                landHoldUntilRef.current = now + LAND_HOLD_MS;
+                setLandedTile(landed);
+                setTimeout(() => setLandedTile((cur) => (cur === landed ? null : cur)), 2500);
               }
             }
           } else {
@@ -373,10 +377,11 @@ export const Board = memo(function Board({
             shadowEl.style.opacity = shadowOpacity.toFixed(2);
           }
         }
-        const anyMoving = activeTeams.some((t) => {
-          const m = motionRef.current[t.id];
-          return Boolean(m && (m.hop !== null || m.queue.length > 0));
-        });
+        const anyMoving =
+          activeTeams.some((t) => {
+            const m = motionRef.current[t.id];
+            return Boolean(m && (m.hop !== null || m.queue.length > 0));
+          }) || now < landHoldUntilRef.current;
         if (anyMoving !== wasMovingRef.current) {
           wasMovingRef.current = anyMoving;
           onMovingChangeRef.current?.(anyMoving);
@@ -451,6 +456,25 @@ export const Board = memo(function Board({
                 style={{ '--piece-color': teamColour(team.order, team.id) } as React.CSSProperties}
                 title={team.name}
               >
+                <svg className="piece-pin-svg" viewBox="0 0 36 44" aria-hidden="true">
+                  <defs>
+                    <radialGradient id={`pin-gloss-${team.id}`} cx="36%" cy="28%" r="65%">
+                      <stop offset="0%" stopColor="rgba(255,255,255,0.52)" />
+                      <stop offset="48%" stopColor="rgba(255,255,255,0)" />
+                      <stop offset="100%" stopColor="rgba(0,0,0,0.34)" />
+                    </radialGradient>
+                  </defs>
+                  <path
+                    className="pin-body"
+                    d="M18 2 C27.2 2 34 8.8 34 17.5 C34 26.2 25.4 33.8 18 41.5 C10.6 33.8 2 26.2 2 17.5 C2 8.8 8.8 2 18 2 Z"
+                    style={{ fill: teamColour(team.order, team.id) }}
+                  />
+                  <path
+                    className="pin-gloss"
+                    d="M18 2 C27.2 2 34 8.8 34 17.5 C34 26.2 25.4 33.8 18 41.5 C10.6 33.8 2 26.2 2 17.5 C2 8.8 8.8 2 18 2 Z"
+                    fill={`url(#pin-gloss-${team.id})`}
+                  />
+                </svg>
                 {highlightedTeamId === team.id && <span className="piece-locate-ring" aria-hidden="true" />}
                 <span className="piece-cap">{teamInitials(team.name)}</span>
               </div>

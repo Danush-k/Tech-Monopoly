@@ -20,6 +20,7 @@ import { Coins } from './CoinIcon.js';
 import { ConfirmModal } from './ConfirmModal.js';
 import { ProductPlans } from './JudgeScreen.js';
 import { HostQuests } from './SideQuests.js';
+import { OwnershipPanel } from './OwnershipPanel.js';
 import { QuestionBankPanel } from './QuestionBankPanel.js';
 
 const STAGES = ['BRIEFING', 'PLANNING', 'CHANGE', 'DEMO', 'RESULTS'] as const;
@@ -536,6 +537,8 @@ export function HostScreen({
           </div>
         </div>
       </div>
+
+      <OwnershipPanel view={view} />
 
       {pendingConfirm && (
         <ConfirmModal

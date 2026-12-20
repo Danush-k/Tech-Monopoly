@@ -532,6 +532,7 @@ function resetRoom(s: RoomState, ev: GameEvent[]): void {
     p.locked = false;
     p.level = 0;
     p.holdersUsed = 0;
+    p.ownerHistory = [];
   }
   s.stage = 'LOBBY';
   s.turn = null;
@@ -1268,7 +1269,7 @@ function buy(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[
   if (availableCash(s, teamId) < c.price) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
   credit(s, teamId, -c.price, 'buy', `bought ${c.name}`, now);
   setOwner(s, r.index, teamId);
-  recordComponentHolder(s, r.index);
+  recordComponentHolder(s, r.index, teamId, 'buy', now);
   ev.push({ type: 'BOUGHT', teamId, index: r.index, price: c.price });
   ev.push({ type: 'CASH_CHANGED', teamId, delta: -c.price, reason: 'buy', detail: c.name });
   openTurnEnd(s, now, rng, ev);
@@ -1332,7 +1333,7 @@ function closeAuction(s: RoomState, now: number, ev: GameEvent[]): void {
   const c = componentAt(index);
   credit(s, highestBidderId, -highestBid, 'auction_win', `won ${c?.name ?? index}`, now);
   setOwner(s, index, highestBidderId);
-  recordComponentHolder(s, index);
+  recordComponentHolder(s, index, highestBidderId, 'auction', now);
   ev.push({ type: 'AUCTION_WON', teamId: highestBidderId, index, amount: highestBid });
   ev.push({
     type: 'CASH_CHANGED',

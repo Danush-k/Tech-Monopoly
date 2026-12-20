@@ -41,6 +41,8 @@ export interface ClientView {
       level?: number;
       /** Total acquisitions/transfers including initial buyer and past owners. */
       holdersUsed?: number;
+      /** Ordered ownership history for player/host tracking. */
+      ownerHistory?: { teamId: string; via: 'buy' | 'auction' | 'trade'; at: number; fromTeamId?: string }[];
     }
   >;
   turn: {

@@ -196,6 +196,11 @@ export function RightPanel({
   const me = view.me;
   const myTeam = me ? view.teams.find((t) => t.id === me.id) : undefined;
   const myProperties = Object.values(view.properties).filter((p) => p.ownerId === me?.id);
+  const myPastProperties = Object.values(view.properties).filter((p) => {
+    if (p.ownerId === me?.id) return false;
+    return (p.ownerHistory ?? []).some((h) => h.teamId === me?.id);
+  });
+  const maxHolders = effectiveMaxHolders(view.room.settings);
   const openTrades = view.trades.filter((t) => t.status === 'open' || t.status === 'countered');
   const [soundOn, setSoundOn] = useState(isSoundEnabled);
   const [volume, setVolumeState] = useState(getVolume);
@@ -236,21 +241,26 @@ export function RightPanel({
         <div className="panel sidebar-section">
           <div className="row">
             <h2 style={{ margin: 0 }}>Your properties</h2>
-            <span className="sidebar-count">{myProperties.length}</span>
+            <span className="sidebar-count">
+              {myProperties.length}
+              {myPastProperties.length > 0 ? ` · ${myPastProperties.length} traded` : ''}
+            </span>
           </div>
-          {myProperties.length === 0 ? (
+          {myProperties.length === 0 && myPastProperties.length === 0 ? (
             <p className="muted sidebar-empty">Land on an unowned component to buy it.</p>
           ) : (
             <div className="owned-list">
               {myProperties.map((property) => {
                 const component = componentAt(property.index);
                 if (!component) return null;
+                const used = property.holdersUsed ?? (property.ownerHistory?.length ?? 1);
+                const maxed = used >= maxHolders;
                 return (
                   <button
                     key={property.index}
                     type="button"
                     className={`owned-item side-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}
-                    title={`Inspect or manage ${component.name}`}
+                    title={`Inspect or manage ${component.name} (${used}/${maxHolders} holders)`}
                     onClick={() => onSelectTile?.(property.index)}
                   >
                     <span className="owned-logo" aria-hidden="true">
@@ -261,6 +271,39 @@ export function RightPanel({
                       <span className="tier-badge">{upgradeTierName(property.level ?? 0)}</span>
                     )}
                     {property.mortgaged && <span className="owned-mortgaged-tag">Mortgaged</span>}
+                    <span className={`tier-badge${maxed ? ' locked-for-trade' : ' trade-count-badge'}`}>
+                      {maxed ? `🔒 ${used}/${maxHolders}` : `${used}/${maxHolders}`}
+                    </span>
+                  </button>
+                );
+              })}
+              {myPastProperties.length > 0 && (
+                <div className="owned-past-divider">
+                  <span>Previously held (traded away)</span>
+                </div>
+              )}
+              {myPastProperties.map((property) => {
+                const component = componentAt(property.index);
+                if (!component) return null;
+                const used = property.holdersUsed ?? (property.ownerHistory?.length ?? 0);
+                const maxed = used >= maxHolders;
+                const nextOwner = property.ownerId ? nameOf(view, property.ownerId) : 'Bank';
+                return (
+                  <button
+                    key={`past-${property.index}`}
+                    type="button"
+                    className={`owned-item side-${component.side} is-past`}
+                    title={`Previously held — now owned by ${nextOwner} (${used}/${maxHolders} holders)`}
+                    onClick={() => onSelectTile?.(property.index)}
+                  >
+                    <span className="owned-logo" aria-hidden="true">
+                      <ComponentLogo index={property.index} size={18} />
+                    </span>
+                    <span className="owned-name">{component.name}</span>
+                    <span className="owned-past-tag">→ {property.ownerId ? teamInitials(nextOwner) : 'Bank'}</span>
+                    <span className={`tier-badge${maxed ? ' locked-for-trade' : ' trade-count-badge'}`}>
+                      {used}/{maxHolders}
+                    </span>
                   </button>
                 );
               })}

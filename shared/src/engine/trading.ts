@@ -163,8 +163,8 @@ export function executeTrade(
   now: number,
   events: GameEvent[],
 ): void {
-  moveComponents(state, fromTeamId, toTeamId, from.components, events);
-  moveComponents(state, toTeamId, fromTeamId, to.components, events);
+  moveComponents(state, fromTeamId, toTeamId, from.components, now, events);
+  moveComponents(state, toTeamId, fromTeamId, to.components, now, events);
   moveCards(state, fromTeamId, toTeamId, from.cards);
   moveCards(state, toTeamId, fromTeamId, to.cards);
 
@@ -187,14 +187,15 @@ export function executeTrade(
 
 function moveComponents(
   state: RoomState,
-  _sellerId: TeamId,
+  sellerId: TeamId,
   buyerId: TeamId,
   components: number[],
+  now: number,
   _events: GameEvent[],
 ): void {
   for (const index of components) {
     setOwner(state, index, buyerId);
-    recordComponentHolder(state, index);
+    recordComponentHolder(state, index, buyerId, 'trade', now, sellerId);
   }
 }
 

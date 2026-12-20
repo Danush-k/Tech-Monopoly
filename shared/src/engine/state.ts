@@ -15,6 +15,8 @@ import type {
   LedgerEntry,
   LedgerReason,
   MarketMultipliers,
+  OwnershipRecord,
+  OwnershipVia,
   PropertyState,
   Question,
   RoomId,
@@ -82,6 +84,7 @@ export function createRoom(options: {
       locked: false,
       level: 0,
       holdersUsed: 0,
+      ownerHistory: [],
     };
   }
   return {
@@ -188,9 +191,25 @@ export function isComponentTradeLocked(state: RoomState, index: TileIndex): bool
 }
 
 /** Records one acquisition or completed trade on a component. */
-export function recordComponentHolder(state: RoomState, index: TileIndex): void {
+export function recordComponentHolder(
+  state: RoomState,
+  index: TileIndex,
+  teamId?: TeamId,
+  via: OwnershipVia = 'buy',
+  at = 0,
+  fromTeamId?: TeamId,
+): void {
   const p = property(state, index);
   p.holdersUsed = componentHoldersUsed(state, index) + 1;
+  if (teamId) {
+    const entry: OwnershipRecord = {
+      teamId,
+      via,
+      at,
+      ...(fromTeamId ? { fromTeamId } : {}),
+    };
+    p.ownerHistory = [...(p.ownerHistory ?? []), entry];
+  }
 }
 
 export function sidesOwned(state: RoomState, teamId: TeamId): Side[] {

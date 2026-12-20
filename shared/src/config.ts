@@ -233,8 +233,8 @@ export const PHASE_SECONDS = {
  * choice opened by a roll gets this much extra time: a fixed part for the
  * dice plus a part per square walked.
  */
-export const MOVE_ALLOWANCE_BASE_MS = 1200;
-export const MOVE_ALLOWANCE_PER_SQUARE_MS = 250;
+export const MOVE_ALLOWANCE_BASE_MS = 2800;
+export const MOVE_ALLOWANCE_PER_SQUARE_MS = 420;
 
 // ---------------------------------------------------------------------------
 // Debt and trading

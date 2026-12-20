@@ -454,5 +454,52 @@ describe('component holder and trade limit', () => {
 
     h.run({ type: 'RESET_ROOM' });
     expect(h.state.properties[9]!.holdersUsed).toBe(0);
+    expect(h.state.properties[9]!.ownerHistory).toEqual([]);
+  });
+
+  it('records ordered ownerHistory for buy, trade, auction, preserves on removal, and clears on reset', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    // Buy tile 1 as A
+    h.state.teams['A']!.position = 39;
+    h.dice(1, 1);
+    h.run({ type: 'ROLL', teamId: 'A' });
+    h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
+    h.run({ type: 'BUY', teamId: 'A' });
+    h.run({ type: 'END_TURN', teamId: 'A' });
+
+    // Trade tile 1: A -> B -> A
+    h.run({ type: 'SEND_TRADE', teamId: 'A', toTeamId: 'B', from: side({ components: [1] }), to: side({ cash: 150 }) });
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId: h.state.trades.at(-1)!.id });
+    h.run({ type: 'SEND_TRADE', teamId: 'B', toTeamId: 'A', from: side({ components: [1] }), to: side({ cash: 150 }) });
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'A', threadId: h.state.trades.at(-1)!.id });
+
+    expect(h.state.properties[1]!.ownerHistory).toMatchObject([
+      { teamId: 'A', via: 'buy' },
+      { teamId: 'B', via: 'trade', fromTeamId: 'A' },
+      { teamId: 'A', via: 'trade', fromTeamId: 'B' },
+    ]);
+    expect(h.state.properties[1]!.ownerHistory?.[0]?.fromTeamId).toBeUndefined();
+
+    // Remove team A — history must persist
+    h.run({ type: 'REMOVE_TEAM', teamId: 'A' });
+    expect(h.state.properties[1]!.ownerId).toBeNull();
+    expect(h.state.properties[1]!.ownerHistory).toHaveLength(3);
+
+    // Auction tile 3 (B lands, passes -> auction won by C)
+    h.state.teams['B']!.position = 39;
+    h.dice(2, 2);
+    h.run({ type: 'ROLL', teamId: 'B' });
+    expect(h.state.teams['B']!.position).toBe(3);
+    h.run({ type: 'ANSWER', teamId: 'B', option: CORRECT });
+    h.run({ type: 'PASS_BUY', teamId: 'B' });
+    h.run({ type: 'BID', teamId: 'C', amount: 150 });
+    h.advance(120);
+    expect(h.state.properties[3]!.ownerId).toBe('C');
+    expect(h.state.properties[3]!.ownerHistory).toMatchObject([{ teamId: 'C', via: 'auction' }]);
+
+    // Reset clears both histories
+    h.run({ type: 'RESET_ROOM' });
+    expect(h.state.properties[1]!.ownerHistory).toEqual([]);
+    expect(h.state.properties[3]!.ownerHistory).toEqual([]);
   });
 });

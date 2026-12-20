@@ -174,7 +174,8 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (rollSeq === 0) return;
     setDiceRolling(true);
-    const id = setTimeout(() => setDiceRolling(false), 700);
+    // Keep locator waiting until the 1.55s 3D dice roll settles plus a short read beat.
+    const id = setTimeout(() => setDiceRolling(false), 1850);
     return () => clearTimeout(id);
   }, [rollSeq]);
 

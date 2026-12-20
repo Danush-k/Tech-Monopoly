@@ -8,7 +8,7 @@ import {
   upgradedRent,
 } from '@tm/shared';
 import type { ClientView } from '../useGame.js';
-import { teamColour } from './Board.js';
+import { teamColour, teamInitials } from './Board.js';
 import { Coins } from './CoinIcon.js';
 import { ComponentLogo } from './ComponentLogo.js';
 import { nameOf } from './Panels.js';
@@ -130,6 +130,33 @@ export function PropertyCard({
           Owned by {nameOf(view, owner.id)}
           {property?.mortgaged ? ' · mortgaged' : ''}
           {level > 0 ? ` · ${upgradeTierName(level)}` : ''}
+        </div>
+      )}
+
+      {!compact && (property?.ownerHistory?.length ?? 0) > 0 && (
+        <div className="deed-trail-wrap">
+          <span className="deed-trail-label">History</span>
+          <div className="ownership-trail compact">
+            {(property?.ownerHistory ?? []).map((h, i, arr) => {
+              const t = view.teams.find((x) => x.id === h.teamId);
+              const isCurrent = i === arr.length - 1 && property?.ownerId === h.teamId;
+              return (
+                <span key={`${h.teamId}-${i}-${h.at}`} className="trail-step">
+                  {i > 0 && <span className="trail-arrow" aria-hidden="true">→</span>}
+                  <span
+                    className={`trail-chip${isCurrent ? ' current' : ' past'}`}
+                    title={`${t ? t.name : h.teamId} (${h.via})`}
+                  >
+                    <i
+                      className="trail-dot"
+                      style={{ background: t ? teamColour(t.order, t.id) : '#64748b' }}
+                    />
+                    <span>{t ? teamInitials(t.name) : h.teamId}</span>
+                  </span>
+                </span>
+              );
+            })}
+          </div>
         </div>
       )}
 

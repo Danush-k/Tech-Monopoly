@@ -166,6 +166,16 @@ export type MissionId =
 // Ownership
 // ---------------------------------------------------------------------------
 
+export type OwnershipVia = 'buy' | 'auction' | 'trade';
+
+export interface OwnershipRecord {
+  teamId: TeamId;
+  via: OwnershipVia;
+  at: number;
+  /** Previous holder when transferred via trade. */
+  fromTeamId?: TeamId;
+}
+
 export interface PropertyState {
   index: TileIndex;
   ownerId: TeamId | null;
@@ -184,6 +194,8 @@ export interface PropertyState {
    * team removal). Always read through `componentHoldersUsed`.
    */
   holdersUsed?: number;
+  /** Ordered log of every team that has held this component. */
+  ownerHistory?: OwnershipRecord[];
 }
 
 // ---------------------------------------------------------------------------

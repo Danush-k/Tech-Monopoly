@@ -102,7 +102,7 @@ export function Dice({
     duration: number;
     idleTime: number;
     dice: [DiePhysics, DiePhysics] | null;
-  }>({ active: false, elapsed: 0, duration: 1.15, idleTime: 0, dice: null });
+  }>({ active: false, elapsed: 0, duration: 1.55, idleTime: 0, dice: null });
 
   const d0 = dice?.[0] ?? null;
   const d1 = dice?.[1] ?? null;
@@ -343,11 +343,11 @@ export function Dice({
       setRolling(false);
       setSettled(true);
       playDiceLand();
-    }, 1150);
+    }, 1550);
 
     const confirmTimer = setTimeout(() => {
       playConfirm();
-    }, 1220);
+    }, 1640);
 
     return () => {
       clearTimeout(landTimer);

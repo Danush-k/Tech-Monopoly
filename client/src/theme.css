@@ -275,54 +275,103 @@ a {
   }
 }
 
-.board-piece[data-pointer]::after {
-  content: '';
+.piece-pin-svg {
+  display: none;
   position: absolute;
-  width: 0;
-  height: 0;
-  border-style: solid;
+  width: 28px;
+  height: 34px;
+  left: 50%;
+  top: 50%;
+  transform-origin: 50% 39.8%;
   pointer-events: none;
-  z-index: -1;
+  overflow: visible;
+  z-index: 0;
 }
 
-.board-piece[data-pointer="top"]::after {
-  top: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-width: 0 5px 7px 5px;
-  border-color: transparent transparent var(--piece-color) transparent;
-  filter: drop-shadow(0 -1.5px 0 #ffffff);
+.piece-pin-svg .pin-body {
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
 }
 
-.board-piece[data-pointer="bottom"]::after {
-  bottom: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-width: 7px 5px 0 5px;
-  border-color: var(--piece-color) transparent transparent transparent;
-  filter: drop-shadow(0 1.5px 0 #ffffff);
+.piece-pin-svg .pin-gloss {
+  pointer-events: none;
 }
 
-.board-piece[data-pointer="left"]::after {
-  left: -6px;
-  top: 50%;
-  transform: translateY(-50%);
-  border-width: 5px 7px 5px 0;
-  border-color: transparent var(--piece-color) transparent transparent;
-  filter: drop-shadow(-1.5px 0 0 #ffffff);
+.board-piece[data-pointer] {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  width: 26px;
+  height: 26px;
 }
 
-.board-piece[data-pointer="right"]::after {
-  right: -6px;
-  top: 50%;
-  transform: translateY(-50%);
-  border-width: 5px 0 5px 7px;
-  border-color: transparent transparent transparent var(--piece-color);
-  filter: drop-shadow(1.5px 0 0 #ffffff);
+.board-piece[data-pointer] .piece-pin-svg {
+  display: block;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+}
+
+.board-piece[data-pointer].active-turn {
+  width: 28px;
+  height: 28px;
+  box-shadow: none;
+}
+
+.board-piece[data-pointer].active-turn .piece-pin-svg {
+  width: 31px;
+  height: 38px;
+  filter:
+    drop-shadow(0 0 2px var(--accent))
+    drop-shadow(0 0 6px rgba(242, 180, 65, 0.85))
+    drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+}
+
+.board-piece[data-pointer].active-turn .pin-body {
+  stroke: #fde68a;
+  stroke-width: 2.9;
+}
+
+.board-piece[data-pointer="top"] .piece-pin-svg {
+  transform: translate(-50%, -39.8%) rotate(180deg);
+}
+
+.board-piece[data-pointer="bottom"] .piece-pin-svg {
+  transform: translate(-50%, -39.8%) rotate(0deg);
+}
+
+.board-piece[data-pointer="left"] .piece-pin-svg {
+  transform: translate(-50%, -39.8%) rotate(90deg);
+}
+
+.board-piece[data-pointer="right"] .piece-pin-svg {
+  transform: translate(-50%, -39.8%) rotate(-90deg);
+}
+
+.board-piece[data-pointer] .piece-cap {
+  position: relative;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 800;
+  color: #0a0f24;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.board-piece[data-pointer].located {
+  width: 30px;
+  height: 30px;
+  box-shadow: none;
+}
+
+.board-piece[data-pointer].located .piece-pin-svg {
+  width: 33px;
+  height: 40px;
+  filter:
+    drop-shadow(0 0 8px var(--piece-color))
+    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
 }
 
 .board-centre.pins-inside-rim {
-  padding: 46px 40px 40px;
+  padding: 50px 44px 44px;
 }
 
 .piece-cap {
@@ -409,22 +458,29 @@ a {
 }
 
 .tile.just-landed {
-  z-index: 6;
-  animation: tile-land 1.3s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 7;
+  animation: tile-land 2.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes tile-land {
   0% {
-    transform: scale(1.08);
+    transform: scale(1.09);
     border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.75), 0 0 28px rgba(242, 180, 65, 0.85);
-    background-color: rgba(242, 180, 65, 0.22);
+    box-shadow: 0 0 0 3px rgba(242, 180, 65, 0.95), 0 0 34px rgba(242, 180, 65, 0.95);
+    background-color: rgba(242, 180, 65, 0.28);
   }
 
-  45% {
-    transform: scale(1.03);
+  28% {
+    transform: scale(1.05);
+    border-color: #fde68a;
+    box-shadow: 0 0 0 3px rgba(242, 180, 65, 0.85), 0 0 28px rgba(242, 180, 65, 0.78);
+    background-color: rgba(242, 180, 65, 0.2);
+  }
+
+  65% {
+    transform: scale(1.02);
     border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.5), 0 0 20px rgba(242, 180, 65, 0.55);
+    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.55), 0 0 18px rgba(242, 180, 65, 0.48);
   }
 
   100% {
@@ -5818,6 +5874,196 @@ button:hover:not(:disabled) {
 .trade-item-pill.maxed-trades {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* ---------- Component Ownership History & Ledger ---------- */
+
+.owned-past-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 3px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.owned-past-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.owned-item.is-past {
+  opacity: 0.52;
+  filter: saturate(0.45);
+  border-style: dashed !important;
+  background: rgba(15, 33, 39, 0.55);
+}
+
+.owned-item.is-past:hover {
+  opacity: 0.82;
+  filter: saturate(0.8);
+}
+
+.owned-past-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.deed-trail-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 12px 2px;
+  font-size: 11px;
+  color: #475569;
+}
+
+.deed-trail-label {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 9.5px;
+  color: #64748b;
+}
+
+.ownership-trail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.trail-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trail-arrow {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.trail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+
+.deed-trail-wrap .trail-chip {
+  background: rgba(15, 23, 42, 0.07);
+  border-color: rgba(15, 23, 42, 0.15);
+  color: #0f172a;
+}
+
+.trail-chip.past {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.trail-chip small {
+  font-size: 9px;
+  opacity: 0.72;
+}
+
+.trail-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.ownership-ledger {
+  margin-top: 12px;
+}
+
+.ledger-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.ledger-team-card {
+  background: var(--centre);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.ledger-pill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ledger-past-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.ledger-past-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.ledger-comp-scroll {
+  overflow-x: auto;
+  max-height: 440px;
+  overflow-y: auto;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ledger-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+
+.ledger-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  vertical-align: middle;
+}
+
+.ledger-table tr.is-retired td {
+  opacity: 0.65;
 }
 
 .proj-pill.upgrades {
