@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEBT_WINDOW_SECONDS, TRADE_OFFER_SECONDS } from '../config.js';
 import type { TradeSide } from '../types.js';
-import { harness } from './testing.js';
+import { CORRECT, harness } from './testing.js';
 
 const side = (s: Partial<TradeSide> = {}): TradeSide => ({
   cash: 0,
@@ -374,5 +374,85 @@ describe('emergency broadcast', () => {
     h.advance(DEBT_WINDOW_SECONDS + 1);
     expect(h.state.trades[0]!.status).toBe('expired');
     expect(h.state.properties[9]!.mortgaged).toBe(true);
+  });
+});
+
+describe('component holder and trade limit', () => {
+  it('counts initial buy as 1 holder and allows 3 trades with 6 maxTeams (n - 2 = 4 holders)', () => {
+    const h = harness({ teams: ['A', 'B', 'C', 'D', 'E', 'F'] });
+    // Buy tile 1 (price 150) as A -> holdersUsed = 1
+    h.state.teams['A']!.position = 39;
+    h.dice(1, 1);
+    h.run({ type: 'ROLL', teamId: 'A' });
+    expect(h.state.teams['A']!.position).toBe(1);
+    h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
+    h.run({ type: 'BUY', teamId: 'A' });
+    expect(h.state.properties[1]!.ownerId).toBe('A');
+    expect(h.state.properties[1]!.holdersUsed).toBe(1);
+
+    // Trade 1: A -> B (holdersUsed = 2)
+    h.run({ type: 'SEND_TRADE', teamId: 'A', toTeamId: 'B', from: side({ components: [1] }), to: side({ cash: 150 }) });
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'B', threadId: h.state.trades.at(-1)!.id });
+    expect(h.state.properties[1]!.ownerId).toBe('B');
+    expect(h.state.properties[1]!.holdersUsed).toBe(2);
+
+    // Trade 2: B -> A counts as a 2nd trade (holdersUsed = 3)
+    h.run({ type: 'SEND_TRADE', teamId: 'B', toTeamId: 'A', from: side({ components: [1] }), to: side({ cash: 150 }) });
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'A', threadId: h.state.trades.at(-1)!.id });
+    expect(h.state.properties[1]!.ownerId).toBe('A');
+    expect(h.state.properties[1]!.holdersUsed).toBe(3);
+
+    // Trade 3: A -> C reaches the limit (holdersUsed = 4)
+    h.run({ type: 'SEND_TRADE', teamId: 'A', toTeamId: 'C', from: side({ components: [1] }), to: side({ cash: 150 }) });
+    h.run({ type: 'ACCEPT_TRADE', teamId: 'C', threadId: h.state.trades.at(-1)!.id });
+    expect(h.state.properties[1]!.ownerId).toBe('C');
+    expect(h.state.properties[1]!.holdersUsed).toBe(4);
+
+    // Trade 4: C -> D is blocked
+    expect(
+      h.tryRun({ type: 'SEND_TRADE', teamId: 'C', toTeamId: 'D', from: side({ components: [1] }), to: side({ cash: 150 }) }),
+    ).toBe('TRADE_INVALID');
+  });
+
+  it('blocks broadcast offers at the limit and preserves holdersUsed when a team is removed', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    h.state.properties[9]!.ownerId = 'A';
+    h.state.properties[9]!.holdersUsed = 4;
+    h.state.debts['A'] = { teamId: 'A', creditorId: 'B', amount: 200, deadline: h.now + 60_000, reason: 'rent' };
+
+    expect(
+      h.tryRun({ type: 'BROADCAST_OFFER', teamId: 'A', items: side({ components: [9] }), askingCash: 300 }),
+    ).toBe('TRADE_INVALID');
+
+    // Removing team A keeps holdersUsed = 4 so tile 9 stays retired from the market
+    h.run({ type: 'REMOVE_TEAM', teamId: 'A' });
+    expect(h.state.properties[9]!.ownerId).toBeNull();
+    expect(h.state.properties[9]!.holdersUsed).toBe(4);
+
+    // Team B landing on retired tile 9 skips buy question and goes to TURN_END
+    h.state.teams['B']!.position = 5;
+    h.dice(2, 2);
+    h.run({ type: 'ROLL', teamId: 'B' });
+    expect(h.state.teams['B']!.position).toBe(9);
+    expect(h.state.turn?.phase).toBe('TURN_END');
+    expect(h.state.properties[9]!.ownerId).toBeNull();
+  });
+
+  it('lets host override maxComponentHolders, cancels now-locked open trades, and resets on RESET_ROOM', () => {
+    const h = harness({ teams: ['A', 'B', 'C'] });
+    h.state.properties[9]!.ownerId = 'A';
+    h.state.properties[9]!.holdersUsed = 2;
+    h.run({ type: 'SEND_TRADE', teamId: 'A', toTeamId: 'B', from: side({ components: [9] }), to: side({ cash: 300 }) });
+    expect(h.state.trades[0]!.status).toBe('open');
+
+    h.run({ type: 'SET_MAX_COMPONENT_HOLDERS', maxHolders: 2 });
+    expect(h.state.settings.maxComponentHolders).toBe(2);
+    expect(h.state.trades[0]!.status).toBe('cancelled');
+
+    h.run({ type: 'SET_MAX_COMPONENT_HOLDERS', maxHolders: null });
+    expect(h.state.settings.maxComponentHolders).toBeUndefined();
+
+    h.run({ type: 'RESET_ROOM' });
+    expect(h.state.properties[9]!.holdersUsed).toBe(0);
   });
 });

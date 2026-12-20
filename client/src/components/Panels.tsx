@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { componentAt, upgradeTierName } from '@tm/shared';
+import { componentAt, effectiveMaxHolders, upgradeTierName } from '@tm/shared';
 import { emit, send } from '../socket.js';
 import {
   getVolume,
@@ -322,6 +322,13 @@ export function RightPanel({
             <div className="row"><span className="muted">Maximum teams</span><span>{view.room.settings.maxTeams}</span></div>
             <div className="row"><span className="muted">Turn limit</span><span>{view.room.settings.turnLimitSeconds} sec</span></div>
             <div className="row"><span className="muted">Starting coins</span><Coins value={view.room.settings.startingCash} size={12} /></div>
+            <div className="row">
+              <span className="muted">Max holders / tile</span>
+              <span>
+                {effectiveMaxHolders(view.room.settings)}
+                {view.room.settings.maxComponentHolders === undefined ? ' (n-2)' : ''}
+              </span>
+            </div>
             <div className="row"><span className="muted">Market shift</span><span>{view.marketShifted ? 'Applied' : 'After half time'}</span></div>
             <UpgradeModeRow view={view} role={role} />
             <div className="row" style={{ marginTop: 4 }}>

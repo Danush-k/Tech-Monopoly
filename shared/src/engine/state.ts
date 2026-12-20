@@ -7,6 +7,7 @@ import {
   STARTING_CASH,
   TURN_BUDGET_SECONDS,
   clampUpgradeLevel,
+  defaultMaxComponentHolders,
   redeemCost,
   totalUpgradeRefund,
 } from '../config.js';
@@ -74,7 +75,14 @@ export function createRoom(options: {
   const settings = { ...DEFAULT_SETTINGS, ...options.settings };
   const properties: Record<TileIndex, PropertyState> = {};
   for (const c of COMPONENTS) {
-    properties[c.index] = { index: c.index, ownerId: null, mortgaged: false, locked: false, level: 0 };
+    properties[c.index] = {
+      index: c.index,
+      ownerId: null,
+      mortgaged: false,
+      locked: false,
+      level: 0,
+      holdersUsed: 0,
+    };
   }
   return {
     id: options.id,
@@ -147,6 +155,42 @@ export function hasBuildRight(state: RoomState, teamId: TeamId, index: TileIndex
 export function setOwner(state: RoomState, index: TileIndex, ownerId: TeamId | null): void {
   const p = property(state, index);
   p.ownerId = ownerId;
+}
+
+// ---------------------------------------------------------------------------
+// Component holder & trade limits
+// ---------------------------------------------------------------------------
+
+/** Effective max total holders allowed per component in this room. */
+export function maxHoldersFor(state: RoomState): number {
+  const configured = state.settings.maxComponentHolders;
+  if (typeof configured === 'number' && Number.isInteger(configured) && configured >= 1) {
+    return configured;
+  }
+  return defaultMaxComponentHolders(state.settings.maxTeams);
+}
+
+/** How many times a component has been held/acquired (including past owners). */
+export function componentHoldersUsed(state: RoomState, index: TileIndex): number {
+  const raw = property(state, index).holdersUsed;
+  if (!Number.isFinite(raw ?? 0)) return 0;
+  return Math.max(0, Math.trunc(raw ?? 0));
+}
+
+/** How many more times this component may change hands (buy or trade). */
+export function componentTradesLeft(state: RoomState, index: TileIndex): number {
+  return Math.max(0, maxHoldersFor(state) - componentHoldersUsed(state, index));
+}
+
+/** True once a component has reached its holder limit and cannot enter the market again. */
+export function isComponentTradeLocked(state: RoomState, index: TileIndex): boolean {
+  return componentHoldersUsed(state, index) >= maxHoldersFor(state);
+}
+
+/** Records one acquisition or completed trade on a component. */
+export function recordComponentHolder(state: RoomState, index: TileIndex): void {
+  const p = property(state, index);
+  p.holdersUsed = componentHoldersUsed(state, index) + 1;
 }
 
 export function sidesOwned(state: RoomState, teamId: TeamId): Side[] {

@@ -114,7 +114,17 @@ export function checkInvariants(state: RoomState, options: InvariantOptions = {}
     if (level === 0) continue;
     if (!upgrades) problems.push(`tile ${c.index}: level ${level} but the room has upgrades off`);
     if (p.ownerId === null) problems.push(`tile ${c.index}: level ${level} on an unowned component`);
-    if (p.mortgaged) problems.push(`tile ${c.index}: level ${level} on a mortgaged component`);
+    if (level > 0 && p.mortgaged) problems.push(`tile ${c.index}: level ${level} on a mortgaged component`);
+  }
+
+  // Component holder counts are non-negative integers.
+  for (const c of COMPONENTS) {
+    const p = state.properties[c.index];
+    if (!p) continue;
+    const holders = p.holdersUsed ?? 0;
+    if (!Number.isInteger(holders) || holders < 0) {
+      problems.push(`tile ${c.index}: holdersUsed ${holders} must be a non-negative integer`);
+    }
   }
 
   return problems;

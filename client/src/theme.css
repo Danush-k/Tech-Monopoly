@@ -5760,6 +5760,16 @@ button:hover:not(:disabled) {
   color: #fca5a5;
 }
 
+.tier-badge.trade-count-badge {
+  background: color-mix(in srgb, #6cc8f0 16%, transparent);
+  color: #93d9f5;
+}
+
+.trade-item-pill.maxed-trades {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .proj-pill.upgrades {
   background: color-mix(in srgb, var(--accent, #F2B441) 22%, transparent);
   color: var(--accent, #F2B441);

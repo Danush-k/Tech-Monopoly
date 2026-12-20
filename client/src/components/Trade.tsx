@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   TRADE_NOTE_MAX_LENGTH,
   componentAt,
+  effectiveMaxHolders,
   upgradeTierName,
   valueProblem,
   type PowerCard,
@@ -75,6 +76,7 @@ export function TradeComposer({
   const myCash = myTeam?.cash ?? 0;
   const theirCash = theirTeam?.cash ?? 0;
 
+  const maxHolders = effectiveMaxHolders(view.room.settings);
   const myComponents = useMemo(
     () => Object.values(view.properties).filter((p) => p.ownerId === me?.id && !p.locked),
     [view.properties, me?.id],
@@ -188,6 +190,8 @@ export function TradeComposer({
             components={myComponents.map((p) => p.index)}
             mortgagedSet={new Set(myComponents.filter((p) => p.mortgaged).map((p) => p.index))}
             upgradedLevels={levelsOf(view, myComponents)}
+            holdersMap={new Map(myComponents.map((p) => [p.index, p.holdersUsed ?? 0]))}
+            maxHolders={maxHolders}
             cards={me.cards as PowerCard[]}
             disableCash={theirs.cash > 0}
           />
@@ -227,6 +231,8 @@ export function TradeComposer({
             components={theirComponents.map((p) => p.index)}
             mortgagedSet={new Set(theirComponents.filter((p) => p.mortgaged).map((p) => p.index))}
             upgradedLevels={levelsOf(view, theirComponents)}
+            holdersMap={new Map(theirComponents.map((p) => [p.index, p.holdersUsed ?? 0]))}
+            maxHolders={maxHolders}
             cards={[]}
             disableCash={mine.cash > 0}
           />
@@ -289,6 +295,8 @@ function SideEditor({
   components,
   mortgagedSet,
   upgradedLevels,
+  holdersMap,
+  maxHolders,
   cards,
   disableCash,
 }: {
@@ -301,6 +309,9 @@ function SideEditor({
   mortgagedSet: Set<number>;
   /** Components held above Base: shown, but not selectable until sold back. */
   upgradedLevels?: Map<number, number>;
+  /** Total holder count per component (including initial buyer and past owners). */
+  holdersMap?: Map<number, number>;
+  maxHolders: number;
   cards: PowerCard[];
   disableCash: boolean;
 }): JSX.Element {
@@ -372,25 +383,40 @@ function SideEditor({
           // A tier is an investment in the tile, so the tile cannot move until
           // its owner sells every tier back. Shown and explained, never hidden.
           const level = upgradedLevels?.get(index) ?? 0;
-          const blocked = level > 0;
+          const holdersUsed = holdersMap?.get(index) ?? 0;
+          const tradesLeft = Math.max(0, maxHolders - holdersUsed);
+          const tradeMaxed = holdersUsed >= maxHolders;
+          const blocked = level > 0 || tradeMaxed;
+          const blockedReason = tradeMaxed
+            ? `${comp?.name ?? 'It'} reached ${holdersUsed}/${maxHolders} holders and cannot return to the market`
+            : level > 0
+              ? `Sell ${comp?.name ?? 'it'} back to Base before trading it`
+              : undefined;
           return (
             <button
               key={index}
               type="button"
-              className={`trade-item-pill${selected ? ' selected' : ''}${wasInPrev ? ' was-in-offer' : ''}`}
+              className={`trade-item-pill${selected ? ' selected' : ''}${wasInPrev ? ' was-in-offer' : ''}${tradeMaxed ? ' maxed-trades' : ''}`}
               disabled={blocked}
-              title={blocked ? `Sell ${comp?.name ?? 'it'} back to Base before trading it` : undefined}
+              title={blockedReason}
               onClick={() => {
                 playUiSelect();
                 toggle(index);
               }}
             >
-              <span className="row" style={{ gap: 6, justifyContent: 'flex-start' }}>
+              <span className="row" style={{ gap: 6, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
                 <ComponentLogo index={index} size={18} />
                 <span>{comp?.name}</span>
                 {wasInPrev && <span className="tag last-tag">Last</span>}
                 {mortgagedSet.has(index) && <span className="tag">Mortgaged</span>}
-                {blocked && <span className="tier-badge locked-for-trade">{upgradeTierName(level)}</span>}
+                {level > 0 && <span className="tier-badge locked-for-trade">{upgradeTierName(level)}</span>}
+                {tradeMaxed ? (
+                  <span className="tier-badge locked-for-trade">🔒 {holdersUsed}/{maxHolders} · Maxed</span>
+                ) : (
+                  <span className="tier-badge trade-count-badge" title={`${tradesLeft} trade${tradesLeft === 1 ? '' : 's'} remaining`}>
+                    {holdersUsed}/{maxHolders} held
+                  </span>
+                )}
               </span>
               <Coins value={comp?.price ?? 0} size={12} />
             </button>

@@ -40,6 +40,11 @@ export function describeEvent(event: GameEvent, view: ClientView): string | null
     case 'RATE_LIMITED': return `${who(event.teamId)} is rate limited for ${event.turns} turns.`;
     case 'RENT_WAIVED': return `${who(event.teamId)} has bankruptcy protection: no rent to ${who(event.creditorId)} for ${componentAt(event.index)?.name}.`;
     case 'RATE_LIMIT_BLOCKED': return `${who(event.teamId)} is rate limited, so ${componentAt(event.index)?.name} goes to auction.`;
+    case 'COMPONENT_RETIRED': return `${componentAt(event.index)?.name} reached its max holder limit and is off the market.`;
+    case 'MAX_COMPONENT_HOLDERS_SET':
+      return event.maxHolders === null
+        ? 'Max component holders reset to default (n - 2).'
+        : `Max component holders set to ${event.maxHolders}.`;
     case 'PROMPT_INJECTION': return `${who(event.attackerId)} launches a prompt injection at ${who(event.teamId)}.`;
     case 'OPEN_SOURCE_PAID': return `${who(event.teamId)} earned ${event.amount} coins from open source (${event.sides} sides).`;
     case 'PREMIUM_PLAN_PAID': return `${who(event.teamId)} collected ${event.total} coins in subscriptions.`;

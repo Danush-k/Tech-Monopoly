@@ -1,6 +1,7 @@
 import {
   UPGRADE_MAX_LEVEL,
   componentAt,
+  effectiveMaxHolders,
   mortgageReceive,
   upgradeCost,
   upgradeTierName,
@@ -41,6 +42,10 @@ export function PropertyCard({
   const market = view.market[component.side] ?? 1;
   const upgrades = view.room.settings.upgrades === true;
   const level = upgrades ? (property?.level ?? 0) : 0;
+  const maxHolders = effectiveMaxHolders(view.room.settings);
+  const holdersUsed = property?.holdersUsed ?? 0;
+  const tradesLeft = Math.max(0, maxHolders - holdersUsed);
+  const tradeMaxed = holdersUsed >= maxHolders;
 
   return (
     <div className={`deed-card side-${component.side}${compact ? ' compact' : ''}`}>
@@ -84,6 +89,9 @@ export function PropertyCard({
               <strong><Coins value={upgradeCost(component.price)} size={13} /></strong>
             </div>
           </div>
+          <p className="deed-balance" style={{ marginTop: 6, marginBottom: 0 }}>
+            Holders: {holdersUsed}/{maxHolders} ({tradeMaxed ? 'Trade locked' : `${tradesLeft} left`})
+          </p>
         </>
       )}
 
@@ -100,6 +108,10 @@ export function PropertyCard({
               <div><dt>Market now ({market}×)</dt><dd>{Math.floor(component.rent * market)}</dd></div>
             )}
             <div><dt>Mortgage value</dt><dd>{mortgageReceive(component.price)}</dd></div>
+            <div>
+              <dt>Holders / Trade limit</dt>
+              <dd>{holdersUsed} / {maxHolders} ({tradeMaxed ? 'Locked' : `${tradesLeft} left`})</dd>
+            </div>
           </dl>
           <p className="deed-test">Pass test: {component.passTest}</p>
         </>

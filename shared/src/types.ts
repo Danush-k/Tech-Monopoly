@@ -178,6 +178,12 @@ export interface PropertyState {
    * `componentLevel`, never directly.
    */
   level?: number;
+  /**
+   * Total number of times this component has been acquired/transferred (initial
+   * buy or auction win = 1, plus +1 for each completed trade or re-buy after
+   * team removal). Always read through `componentHoldersUsed`.
+   */
+  holdersUsed?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -464,6 +470,12 @@ export interface RoomSettings {
    * cannot change once a game is running. Off: the classic side-bonus rules.
    */
   upgrades?: boolean;
+  /**
+   * Maximum total holders (including initial buyer and all past owners) a
+   * component may have across the game. Unset uses the default `n - 2` rule
+   * (4 holders = 1 buy + 3 trades for a 6-team room).
+   */
+  maxComponentHolders?: number;
 }
 
 export type SideQuestStatus = 'open' | 'done' | 'cancelled';

@@ -11,8 +11,10 @@ import {
   HACKATHON_SECONDS,
   HACKER_ATTACK_PENALTY,
   MAX_CARDS_PER_TEAM,
+  MAX_COMPONENT_HOLDERS,
   MAX_TEAMS_LIMIT,
   MAX_TWISTS_PER_TEAM,
+  MIN_COMPONENT_HOLDERS,
   MIN_TEAMS_TO_START,
   OPEN_SOURCE_PER_SIDE,
   PREMIUM_PLAN_FEE,
@@ -77,10 +79,12 @@ import {
   availableCash,
   createTeam,
   credit,
+  isComponentTradeLocked,
   netWorth,
   neutralMarket,
   ownedBy,
   property,
+  recordComponentHolder,
   refillChanceDeck,
   componentLevel,
   setComponentLevel,
@@ -176,6 +180,7 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
     c.type === 'REMOVE_TEAM' ||
     c.type === 'READMIT_TEAM' ||
     c.type === 'HOST_ADJUST_CASH' ||
+    c.type === 'SET_MAX_COMPONENT_HOLDERS' ||
     c.type === 'END_PLAY' ||
     c.type === 'SET_STAGE';
   if (s.paused && !allowedWhilePaused) {
@@ -200,6 +205,8 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return resetRoom(s, ev);
     case 'SET_MAX_TEAMS':
       return setMaxTeams(s, c.maxTeams, ev);
+    case 'SET_MAX_COMPONENT_HOLDERS':
+      return setMaxComponentHolders(s, c.maxHolders, ev);
     case 'SET_UPGRADE_MODE':
       return setUpgradeMode(s, c.enabled, ev);
     case 'UPGRADE_COMPONENT':
@@ -519,6 +526,7 @@ function resetRoom(s: RoomState, ev: GameEvent[]): void {
     p.mortgaged = false;
     p.locked = false;
     p.level = 0;
+    p.holdersUsed = 0;
   }
   s.stage = 'LOBBY';
   s.turn = null;
@@ -554,6 +562,29 @@ function setMaxTeams(s: RoomState, maxTeams: number, ev: GameEvent[]): void {
   if (maxTeams < current) fail('INVALID_INPUT', `The room already has ${current} teams`);
   s.settings.maxTeams = maxTeams;
   ev.push({ type: 'MAX_TEAMS_SET', maxTeams });
+}
+
+/**
+ * Sets the max total holders (including initial buy and past owners) allowed
+ * for any component. Passing null reverts to the default n - 2 rule.
+ */
+function setMaxComponentHolders(s: RoomState, maxHolders: number | null, ev: GameEvent[]): void {
+  if (maxHolders === null) {
+    delete s.settings.maxComponentHolders;
+  } else {
+    if (!Number.isInteger(maxHolders) || maxHolders < MIN_COMPONENT_HOLDERS || maxHolders > MAX_COMPONENT_HOLDERS) {
+      fail(
+        'INVALID_INPUT',
+        `Max component holders must be a whole number from ${MIN_COMPONENT_HOLDERS} to ${MAX_COMPONENT_HOLDERS}`,
+      );
+    }
+    s.settings.maxComponentHolders = maxHolders;
+  }
+  ev.push({ type: 'MAX_COMPONENT_HOLDERS_SET', maxHolders });
+  const locked = Object.values(s.properties)
+    .filter((p) => isComponentTradeLocked(s, p.index))
+    .map((p) => p.index);
+  cancelTradesForProperties(s, locked, 'component reached its max holder limit', ev);
 }
 
 /**
@@ -752,6 +783,11 @@ function resolveTile(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: 
   if (tile.kind === 'component') {
     const p = property(s, index);
     if (p.ownerId === null) {
+      // Retired from market after hitting its holder limit (e.g. former owner was removed).
+      if (isComponentTradeLocked(s, index)) {
+        ev.push({ type: 'COMPONENT_RETIRED', teamId, index });
+        return openTurnEnd(s, now, rng, ev);
+      }
       // Rate limited: the team cannot buy, so the component goes straight to the others.
       if (turn.rateLimited) {
         ev.push({ type: 'RATE_LIMIT_BLOCKED', teamId, index });
@@ -1227,6 +1263,7 @@ function buy(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[
   if (availableCash(s, teamId) < c.price) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
   credit(s, teamId, -c.price, 'buy', `bought ${c.name}`, now);
   setOwner(s, r.index, teamId);
+  recordComponentHolder(s, r.index);
   ev.push({ type: 'BOUGHT', teamId, index: r.index, price: c.price });
   ev.push({ type: 'CASH_CHANGED', teamId, delta: -c.price, reason: 'buy', detail: c.name });
   openTurnEnd(s, now, rng, ev);
@@ -1290,6 +1327,7 @@ function closeAuction(s: RoomState, now: number, ev: GameEvent[]): void {
   const c = componentAt(index);
   credit(s, highestBidderId, -highestBid, 'auction_win', `won ${c?.name ?? index}`, now);
   setOwner(s, index, highestBidderId);
+  recordComponentHolder(s, index);
   ev.push({ type: 'AUCTION_WON', teamId: highestBidderId, index, amount: highestBid });
   ev.push({
     type: 'CASH_CHANGED',

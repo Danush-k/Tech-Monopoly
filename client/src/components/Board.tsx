@@ -3,6 +3,7 @@ import {
   BOARD,
   BOARD_SIZE,
   PASS_START_BONUS,
+  effectiveMaxHolders,
   gridPosition,
   upgradeTierName,
   upgradedRent,
@@ -556,6 +557,9 @@ function TileCell({
   if (level > 0) classes.push('upgraded', `lvl-${level}`);
 
   const ownerColour = owner ? teamColour(owner.order, owner.id) : undefined;
+  const maxHolders = effectiveMaxHolders(view.room.settings);
+  const holdersUsed = property?.holdersUsed ?? 0;
+  const tradeMaxed = isComponent && holdersUsed >= maxHolders;
   const tileStyle: React.CSSProperties = {
     gridRow: row,
     gridColumn: col,
@@ -570,7 +574,15 @@ function TileCell({
       className={classes.join(' ')}
       style={tileStyle}
       onClick={() => onSelect(tile.index)}
-      aria-label={`${tile.name}${owner ? `, owned by ${owner.name}` : isComponent ? ', available for purchase' : ''}${
+      aria-label={`${tile.name}${
+        owner
+          ? `, owned by ${owner.name}`
+          : isComponent
+            ? tradeMaxed
+              ? ', off market (holder limit reached)'
+              : ', available for purchase'
+            : ''
+      }${isComponent && holdersUsed > 0 ? `, ${holdersUsed} of ${maxHolders} holders` : ''}${
         level > 0 ? `, upgraded to ${upgradeTierName(level)}` : ''
       }`}
     >
@@ -581,15 +593,17 @@ function TileCell({
               ? `🔒 ${teamInitials(owner.name)}`
               : `${teamInitials(owner.name)} · ${upgrades ? upgradedRent(tile.rent, level) : tile.rent}${
                   level > 0 ? ` ${'\u25B4'.repeat(level)}` : !upgrades && fullSide ? ' × 2' : ''
-                }`
+                }${tradeMaxed ? ' · 🔒' : ''}`
             : inAuction
               ? 'AUCTION'
-              : (
-                <span className="coins-amount">
-                  <CoinIcon size={10} />
-                  <span>{tile.price}</span>
-                </span>
-              )}
+              : tradeMaxed
+                ? 'RETIRED'
+                : (
+                  <span className="coins-amount">
+                    <CoinIcon size={10} />
+                    <span>{tile.price}</span>
+                  </span>
+                )}
         </span>
       )}
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   UPGRADE_MAX_LEVEL,
   componentAt,
+  effectiveMaxHolders,
   mortgageReceive,
   redeemCost,
   upgradeCost,
@@ -67,12 +68,18 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
               const tierCost = upgradeCost(component.price);
               const tierRefund = upgradeRefund(component.price);
               const rentNow = upgrades ? upgradedRent(component.rent, level) : component.rent;
+              const maxHolders = effectiveMaxHolders(view.room.settings);
+              const holdersUsed = property.holdersUsed ?? 0;
+              const tradeMaxed = holdersUsed >= maxHolders;
               return (
                 <div key={property.index} className={`manage-row side-${component.side}${property.mortgaged ? ' is-mortgaged' : ''}`}>
                   <span className="manage-band" aria-hidden="true" />
                   <span className="manage-name">
                     {component.name}
                     {level > 0 && <span className="tier-badge">{upgradeTierName(level)}</span>}
+                    <span className={`tier-badge${tradeMaxed ? ' locked-for-trade' : ' trade-count-badge'}`}>
+                      {tradeMaxed ? `Locked ${holdersUsed}/${maxHolders}` : `${holdersUsed}/${maxHolders} held`}
+                    </span>
                     <span className="muted">
                       {property.mortgaged ? 'Mortgaged, earns no rent' : `Rent ${rentNow}`}
                     </span>

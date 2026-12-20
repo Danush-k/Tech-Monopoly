@@ -251,6 +251,26 @@ export const TRADE_CARD_VALUE = 100;
 export const TRADE_MIN_RATIO = 0.5;
 export const TRADE_MAX_RATIO = 1.5;
 
+/**
+ * Default n - 2 component holder rule: with 6 teams, a component can be held
+ * by at most 4 teams total (1 initial buy/auction + 3 trades).
+ */
+export const DEFAULT_TRADE_RESERVE = 2;
+export const MIN_COMPONENT_HOLDERS = 1;
+export const MAX_COMPONENT_HOLDERS = 12;
+
+export function defaultMaxComponentHolders(maxTeams: number): number {
+  return Math.max(2, Math.trunc(maxTeams) - DEFAULT_TRADE_RESERVE);
+}
+
+export function effectiveMaxHolders(settings: { maxTeams: number; maxComponentHolders?: number }): number {
+  const configured = settings.maxComponentHolders;
+  if (typeof configured === 'number' && Number.isInteger(configured) && configured >= MIN_COMPONENT_HOLDERS) {
+    return configured;
+  }
+  return defaultMaxComponentHolders(settings.maxTeams);
+}
+
 // ---------------------------------------------------------------------------
 // Market shift
 // ---------------------------------------------------------------------------
