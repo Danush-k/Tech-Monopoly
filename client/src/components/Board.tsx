@@ -747,8 +747,6 @@ function subtitle(tile: Tile): string {
       case 'chance': return 'Gain or lose';
       case 'treasure': return 'Free power card';
       case 'mystery_box': return 'Pay 50 to open';
-      case 'black_market': return 'Card for 100';
-      case 'client_twist': return 'New need +10';
       case 'hacker_attack': return 'Answer or pay 100';
       case 'server_glitch': return 'Random jump';
       case 'secret_mission': return 'Hidden goal';

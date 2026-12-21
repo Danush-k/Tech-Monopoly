@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AUCTION_BID_INCREMENT,
+  MYSTERY_BOX_COST,
   PHASE_SECONDS,
   componentAt,
   tileAt,
@@ -621,9 +622,8 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
 
   if (!me || !turn || turn.resolveIndex === null) return null;
   const tile = tileAt(turn.resolveIndex);
-  const isBlackMarket = tile.kind === 'mystery' && tile.mystery === 'black_market';
   const mysteryKind = tile.kind === 'mystery' ? tile.mystery : 'mystery_box';
-  const cost = isBlackMarket ? 100 : 50;
+  const cost = MYSTERY_BOX_COST;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
 
   return (
@@ -637,13 +637,11 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
             <span className="pill" style={{ background: 'rgba(226, 200, 140, 0.14)', color: 'var(--accent)' }}>
               SPECIAL TILE
             </span>
-            <h3 style={{ marginTop: 4 }}>{isBlackMarket ? 'Black Market' : 'Mystery Box'}</h3>
+            <h3 style={{ marginTop: 4 }}>Mystery Box</h3>
           </div>
         </div>
         <p className="muted">
-          {isBlackMarket
-            ? <>Pay <Coins value={cost} size={12} /> for one power card, hidden until you buy it.</>
-            : <>Pay <Coins value={cost} size={12} /> to open: often nothing, sometimes coins, sometimes a power card.</>}
+          Pay <Coins value={cost} size={12} /> to open: often nothing, sometimes coins, sometimes a power card.
         </p>
         <div className="row" style={{ marginTop: 12 }}>
           <button
@@ -738,7 +736,7 @@ function RerollModal({ view, now }: ModalProps): JSX.Element | null {
       <div className="modal property-modal">
         <div className="property-modal-head">
           <span className="property-modal-icon" aria-hidden="true">
-            <MysteryLogo mystery="client_twist" />
+            <MysteryLogo mystery="treasure" />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <span className="pill" style={{ background: 'rgba(108, 200, 240, 0.16)', color: 'var(--access)' }}>

@@ -630,27 +630,6 @@ export function MysteryLogo({ mystery }: { mystery: string }): JSX.Element | nul
         </svg>
       );
 
-    case 'black_market':
-      return (
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="2.5" y="8" width="8.5" height="6.5" rx="2.5" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.6" />
-          <rect x="13" y="8" width="8.5" height="6.5" rx="2.5" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.6" />
-          <path d="M11 10.5h2" stroke="#94a3b8" strokeWidth="1.8" />
-        </svg>
-      );
-
-    case 'client_twist':
-      return (
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" style={{ filter: 'drop-shadow(0 2px 6px rgba(56, 189, 248, 0.4))' }} aria-hidden="true">
-          <path
-            d="M12 12c0-1.6 1.4-2.8 3-2.8 2.4 0 4 2 4 4.3 0 3.3-2.8 5.5-6.2 5.5-4.3 0-7.3-3.2-7.3-7.4C5.5 6.8 9.2 3.5 14 3.5"
-            stroke="#38bdf8"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-
     case 'hacker_attack':
       return (
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" style={{ filter: 'drop-shadow(0 2px 6px rgba(248, 113, 113, 0.4))' }} aria-hidden="true">
