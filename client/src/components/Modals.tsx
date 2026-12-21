@@ -33,11 +33,9 @@ function secondsLeft(deadline: number, now: number): number {
   return Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
-export function Countdown({ deadline, now, total }: { deadline: number; now: number; total: number }): JSX.Element {
-  const left = secondsLeft(deadline, now);
-  const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - now) / (total * 1000))) : 0;
+/** Ticks over the last five seconds and sounds the buzzer at zero. */
+function useCountdownSounds(left: number): void {
   const lastTickRef = useRef<number | null>(null);
-
   useEffect(() => {
     if (left >= 1 && left <= 5 && lastTickRef.current !== left) {
       lastTickRef.current = left;
@@ -47,6 +45,12 @@ export function Countdown({ deadline, now, total }: { deadline: number; now: num
       playTimeUp();
     }
   }, [left]);
+}
+
+export function Countdown({ deadline, now, total }: { deadline: number; now: number; total: number }): JSX.Element {
+  const left = secondsLeft(deadline, now);
+  const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - now) / (total * 1000))) : 0;
+  useCountdownSounds(left);
 
   return (
     <div>
