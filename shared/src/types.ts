@@ -247,8 +247,11 @@ export interface ResolveState {
 
 export interface Auction {
   index: TileIndex;
-  /** Team that landed and therefore cannot bid. */
-  excludedTeamId: TeamId;
+  /**
+   * A team barred from bidding, or null when everyone may bid. The landing
+   * team bids like any other, except when a Rate Limit stops it buying.
+   */
+  excludedTeamId: TeamId | null;
   openingBid: number;
   highestBid: number | null;
   highestBidderId: TeamId | null;

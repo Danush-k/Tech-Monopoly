@@ -794,6 +794,7 @@ function resolveTile(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: 
       // Rate limited: the team cannot buy, so the component goes straight to the others.
       if (turn.rateLimited) {
         ev.push({ type: 'RATE_LIMIT_BLOCKED', teamId, index });
+        // The team may not buy this turn, so it stays out of the bidding too.
         return startAuction(s, index, teamId, now, rng, ev);
       }
       return askBuyQuestion(s, index, now, rng, ev);
