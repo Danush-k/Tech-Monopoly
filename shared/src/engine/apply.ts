@@ -2196,8 +2196,16 @@ function resolveTimeout(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): v
     case 'penalty_question':
       ev.push({ type: 'ANSWERED', teamId: turn.teamId, correct: false });
       return settleQuestion(s, turn.teamId, false, now, rng, ev);
-    case 'buy_or_pass':
-      return startAuction(s, r.index, turn.teamId, now, rng, ev);
+    case 'buy_or_pass': {
+      // No choice in time is a pass: to auction if the team could have paid,
+      // otherwise the turn simply ends and the component stays on the market.
+      const c = componentAt(r.index);
+      if (c && canAffordComponent(s, turn.teamId, c.price)) {
+        return startAuction(s, r.index, null, now, rng, ev);
+      }
+      ev.push({ type: 'BUY_SKIPPED', teamId: turn.teamId, index: r.index });
+      return openTurnEnd(s, now, rng, ev);
+    }
     case 'rent_choice':
       return rentChoice(s, turn.teamId, 'pay', now, rng, ev);
     case 'mystery_choice':
