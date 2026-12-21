@@ -139,6 +139,9 @@ interface ModalProps {
   view: ClientView;
   now: number;
   lastAnswer?: { id: number; correct: boolean; text: string } | null;
+  /** Open the Properties screen (mortgage) and the trade composer from the buy dock. */
+  onOpenManage?: () => void;
+  onOpenTrade?: () => void;
 }
 
 interface HeldQuestionResult {
@@ -150,7 +153,7 @@ interface HeldQuestionResult {
 }
 
 /** Picks whichever modal the current state calls for, if any. */
-export function ActiveModal({ view, now, lastAnswer }: ModalProps): JSX.Element | null {
+export function ActiveModal({ view, now, lastAnswer, onOpenManage, onOpenTrade }: ModalProps): JSX.Element | null {
   const trapRef = useRef<HTMLDivElement | null>(null);
   const pickedOptionRef = useRef<number | null>(null);
   const [heldResult, setHeldResult] = useState<HeldQuestionResult | null>(null);
@@ -227,9 +230,15 @@ export function ActiveModal({ view, now, lastAnswer }: ModalProps): JSX.Element 
       onDismissHold={dismissHold}
     />
   ) : (
-    pickActiveModal(view, now, (idx) => {
-      pickedOptionRef.current = idx;
-    })
+    pickActiveModal(
+      view,
+      now,
+      (idx) => {
+        pickedOptionRef.current = idx;
+      },
+      onOpenManage,
+      onOpenTrade,
+    )
   );
   useFocusTrap(trapRef);
   if (!modal) return null;
@@ -240,6 +249,8 @@ function pickActiveModal(
   view: ClientView,
   now: number,
   onPickQuestionOption: (idx: number) => void,
+  onOpenManage?: () => void,
+  onOpenTrade?: () => void,
 ): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
@@ -267,7 +278,9 @@ function pickActiveModal(
     case 'hackathon':
       return <HackathonModal view={view} now={now} />;
     case 'buy_or_pass':
-      return turn.teamId === me.id ? <BuyModal view={view} now={now} /> : null;
+      return turn.teamId === me.id ? (
+        <BuyDock view={view} now={now} onOpenManage={onOpenManage} onOpenTrade={onOpenTrade} />
+      ) : null;
     case 'rent_choice':
       return turn.teamId === me.id ? <RentModal view={view} now={now} /> : null;
     case 'mystery_choice':
@@ -434,53 +447,116 @@ function titleFor(kind: string | null, view: ClientView, overrideIndex?: number 
   }
 }
 
-function BuyModal({ view, now }: ModalProps): JSX.Element | null {
+function BuyDock({
+  view,
+  now,
+  onOpenManage,
+  onOpenTrade,
+}: ModalProps): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
   const index = turn?.resolveIndex;
   const component = index !== null && index !== undefined ? componentAt(index) : null;
 
-  useEffect(() => {
-    if (component) playUiOpen();
-  }, [component?.index]);
-
   if (!me || !turn || !component) return null;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
-  const canAfford = myCash >= component.price;
+  const inDebt = Boolean(view.debts[me.id]);
+  const canAfford = !inDebt && myCash >= component.price;
+  const shortBy = Math.max(0, component.price - myCash);
+  const hasProperty = Object.values(view.properties).some((p) => p.ownerId === me.id && !p.mortgaged);
 
   return (
-    <div className="backdrop">
-      <div className="deed-modal" role="dialog" aria-modal="true" aria-label={`Buy ${component.name}`}>
-        <PropertyCard view={view} index={component.index}>
-          <p className="deed-balance">
-            You have <Coins value={myCash} size={12} />
-            {canAfford ? <> &middot; after buying <Coins value={myCash - component.price} size={12} /></> : ' · not enough to buy'}
-          </p>
-          <button
-            type="button"
-            className="deed-buy"
-            disabled={!canAfford}
-            onClick={() => {
-              playUiClick();
-              void send({ type: 'BUY', teamId: me.id });
-            }}
-          >
-            Buy for <Coins value={component.price} size={13} />
-          </button>
-          <button
-            type="button"
-            className="deed-pass"
-            onClick={() => {
-              playUiClick();
-              void send({ type: 'PASS_BUY', teamId: me.id });
-            }}
-          >
-            Pass to auction
-          </button>
-          <Countdown deadline={turn.deadline} now={now} total={PHASE_SECONDS.buyOrPass} />
-        </PropertyCard>
+    <TurnDock
+      label="Buy this component?"
+      tone="buy"
+      deadline={turn.deadline}
+      now={now}
+      total={PHASE_SECONDS.buyOrPass}
+      resetKey={component.index}
+    >
+      <PropertyCard view={view} index={component.index} compact />
+      <div className="turn-dock-price">
+        <span>Price <Coins value={component.price} size={13} /></span>
+        <span>Rent <Coins value={component.rent} size={13} /></span>
+        <span>You have <Coins value={myCash} size={13} /></span>
       </div>
-    </div>
+
+      {canAfford ? (
+        <>
+          <p className="turn-dock-hint">
+            Right answer! Buy it, or pass it to auction (every team can bid, you too).
+          </p>
+          <div className="turn-dock-actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                playUiClick();
+                void send({ type: 'BUY', teamId: me.id });
+              }}
+            >
+              Buy for <Coins value={component.price} size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playUiClick();
+                void send({ type: 'PASS_BUY', teamId: me.id });
+              }}
+            >
+              Pass to auction
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="turn-dock-hint warn">
+            {inDebt
+              ? 'You have an open debt, so you cannot buy yet. Clear it first.'
+              : <>Right answer, but you are <Coins value={shortBy} size={12} /> short. Mortgage or trade to raise cash, then buy. Or end your turn: it will not go to auction.</>}
+          </p>
+          <div className="turn-dock-actions">
+            <button
+              type="button"
+              onClick={() => {
+                playUiOpen();
+                onOpenManage?.();
+              }}
+              disabled={!hasProperty && !inDebt}
+              title={hasProperty || inDebt ? undefined : 'You have nothing to mortgage'}
+            >
+              Mortgage
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playUiOpen();
+                onOpenTrade?.();
+              }}
+            >
+              Trade
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled
+              title="Raise cash first"
+            >
+              Buy for <Coins value={component.price} size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playUiClick();
+                void send({ type: 'SKIP_BUY', teamId: me.id });
+              }}
+            >
+              End turn
+            </button>
+          </div>
+        </>
+      )}
+    </TurnDock>
   );
 }
 

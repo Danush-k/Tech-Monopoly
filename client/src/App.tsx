@@ -885,7 +885,15 @@ export function App(): JSX.Element {
         role={role}
       />
 
-      {!interactionBlocked && <ActiveModal view={view} now={effectiveNow} lastAnswer={answerFeedback} />}
+      {!interactionBlocked && (
+        <ActiveModal
+          view={view}
+          now={effectiveNow}
+          lastAnswer={answerFeedback}
+          onOpenManage={() => setShowManage(true)}
+          onOpenTrade={() => setShowComposer(true)}
+        />
+      )}
       {showManage && (
         <ManageModal
           view={view}
