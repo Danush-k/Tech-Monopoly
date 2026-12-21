@@ -11,7 +11,7 @@ import {
   upgradedRent,
 } from '@tm/shared';
 import { send } from '../socket.js';
-import { playStamp, playUiClick } from '../sound.js';
+import { playUiClick } from '../sound.js';
 import type { ClientView } from '../useGame.js';
 import { Coins } from './CoinIcon.js';
 import { ConfirmModal } from './ConfirmModal.js';
@@ -113,7 +113,7 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
                           : `Rent rises to ${upgradedRent(component.rent, level + 1)}`
                       }
                       onClick={() => {
-                        playStamp();
+                        playUiClick();
                         void send({ type: 'UPGRADE_COMPONENT', teamId: me.id, index: property.index });
                       }}
                     >

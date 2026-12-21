@@ -11,7 +11,6 @@ import {
   playAuctionTick,
   playCoinBid,
   playError,
-  playMystery,
   playPowerCard,
   playTimeUp,
   playUiClick,
@@ -615,12 +614,8 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
   const turn = view.turn;
   const mysteryIndex = turn?.resolveIndex ?? null;
 
-  useEffect(() => {
-    if (mysteryIndex !== null) playMystery();
-  }, [mysteryIndex]);
-
-  if (!me || !turn || turn.resolveIndex === null) return null;
-  const tile = tileAt(turn.resolveIndex);
+  if (!me || !turn || mysteryIndex === null) return null;
+  const tile = tileAt(mysteryIndex);
   const isBlackMarket = tile.kind === 'mystery' && tile.mystery === 'black_market';
   const mysteryKind = tile.kind === 'mystery' ? tile.mystery : 'mystery_box';
   const cost = isBlackMarket ? 100 : 50;
