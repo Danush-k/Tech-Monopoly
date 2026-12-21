@@ -886,6 +886,8 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
       return 'auctionWon';
     case 'AUCTION_PASSED':
       return 'auctionPassed';
+    case 'BUY_SKIPPED':
+      return mine(event.teamId) ? 'cancel' : null;
     case 'RENT_DUE':
       return mine(event.teamId) || watching ? 'rentDue' : null;
     case 'RENT_PAID':
