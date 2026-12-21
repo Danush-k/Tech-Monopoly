@@ -65,6 +65,76 @@ export function Countdown({ deadline, now, total }: { deadline: number; now: num
   );
 }
 
+/**
+ * A highlighted panel pinned to the corner of the screen. Unlike a modal it
+ * has no backdrop and traps nothing, so the board, the tile cards and the
+ * standings stay clickable while a team reads and decides. A Hide button
+ * folds it down to its title bar when it is in the way.
+ */
+function TurnDock({
+  label,
+  tone = 'question',
+  deadline,
+  now,
+  total,
+  resetKey,
+  showTimer = true,
+  children,
+}: {
+  label: string;
+  tone?: 'question' | 'buy';
+  deadline: number;
+  now: number;
+  total: number;
+  /** False while a verdict is held on screen and there is nothing left to time. */
+  showTimer?: boolean;
+  /** Changing this opens a folded dock again (a new question, a new tile). */
+  resetKey: string | number | null;
+  children: React.ReactNode;
+}): JSX.Element {
+  const [folded, setFolded] = useState(false);
+  const left = secondsLeft(deadline, now);
+  const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - now) / (total * 1000))) : 0;
+  useCountdownSounds(showTimer ? left : -1);
+
+  useEffect(() => {
+    setFolded(false);
+    playUiOpen();
+  }, [resetKey]);
+
+  return (
+    <aside
+      className={`turn-dock turn-dock-${tone}${folded ? ' folded' : ''}${showTimer && left <= 10 ? ' urgent' : ''}`}
+      role="region"
+      aria-label={label}
+      aria-live="polite"
+    >
+      <header className="turn-dock-head">
+        <span className="turn-dock-label">{label}</span>
+        {showTimer && <span className="turn-dock-timer" aria-label={`${left} seconds left`}>{left}s</span>}
+        <button
+          type="button"
+          className="turn-dock-fold"
+          aria-expanded={!folded}
+          onClick={() => {
+            if (folded) playUiOpen();
+            else playUiClose();
+            setFolded((f) => !f);
+          }}
+        >
+          {folded ? 'Show' : 'Hide'}
+        </button>
+      </header>
+      {!folded && <div className="turn-dock-body">{children}</div>}
+      {showTimer && (
+        <div className="turn-dock-bar" aria-hidden="true">
+          <div style={{ width: `${fraction * 100}%` }} />
+        </div>
+      )}
+    </aside>
+  );
+}
+
 interface ModalProps {
   view: ClientView;
   now: number;
