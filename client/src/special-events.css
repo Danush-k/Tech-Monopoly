@@ -1,0 +1,706 @@
+/* ---------------------------------------------------------------------------
+ * Special Board Component Reveal Experiences
+ * Cohesive walnut, cream-parchment, brushed-gold & slate diagnostic palette.
+ * ------------------------------------------------------------------------- */
+
+.special-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(11, 8, 14, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: se-backdrop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.special-backdrop.is-exiting {
+  animation: se-backdrop-out 0.24s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.special-backdrop.is-glitch {
+  background: rgba(7, 11, 16, 0.78);
+}
+
+.special-scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.018) 0px,
+    rgba(255, 255, 255, 0.018) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  animation: se-scanline-fade 1.2s ease-out forwards;
+}
+
+@keyframes se-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes se-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes se-scanline-fade {
+  0% { opacity: 1; }
+  70% { opacity: 0.55; }
+  100% { opacity: 0.22; }
+}
+
+.special-card {
+  position: relative;
+  width: min(440px, 100%);
+  border-radius: 18px;
+  padding: 26px 26px 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  text-align: center;
+  transform-origin: 50% 60%;
+  animation: se-card-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.special-backdrop.is-exiting .special-card {
+  animation: se-card-out 0.24s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes se-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes se-card-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+.se-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.se-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+}
+
+.se-sub {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.48;
+  opacity: 0.82;
+}
+
+.se-actions {
+  margin-top: 20px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.se-btn {
+  min-width: 148px;
+  padding: 10px 22px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 10px;
+  letter-spacing: 0.01em;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.se-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.se-btn:active {
+  transform: translateY(0);
+}
+
+.se-foot {
+  margin-top: 10px;
+  font-size: 11px;
+  opacity: 0.56;
+  letter-spacing: 0.02em;
+}
+
+/* ---------------------------------------------------------------------------
+ * 1. TREASURE — Antique Mahogany Chest & Golden Reward Reveal
+ * ------------------------------------------------------------------------- */
+.se-treasure {
+  background: radial-gradient(circle at 50% 24%, #3c2a1b 0%, #211717 55%, #161015 100%);
+  border-color: rgba(242, 180, 65, 0.36);
+  color: #f9f2e1;
+}
+
+.se-treasure::before {
+  content: '';
+  position: absolute;
+  inset: -40px -20px auto;
+  height: 220px;
+  background: radial-gradient(ellipse at 50% 60%, rgba(242, 180, 65, 0.22), transparent 68%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.se-treasure[data-stage='open']::before,
+.se-treasure[data-stage='revealed']::before {
+  opacity: 1;
+}
+
+.se-treasure .se-kicker {
+  background: rgba(242, 180, 65, 0.14);
+  color: #f5c96b;
+  border: 1px solid rgba(242, 180, 65, 0.3);
+}
+
+.treasure-stage {
+  position: relative;
+  width: 196px;
+  height: 148px;
+  margin: 8px auto 6px;
+  perspective: 680px;
+}
+
+.treasure-beam {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  width: 132px;
+  height: 92px;
+  transform: translateX(-50%) scaleY(0.1);
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgba(246, 200, 96, 0.5), rgba(246, 200, 96, 0));
+  clip-path: polygon(16% 100%, 84% 100%, 100% 0%, 0% 0%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+
+.se-treasure[data-stage='open'] .treasure-beam,
+.se-treasure[data-stage='revealed'] .treasure-beam {
+  transform: translateX(-50%) scaleY(1);
+  opacity: 1;
+}
+
+.treasure-svg {
+  position: relative;
+  z-index: 2;
+  width: 180px;
+  height: 132px;
+  margin: 8px auto 0;
+  display: block;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.55));
+}
+
+.treasure-lid {
+  transform-origin: 90px 64px;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-treasure[data-stage='open'] .treasure-lid,
+.se-treasure[data-stage='revealed'] .treasure-lid {
+  transform: translateY(-10px) scaleY(0.32);
+}
+
+.treasure-reward-card {
+  margin: 6px auto 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #faf3e1 0%, #eee0be 100%);
+  color: #1f1712;
+  border: 1px solid rgba(201, 148, 42, 0.6);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+  opacity: 0;
+  transform: translateY(16px) scale(0.95);
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-treasure[data-stage='revealed'] .treasure-reward-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.treasure-reward-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8f6211;
+  margin-bottom: 4px;
+}
+
+.treasure-reward-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1c1510;
+}
+
+.treasure-reward-desc {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #4f4032;
+  line-height: 1.42;
+}
+
+.se-treasure .se-btn {
+  background: linear-gradient(180deg, #f5c962 0%, #dfa12d 100%);
+  color: #1d150c;
+  border: 1px solid #f7d98b;
+  box-shadow: 0 8px 20px rgba(223, 161, 45, 0.25);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. SECRET MISSION — Classified Dossier & Crimson Wax Seal
+ * ------------------------------------------------------------------------- */
+.se-mission {
+  background: linear-gradient(165deg, #211d24 0%, #171419 100%);
+  border-color: rgba(217, 179, 130, 0.28);
+  color: #f5ede0;
+}
+
+.se-mission .se-kicker {
+  background: rgba(201, 78, 74, 0.16);
+  color: #f2a4a1;
+  border: 1px solid rgba(201, 78, 74, 0.36);
+}
+
+.dossier-sheet {
+  position: relative;
+  margin: 14px auto 4px;
+  padding: 20px 20px 18px;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(90, 72, 52, 0.055) 0px,
+      rgba(90, 72, 52, 0.055) 1px,
+      transparent 1px,
+      transparent 22px
+    ),
+    linear-gradient(180deg, #f4ead2 0%, #e7d7b6 100%);
+  color: #241d17;
+  border: 1px solid #ccb68f;
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  text-align: left;
+  transform: rotate(-1.2deg);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-mission[data-stage='open'] .dossier-sheet,
+.se-mission[data-stage='revealed'] .dossier-sheet {
+  transform: rotate(0deg);
+}
+
+.dossier-clip {
+  position: absolute;
+  top: -11px;
+  left: 24px;
+  width: 28px;
+  height: 22px;
+  border: 2.5px solid #c9a15a;
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.dossier-stamp {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 3px 9px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #9e2a2b;
+  border: 2px solid rgba(158, 42, 43, 0.78);
+  border-radius: 4px;
+  text-transform: uppercase;
+  transform: rotate(-9deg) scale(1.45);
+  opacity: 0;
+  transition:
+    transform 0.28s cubic-bezier(0.2, 1.3, 0.4, 1),
+    opacity 0.18s ease;
+}
+
+.se-mission[data-stage='open'] .dossier-stamp,
+.se-mission[data-stage='revealed'] .dossier-stamp {
+  transform: rotate(-9deg) scale(1);
+  opacity: 0.88;
+}
+
+.dossier-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7a6244;
+  margin-bottom: 6px;
+}
+
+.dossier-objective {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #1c1510;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-mission[data-stage='revealed'] .dossier-objective {
+  clip-path: inset(0 0 0 0);
+}
+
+.dossier-note {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(90, 72, 52, 0.35);
+  font-size: 11.5px;
+  color: #624e38;
+  opacity: 0;
+  transition: opacity 0.35s ease 0.15s;
+}
+
+.se-mission[data-stage='revealed'] .dossier-note {
+  opacity: 1;
+}
+
+.se-mission .se-btn {
+  background: linear-gradient(180deg, #b84440 0%, #8f2d2a 100%);
+  color: #fdf6f5;
+  border: 1px solid #d46a66;
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. SERVER GLITCH — Controlled System Disruption & Recovery
+ * ------------------------------------------------------------------------- */
+.se-glitch {
+  background: linear-gradient(170deg, #101720 0%, #0b1017 100%);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #e6f1f8;
+}
+
+.se-glitch[data-stage='intro'] {
+  animation: se-card-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards, se-glitch-jolt 0.38s steps(2, end);
+}
+
+@keyframes se-glitch-jolt {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3px, 1px); box-shadow: -3px 0 0 rgba(56, 189, 248, 0.35), 3px 0 0 rgba(244, 63, 94, 0.28); }
+  45% { transform: translate(3px, -1px); box-shadow: 2px 0 0 rgba(56, 189, 248, 0.3), -2px 0 0 rgba(244, 63, 94, 0.24); }
+  70% { transform: translate(-1px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+
+.se-glitch .se-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.glitch-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7d96aa;
+  margin-top: 14px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.glitch-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  display: inline-block;
+  margin-right: 6px;
+  transition: background 0.3s ease;
+}
+
+.se-glitch[data-stage='revealed'] .glitch-status-dot {
+  background: #34d399;
+}
+
+.glitch-dest-card {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.38s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-glitch[data-stage='open'] .glitch-dest-card,
+.se-glitch[data-stage='revealed'] .glitch-dest-card {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.glitch-dest-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 32, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  flex-shrink: 0;
+}
+
+.glitch-dest-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #7dd3fc;
+  text-transform: uppercase;
+}
+
+.glitch-dest-name {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #f0f9ff;
+}
+
+.se-glitch .se-btn {
+  background: #1a384c;
+  color: #e0f4ff;
+  border: 1px solid #38bdf8;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. CHANCE — 3D Playing Card Flip
+ * ------------------------------------------------------------------------- */
+.se-chance-wrap {
+  width: min(410px, 100%);
+  perspective: 1100px;
+}
+
+.se-chance-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-chance-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.se-chance-face {
+  border-radius: 18px;
+  padding: 26px 26px 22px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.62);
+  text-align: center;
+}
+
+.se-chance-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(155deg, #32243b 0%, #1c1522 100%);
+  border: 2px solid rgba(242, 180, 65, 0.45);
+  color: #f5c96b;
+}
+
+.se-chance-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(180deg, #f9f2e1 0%, #ecdfbe 100%);
+  border: 2px solid #d7ba7a;
+  color: #1f1712;
+}
+
+.se-chance-front .se-kicker {
+  background: rgba(143, 98, 17, 0.12);
+  color: #7a520c;
+  border: 1px solid rgba(143, 98, 17, 0.28);
+}
+
+.se-amount-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.se-amount-pill.pos {
+  background: rgba(22, 163, 74, 0.14);
+  color: #166534;
+  border: 1px solid rgba(22, 163, 74, 0.35);
+}
+
+.se-amount-pill.neg {
+  background: rgba(185, 28, 28, 0.12);
+  color: #991b1b;
+  border: 1px solid rgba(185, 28, 28, 0.3);
+}
+
+.se-amount-pill.neu {
+  background: rgba(143, 98, 17, 0.12);
+  color: #78500b;
+  border: 1px solid rgba(143, 98, 17, 0.28);
+}
+
+.se-chance-front .se-btn {
+  background: #211812;
+  color: #faf3e1;
+  border: 1px solid #3c2c20;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. CLIENT TWIST / MYSTERY RESULT / TAX AUDIT
+ * ------------------------------------------------------------------------- */
+.se-twist {
+  background: linear-gradient(165deg, #241f2a 0%, #17141b 100%);
+  border-color: rgba(245, 158, 11, 0.36);
+  color: #f7efe2;
+}
+
+.se-twist .se-kicker {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+
+.se-twist-body {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border-left: 3px solid #f59e0b;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  color: #fdf6e7;
+}
+
+.se-twist .se-btn {
+  background: linear-gradient(180deg, #f5b942 0%, #d9911f 100%);
+  color: #1f160a;
+  border: 1px solid #f7cf79;
+}
+
+.se-audit {
+  background: linear-gradient(180deg, #f6efe0 0%, #e9dec6 100%);
+  border: 2px solid #c9b595;
+  color: #211912;
+}
+
+.se-audit .se-kicker {
+  background: rgba(158, 42, 43, 0.12);
+  color: #8f2324;
+  border: 1px solid rgba(158, 42, 43, 0.3);
+}
+
+.se-audit .se-btn {
+  background: #2b211a;
+  color: #f8f1e3;
+  border: 1px solid #44352a;
+}
+
+.se-mystery-res {
+  background: radial-gradient(circle at 50% 20%, #2d2538 0%, #191520 100%);
+  border-color: rgba(226, 200, 140, 0.34);
+  color: #f8f2e4;
+}
+
+.se-mystery-res .se-kicker {
+  background: rgba(226, 200, 140, 0.14);
+  color: #f2cf7e;
+  border: 1px solid rgba(226, 200, 140, 0.3);
+}
+
+.se-mystery-res .se-btn {
+  background: linear-gradient(180deg, #f2c96b 0%, #d69d2c 100%);
+  color: #1e150b;
+  border: 1px solid #f6d88f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .special-backdrop,
+  .special-card,
+  .se-glitch[data-stage='intro'],
+  .se-chance-inner,
+  .treasure-lid,
+  .treasure-beam,
+  .treasure-reward-card,
+  .dossier-sheet,
+  .dossier-stamp,
+  .dossier-objective,
+  .glitch-dest-card {
+    animation: none !important;
+    transition: none !important;
+  }
+  .dossier-objective {
+    clip-path: none !important;
+  }
+  .se-chance-inner.is-flipped {
+    transform: rotateY(180deg);
+  }
+}
