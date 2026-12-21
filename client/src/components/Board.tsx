@@ -517,7 +517,13 @@ export const Board = memo(function Board({
           ))}
         </div>
         {selectedTile !== null && onCloseTile && (() => {
-          const anchor = computePopoverAnchor(selectedTile, tileRefs.current[selectedTile] ?? null, boardRef.current);
+          const anchor = computePopoverAnchor(
+            selectedTile,
+            tileRefs.current[selectedTile] ?? null,
+            boardRef.current,
+            tileRefs.current[0] ?? null,
+            tileRefs.current[20] ?? null,
+          );
           return anchor ? (
             <TileCard view={view} index={selectedTile} anchor={anchor} onClose={onCloseTile} />
           ) : null;
@@ -535,46 +541,62 @@ function computePopoverAnchor(
   index: number,
   tileEl: HTMLButtonElement | null,
   boardEl: HTMLDivElement | null,
+  topLeftCorner: HTMLButtonElement | null,
+  bottomRightCorner: HTMLButtonElement | null,
 ): TilePopoverAnchor | null {
   if (!tileEl || !boardEl) return null;
   const bw = boardEl.clientWidth;
   const bh = boardEl.clientHeight;
+  const pad = 10;
+  // Measure the exact inner perimeter inside the four rows of board tiles.
+  const innerLeft = topLeftCorner ? topLeftCorner.offsetLeft + topLeftCorner.offsetWidth + pad : pad;
+  const innerTop = topLeftCorner ? topLeftCorner.offsetTop + topLeftCorner.offsetHeight + pad : pad;
+  const innerRight = bottomRightCorner ? bottomRightCorner.offsetLeft - pad : bw - pad;
+  const innerBottom = bottomRightCorner ? bottomRightCorner.offsetTop - pad : bh - pad;
+
+  const innerW = Math.max(240, innerRight - innerLeft);
+  const innerH = Math.max(260, innerBottom - innerTop);
+  const halfCard = Math.min(114, innerW / 2);
+  const halfTall = Math.min(165, innerH / 2);
+  const maxCardH = Math.max(220, innerBottom - innerTop);
+
   const cx = tileEl.offsetLeft + tileEl.offsetWidth / 2;
   const cy = tileEl.offsetTop + tileEl.offsetHeight / 2;
   const { row, col } = gridPosition(index);
-  const halfCard = 152;
-  // The property card is taller than it is wide; keep all of it on the board.
-  const halfTall = Math.min(215, bh / 2);
 
   if (row === 1) {
-    const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
+    const x = clamp(cx, innerLeft + halfCard, innerRight - halfCard);
+    const top = clamp(tileEl.offsetTop + tileEl.offsetHeight + 10, innerTop, Math.max(innerTop, innerBottom - 260));
     return {
-      style: { left: x, top: tileEl.offsetTop + tileEl.offsetHeight + 10, transform: 'translate(-50%, 0)' },
+      style: { left: x, top, maxHeight: maxCardH, transform: 'translate(-50%, 0)' },
       caretSide: 'top',
-      caretPos: clamp(cx - x, -110, 110),
+      caretPos: clamp(cx - x, -(halfCard - 20), halfCard - 20),
     };
   }
   if (row === 11) {
-    const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
+    const x = clamp(cx, innerLeft + halfCard, innerRight - halfCard);
+    const top = clamp(tileEl.offsetTop - 10, Math.min(innerBottom, innerTop + 260), innerBottom);
     return {
-      style: { left: x, top: tileEl.offsetTop - 10, transform: 'translate(-50%, -100%)' },
+      style: { left: x, top, maxHeight: maxCardH, transform: 'translate(-50%, -100%)' },
       caretSide: 'bottom',
-      caretPos: clamp(cx - x, -110, 110),
+      caretPos: clamp(cx - x, -(halfCard - 20), halfCard - 20),
     };
   }
   if (col === 1) {
-    const y = clamp(cy, halfTall, Math.max(halfTall, bh - halfTall));
+    const y = clamp(cy, innerTop + halfTall, innerBottom - halfTall);
+    const left = clamp(tileEl.offsetLeft + tileEl.offsetWidth + 10, innerLeft, Math.max(innerLeft, innerRight - halfCard * 2));
     return {
-      style: { left: tileEl.offsetLeft + tileEl.offsetWidth + 10, top: y, transform: 'translate(0, -50%)' },
+      style: { left, top: y, maxHeight: maxCardH, transform: 'translate(0, -50%)' },
       caretSide: 'left',
-      caretPos: clamp(cy - y, -180, 180),
+      caretPos: clamp(cy - y, -(halfTall - 22), halfTall - 22),
     };
   }
-  const y = clamp(cy, halfTall, Math.max(halfTall, bh - halfTall));
+  const y = clamp(cy, innerTop + halfTall, innerBottom - halfTall);
+  const left = clamp(tileEl.offsetLeft - 10, Math.min(innerRight, innerLeft + halfCard * 2), innerRight);
   return {
-    style: { left: tileEl.offsetLeft - 10, top: y, transform: 'translate(-100%, -50%)' },
+    style: { left, top: y, maxHeight: maxCardH, transform: 'translate(-100%, -50%)' },
     caretSide: 'right',
-    caretPos: clamp(cy - y, -180, 180),
+    caretPos: clamp(cy - y, -(halfTall - 22), halfTall - 22),
   };
 }
 

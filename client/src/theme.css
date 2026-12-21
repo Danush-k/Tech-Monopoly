@@ -2054,7 +2054,7 @@ a {
 .tile-popover {
   position: absolute;
   z-index: 25;
-  width: 280px;
+  width: 228px;
   background: #172334;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
@@ -5169,6 +5169,87 @@ body {
   background: transparent;
   border: 0;
   box-shadow: none;
+  overflow: visible;
+}
+
+.tile-popover.is-deed .deed-card {
+  width: min(228px, 78vw);
+  padding: 8px;
+  border-radius: 9px;
+}
+
+.tile-popover.is-deed .deed-band {
+  padding: 6px 8px 8px;
+  gap: 1px;
+}
+
+.tile-popover.is-deed .deed-side {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.tile-popover.is-deed .deed-name {
+  font-size: 17px;
+  line-height: 1.12;
+}
+
+.tile-popover.is-deed .deed-picture {
+  padding: 8px 0 4px;
+}
+
+.tile-popover.is-deed .deed-picture svg {
+  width: 34px;
+  height: 34px;
+}
+
+.tile-popover.is-deed .deed-price {
+  padding: 4px 3px;
+  font-size: 11.5px;
+}
+
+.tile-popover.is-deed .deed-price strong {
+  font-size: 13.5px;
+}
+
+.tile-popover.is-deed .deed-rows {
+  margin-top: 3px;
+  padding: 0 3px;
+}
+
+.tile-popover.is-deed .deed-rows>div {
+  padding: 2px 0;
+  font-size: 11px;
+}
+
+.tile-popover.is-deed .deed-rows>div:first-child dd {
+  font-size: 12.5px;
+}
+
+.tile-popover.is-deed .deed-test {
+  margin: 5px 3px 0;
+  padding-top: 5px;
+  font-size: 10px;
+  line-height: 1.32;
+}
+
+.tile-popover.is-deed .deed-owner {
+  margin-top: 5px;
+  font-size: 10.5px;
+}
+
+.tile-popover.is-deed .deed-trail-wrap {
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.tile-popover.is-deed .deed-actions {
+  margin-top: 7px;
+  gap: 4px;
+}
+
+.tile-popover.is-deed .deed-actions button {
+  padding: 6px 10px;
+  font-size: 11.5px;
 }
 
 .tile-popover.is-deed .tile-popover-caret {
