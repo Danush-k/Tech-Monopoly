@@ -19,7 +19,7 @@ import { PropertyCard } from './PropertyCard.js';
 
 export interface TilePopoverAnchor {
   style: React.CSSProperties;
-  caretSide: 'top' | 'bottom' | 'left' | 'right';
+  caretSide: 'top' | 'bottom' | 'left' | 'right' | 'tl' | 'tr' | 'br' | 'bl';
   caretPos: number;
 }
 
@@ -114,8 +114,15 @@ export function TileCard({
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [onClose]);
 
-  const caretStyle: React.CSSProperties =
-    anchor.caretSide === 'top' || anchor.caretSide === 'bottom'
+  const isCornerCaret =
+    anchor.caretSide === 'tl' ||
+    anchor.caretSide === 'tr' ||
+    anchor.caretSide === 'br' ||
+    anchor.caretSide === 'bl';
+
+  const caretStyle: React.CSSProperties = isCornerCaret
+    ? {}
+    : anchor.caretSide === 'top' || anchor.caretSide === 'bottom'
       ? { left: `calc(50% + ${anchor.caretPos}px)` }
       : { top: `calc(50% + ${anchor.caretPos}px)` };
 

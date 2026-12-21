@@ -2096,6 +2096,51 @@ a {
   border-bottom: none;
 }
 
+/* Corner tile popovers: razor-sharp diagonal 45° caret aimed straight into the corner box */
+.tile-popover.caret-tl .tile-popover-caret {
+  width: 16px;
+  height: 16px;
+  top: -7px;
+  left: -7px;
+  transform: none;
+  border: none;
+  clip-path: polygon(0 0, 100% 38%, 38% 100%);
+}
+
+.tile-popover.caret-tr .tile-popover-caret {
+  width: 16px;
+  height: 16px;
+  top: -7px;
+  left: auto;
+  right: -7px;
+  transform: none;
+  border: none;
+  clip-path: polygon(100% 0, 62% 100%, 0 38%);
+}
+
+.tile-popover.caret-br .tile-popover-caret {
+  width: 16px;
+  height: 16px;
+  top: auto;
+  bottom: -7px;
+  left: auto;
+  right: -7px;
+  transform: none;
+  border: none;
+  clip-path: polygon(100% 100%, 0 62%, 62% 0);
+}
+
+.tile-popover.caret-bl .tile-popover-caret {
+  width: 16px;
+  height: 16px;
+  top: auto;
+  bottom: -7px;
+  left: -7px;
+  transform: none;
+  border: none;
+  clip-path: polygon(0 100%, 38% 0, 100% 62%);
+}
+
 .tile-popover-head {
   text-align: center;
   margin-bottom: 14px;

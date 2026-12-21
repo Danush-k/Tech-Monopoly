@@ -563,6 +563,37 @@ function computePopoverAnchor(
   const cx = tileEl.offsetLeft + tileEl.offsetWidth / 2;
   const cy = tileEl.offsetTop + tileEl.offsetHeight / 2;
   const { row, col } = gridPosition(index);
+  const edge = edgeOf(row, col);
+
+  // Corner tiles tuck strictly inside their matching inner corner with a 45° corner caret.
+  if (edge === 'corner') {
+    if (row === 1 && col === 1) {
+      return {
+        style: { left: innerLeft + 4, top: innerTop + 4, maxHeight: maxCardH, transform: 'none' },
+        caretSide: 'tl',
+        caretPos: 0,
+      };
+    }
+    if (row === 1 && col === 11) {
+      return {
+        style: { left: innerRight - 4, top: innerTop + 4, maxHeight: maxCardH, transform: 'translate(-100%, 0)' },
+        caretSide: 'tr',
+        caretPos: 0,
+      };
+    }
+    if (row === 11 && col === 11) {
+      return {
+        style: { left: innerRight - 4, top: innerBottom - 4, maxHeight: maxCardH, transform: 'translate(-100%, -100%)' },
+        caretSide: 'br',
+        caretPos: 0,
+      };
+    }
+    return {
+      style: { left: innerLeft + 4, top: innerBottom - 4, maxHeight: maxCardH, transform: 'translate(0, -100%)' },
+      caretSide: 'bl',
+      caretPos: 0,
+    };
+  }
 
   if (row === 1) {
     const x = clamp(cx, innerLeft + halfCard, innerRight - halfCard);
