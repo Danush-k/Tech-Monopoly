@@ -327,60 +327,69 @@ function QuestionModal({
   const canJailPass = !heldResult && resolveKind === 'penalty_question' && me.cards.includes('jail_pass');
   const total = resolveKind === 'buy_question' ? PHASE_SECONDS.buyQuestion : PHASE_SECONDS.duelQuestion;
 
+  const deadline = turn?.deadline ?? now;
+
   return (
-    <div className="backdrop">
-      <div className="modal">
-        {resolveKind === 'buy_question' && resolveIndex !== null && (
-          <PropertyCard view={view} index={resolveIndex} compact />
-        )}
-        <h3>{titleFor(resolveKind, view, resolveIndex)}</h3>
-        <p className="muted">{question.text}</p>
-        <div className="options">
-          {question.options.map((option, position) => {
-            const removed = question.hiddenOptions.includes(position);
-            const isHeldPick = heldResult && heldResult.picked === position;
-            const resultClass = isHeldPick
-              ? heldResult.correct
-                ? ' option-correct'
-                : ' option-wrong'
-              : !heldResult && picked === position
-                ? ' option-pending'
-                : '';
-            return (
-              <button
-                key={`${question.id}-${position}`}
-                type="button"
-                className={`option${removed ? ' removed' : ''}${resultClass}`}
-                disabled={removed || picked !== null || Boolean(heldResult)}
-                onClick={() => void submitAnswer(position)}
-              >
-                <strong style={{ color: 'var(--accent)', marginRight: 8 }}>{position + 1}.</strong>
-                {option}
-              </button>
-            );
-          })}
+    <TurnDock
+      label={heldResult ? (heldResult.correct ? 'Correct' : 'Wrong') : 'Your question'}
+      deadline={deadline}
+      now={now}
+      total={total}
+      resetKey={question.id}
+      showTimer={!heldResult}
+    >
+      {resolveKind === 'buy_question' && resolveIndex !== null && (
+        <PropertyCard view={view} index={resolveIndex} compact />
+      )}
+      <h3 className="turn-dock-title">{titleFor(resolveKind, view, resolveIndex)}</h3>
+      <p className="turn-dock-question">{question.text}</p>
+      <div className="options">
+        {question.options.map((option, position) => {
+          const removed = question.hiddenOptions.includes(position);
+          const isHeldPick = heldResult && heldResult.picked === position;
+          const resultClass = isHeldPick
+            ? heldResult.correct
+              ? ' option-correct'
+              : ' option-wrong'
+            : !heldResult && picked === position
+              ? ' option-pending'
+              : '';
+          return (
+            <button
+              key={`${question.id}-${position}`}
+              type="button"
+              className={`option${removed ? ' removed' : ''}${resultClass}`}
+              disabled={removed || picked !== null || Boolean(heldResult)}
+              onClick={() => void submitAnswer(position)}
+            >
+              <strong style={{ color: 'var(--accent)', marginRight: 8 }}>{position + 1}.</strong>
+              {option}
+            </button>
+          );
+        })}
+      </div>
+      {heldResult ? (
+        <div className="row" style={{ marginTop: 10, justifyContent: 'space-between', alignItems: 'center' }}>
+          <p className={`answer-inline-status ${heldResult.correct ? 'correct' : 'wrong'}`} style={{ margin: 0 }}>
+            {heldResult.correct ? '✓ Correct answer!' : '✕ Wrong answer!'}
+          </p>
+          {onDismissHold && (
+            <button
+              type="button"
+              className="compact-btn"
+              onClick={() => {
+                playUiClose();
+                onDismissHold();
+              }}
+            >
+              Continue
+            </button>
+          )}
         </div>
-        {heldResult ? (
-          <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', alignItems: 'center' }}>
-            <p className={`answer-inline-status ${heldResult.correct ? 'correct' : 'wrong'}`} style={{ margin: 0 }}>
-              {heldResult.correct ? '✓ Correct answer!' : '✕ Wrong answer!'}
-            </p>
-            {onDismissHold && (
-              <button
-                type="button"
-                className="compact-btn"
-                onClick={() => {
-                  playUiClose();
-                  onDismissHold();
-                }}
-              >
-                Continue
-              </button>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="row" style={{ marginTop: 12 }}>
+      ) : (
+        <>
+          {(canHint || canJailPass) && (
+            <div className="row" style={{ marginTop: 10 }}>
               {canHint && (
                 <button
                   type="button"
@@ -404,12 +413,13 @@ function QuestionModal({
                 </button>
               )}
             </div>
-            {turn && <Countdown deadline={turn.deadline} now={now} total={total} />}
-            <p className="muted">No answer in time counts as wrong.</p>
-          </>
-        )}
-      </div>
-    </div>
+          )}
+          <p className="muted turn-dock-note">
+            The board stays open: tap any tile to check its value. No answer in time counts as wrong.
+          </p>
+        </>
+      )}
+    </TurnDock>
   );
 }
 
