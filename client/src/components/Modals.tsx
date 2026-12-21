@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AUCTION_BID_INCREMENT,
   MYSTERY_BOX_COST,
@@ -7,6 +7,7 @@ import {
   tileAt,
   type PowerCard,
 } from '@tm/shared';
+import { DOCK_HOME, anchoredBox, clampDockOffset, type Box, type Offset } from '../dockPosition.js';
 import { send } from '../socket.js';
 import {
   playAuctionTick,
@@ -66,10 +67,28 @@ export function Countdown({ deadline, now, total }: { deadline: number; now: num
 }
 
 /**
+ * The size of the frame that `position: fixed` measures against. Probing it is
+ * exact where window sizes are not: a classic scrollbar or a page wider than a
+ * phone screen both make innerWidth and clientWidth disagree with it.
+ */
+function fixedFrame(): { width: number; height: number } {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;visibility:hidden;pointer-events:none';
+  document.body.appendChild(probe);
+  const { width, height } = probe.getBoundingClientRect();
+  probe.remove();
+  return { width, height };
+}
+
+/** Where the player last left the question dock. It lasts for the page session. */
+let savedDockOffset: Offset = DOCK_HOME;
+
+/**
  * A highlighted panel pinned to the corner of the screen. Unlike a modal it
  * has no backdrop and traps nothing, so the board, the tile cards and the
  * standings stay clickable while a team reads and decides. A Hide button
- * folds it down to its title bar when it is in the way.
+ * folds it down to its title bar when it is in the way. A movable dock can
+ * also be dragged by its title bar to wherever it is least in the way.
  */
 function TurnDock({
   label,
@@ -79,6 +98,7 @@ function TurnDock({
   total,
   resetKey,
   showTimer = true,
+  movable = false,
   children,
 }: {
   label: string;
@@ -88,6 +108,8 @@ function TurnDock({
   total: number;
   /** False while a verdict is held on screen and there is nothing left to time. */
   showTimer?: boolean;
+  /** Lets the player drag the dock by its title bar. */
+  movable?: boolean;
   /** Changing this opens a folded dock again (a new question, a new tile). */
   resetKey: string | number | null;
   children: React.ReactNode;
@@ -97,6 +119,70 @@ function TurnDock({
   const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - now) / (total * 1000))) : 0;
   useCountdownSounds(showTimer ? left : -1);
 
+  const dockRef = useRef<HTMLElement>(null);
+  const [offset, setOffset] = useState<Offset>(() => (movable ? savedDockOffset : DOCK_HOME));
+  const offsetRef = useRef(offset);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{ startX: number; startY: number; origin: Offset; rest: Box } | null>(null);
+
+  /** The dock's box with no offset applied, from its CSS insets and layout size. */
+  const restBox = (): Box | null => {
+    const el = dockRef.current;
+    if (!el) return null;
+    const css = getComputedStyle(el);
+    return anchoredBox(
+      fixedFrame(),
+      { right: parseFloat(css.right) || 0, bottom: parseFloat(css.bottom) || 0 },
+      { width: el.offsetWidth, height: el.offsetHeight },
+    );
+  };
+
+  /** Moves the dock to a wanted offset, held inside the screen. */
+  const moveTo = (want: Offset, rest = restBox()): void => {
+    const next = rest ? clampDockOffset(rest, want, fixedFrame()) : want;
+    offsetRef.current = next;
+    setOffset(next);
+    if (movable) savedDockOffset = next;
+  };
+
+  // A saved spot may not fit this screen, and folding the dock changes its size.
+  useLayoutEffect(() => {
+    if (!movable) return;
+    const refit = (): void => moveTo(offsetRef.current);
+    refit();
+    window.addEventListener('resize', refit);
+    return () => window.removeEventListener('resize', refit);
+  }, [movable, folded]);
+
+  const onHeadPointerDown = (event: React.PointerEvent<HTMLElement>): void => {
+    if (!movable || event.button !== 0) return;
+    // The Hide button is still just a button.
+    if ((event.target as HTMLElement).closest('button')) return;
+    const rest = restBox();
+    if (!rest) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { startX: event.clientX, startY: event.clientY, origin: offsetRef.current, rest };
+    setDragging(true);
+  };
+
+  const onHeadPointerMove = (event: React.PointerEvent<HTMLElement>): void => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    moveTo(
+      { x: drag.origin.x + event.clientX - drag.startX, y: drag.origin.y + event.clientY - drag.startY },
+      drag.rest,
+    );
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLElement>): void => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
   useEffect(() => {
     setFolded(false);
     playUiOpen();
@@ -104,12 +190,20 @@ function TurnDock({
 
   return (
     <aside
-      className={`turn-dock turn-dock-${tone}${folded ? ' folded' : ''}${showTimer && left <= 10 ? ' urgent' : ''}`}
+      ref={dockRef}
+      className={`turn-dock turn-dock-${tone}${folded ? ' folded' : ''}${showTimer && left <= 10 ? ' urgent' : ''}${dragging ? ' dragging' : ''}`}
       role="region"
       aria-label={label}
       aria-live="polite"
+      style={movable ? { translate: `${offset.x}px ${offset.y}px` } : undefined}
     >
-      <header className="turn-dock-head">
+      <header
+        className={`turn-dock-head${movable ? ' movable' : ''}`}
+        onPointerDown={movable ? onHeadPointerDown : undefined}
+        onPointerMove={movable ? onHeadPointerMove : undefined}
+        onPointerUp={movable ? endDrag : undefined}
+        onPointerCancel={movable ? endDrag : undefined}
+      >
         <span className="turn-dock-label">{label}</span>
         {showTimer && <span className="turn-dock-timer" aria-label={`${left} seconds left`}>{left}s</span>}
         <button
@@ -350,6 +444,7 @@ function QuestionModal({
       total={total}
       resetKey={question.id}
       showTimer={!heldResult}
+      movable
     >
       {resolveKind === 'buy_question' && resolveIndex !== null && (
         <PropertyCard view={view} index={resolveIndex} compact />
@@ -428,7 +523,7 @@ function QuestionModal({
             </div>
           )}
           <p className="muted turn-dock-note">
-            The board stays open: tap any tile to check its value. No answer in time counts as wrong.
+            The board stays open: tap any tile to check its value. Drag the title bar to move this. No answer in time counts as wrong.
           </p>
         </>
       )}

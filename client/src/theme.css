@@ -6366,3 +6366,19 @@ button:hover:not(:disabled) {
     animation: none;
   }
 }
+
+/* A movable dock is dragged by its title bar. */
+
+.turn-dock-head.movable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.turn-dock.dragging,
+.turn-dock.dragging .turn-dock-head {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
