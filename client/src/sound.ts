@@ -2,19 +2,32 @@ import type { GameEvent } from '@tm/shared';
 
 const SOUND_KEY = 'tm.sound';
 const VOLUME_KEY = 'tm.volume';
-/** Global loudness multiplier (~+11 dB) routed through a compressor to prevent clipping. */
-const MASTER_GAIN = 3.6;
+
+/**
+ * Calibrated master gain feeding a warm parlor ambience bus and gentle peak
+ * limiter so every cue sits naturally at the same perceived loudness without
+ * digital pumping or harsh clipping.
+ */
+const MASTER_GAIN = 1.9;
 
 let audioCtx: AudioContext | null = null;
+let dryBus: GainNode | null = null;
+let wetSend: GainNode | null = null;
 let masterBus: AudioNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+let pinkNoiseBuffer: AudioBuffer | null = null;
+let lastPlayedAt = new Map<string, number>();
 
 function ctx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
-    const AudioCtor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtor) return null;
     audioCtx = new AudioCtor();
+    dryBus = null;
+    wetSend = null;
     masterBus = null;
   }
   if (audioCtx.state === 'suspended') {
@@ -23,21 +36,78 @@ function ctx(): AudioContext | null {
   return audioCtx;
 }
 
-function getMasterBus(c: AudioContext): AudioNode {
-  if (masterBus) return masterBus;
+/**
+ * Synthesizes a subtle, short wooden-room early-reflection impulse response
+ * (~0.36s) so acoustic strikes feel placed in a real tabletop room instead of
+ * flat dry oscillator beeps.
+ */
+function createRoomImpulse(c: AudioContext): AudioBuffer | null {
+  if (typeof c.createConvolver !== 'function') return null;
+  const duration = 0.36;
+  const length = Math.max(1, Math.floor(c.sampleRate * duration));
+  const impulse = c.createBuffer(2, length, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const env = Math.pow(1 - t, 3.2);
+      // Slight soft low-pass smoothing mimics warm oak/felt absorption.
+      const white = (Math.random() * 2 - 1) * env;
+      lp = lp * 0.62 + white * 0.38;
+      // Gentle discrete early reflections in first 40ms.
+      let refl = 0;
+      if (i === Math.floor(c.sampleRate * (0.011 + ch * 0.002))) refl = 0.38;
+      if (i === Math.floor(c.sampleRate * (0.023 + ch * 0.003))) refl = -0.24;
+      if (i === Math.floor(c.sampleRate * (0.037 + ch * 0.002))) refl = 0.16;
+      data[i] = (lp * 0.52 + refl * 0.28);
+    }
+  }
+  return impulse;
+}
+
+function getBuses(c: AudioContext): { dry: AudioNode; wet: AudioNode } {
+  if (dryBus && wetSend && masterBus) return { dry: dryBus, wet: wetSend };
+
+  // Master gentle peak limiter + subtle warmth rolloff.
+  let out: AudioNode = c.destination;
   if (typeof c.createDynamicsCompressor === 'function') {
     const comp = c.createDynamicsCompressor();
-    comp.threshold.setValueAtTime(-12, c.currentTime);
-    comp.knee.setValueAtTime(12, c.currentTime);
-    comp.ratio.setValueAtTime(8, c.currentTime);
-    comp.attack.setValueAtTime(0.003, c.currentTime);
-    comp.release.setValueAtTime(0.15, c.currentTime);
+    comp.threshold.setValueAtTime(-10, c.currentTime);
+    comp.knee.setValueAtTime(18, c.currentTime);
+    comp.ratio.setValueAtTime(4, c.currentTime);
+    comp.attack.setValueAtTime(0.008, c.currentTime);
+    comp.release.setValueAtTime(0.22, c.currentTime);
     comp.connect(c.destination);
-    masterBus = comp;
-    return comp;
+    out = comp;
   }
-  masterBus = c.destination;
-  return masterBus;
+
+  const warmth = c.createBiquadFilter();
+  warmth.type = 'lowpass';
+  warmth.frequency.setValueAtTime(6800, c.currentTime);
+  warmth.Q.setValueAtTime(0.55, c.currentTime);
+  warmth.connect(out);
+  masterBus = warmth;
+
+  const dry = c.createGain();
+  dry.gain.setValueAtTime(1, c.currentTime);
+  dry.connect(warmth);
+  dryBus = dry;
+
+  const wet = c.createGain();
+  wet.gain.setValueAtTime(0.18, c.currentTime);
+  const impulse = createRoomImpulse(c);
+  if (impulse && typeof c.createConvolver === 'function') {
+    const conv = c.createConvolver();
+    conv.buffer = impulse;
+    wet.connect(conv);
+    conv.connect(warmth);
+  } else {
+    wet.connect(warmth);
+  }
+  wetSend = wet;
+
+  return { dry, wet };
 }
 
 /** Unlocks Web Audio on the first user gesture so remote events are always audible. */
@@ -51,13 +121,33 @@ export function unlockAudio(): void {
 
 function getNoiseBuffer(c: AudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === c.sampleRate) return noiseBuffer;
-  const length = Math.floor(c.sampleRate * 0.25);
+  const length = Math.floor(c.sampleRate * 0.35);
   const buf = c.createBuffer(1, length, c.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < length; i++) {
     data[i] = Math.random() * 2 - 1;
   }
   noiseBuffer = buf;
+  return buf;
+}
+
+/** Pink-weighted noise buffer for warmer paper, parchment, and felt sounds. */
+function getPinkNoiseBuffer(c: AudioContext): AudioBuffer {
+  if (pinkNoiseBuffer && pinkNoiseBuffer.sampleRate === c.sampleRate) return pinkNoiseBuffer;
+  const length = Math.floor(c.sampleRate * 0.35);
+  const buf = c.createBuffer(1, length, c.sampleRate);
+  const data = buf.getChannelData(0);
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + white * 0.029;
+    b1 = 0.985 * b1 + white * 0.032;
+    b2 = 0.950 * b2 + white * 0.048;
+    data[i] = (b0 + b1 + b2 + white * 0.18) * 1.45;
+  }
+  pinkNoiseBuffer = buf;
   return buf;
 }
 
@@ -96,6 +186,34 @@ export function setVolume(vol: number): void {
   }
 }
 
+function ready(): { c: AudioContext; vol: number; dry: AudioNode; wet: AudioNode } | null {
+  if (!isSoundEnabled()) return null;
+  const vol = getVolume();
+  if (vol <= 0) return null;
+  const c = ctx();
+  if (!c) return null;
+  const { dry, wet } = getBuses(c);
+  return { c, vol, dry, wet };
+}
+
+function connectOut(
+  node: AudioNode,
+  dry: AudioNode,
+  wet: AudioNode,
+  roomAmt = 0.45,
+): void {
+  node.connect(dry);
+  if (roomAmt > 0) {
+    const send = (node as AudioNode & { context: AudioContext }).context.createGain();
+    send.gain.setValueAtTime(roomAmt, (node as AudioNode & { context: AudioContext }).context.currentTime);
+    node.connect(send);
+    send.connect(wet);
+  }
+}
+
+/**
+ * Low-level shaped oscillator primitive routed through the warm parlor bus.
+ */
 function tone(
   freq: number,
   duration: number,
@@ -103,530 +221,658 @@ function tone(
   gainPeak = 0.06,
   delay = 0,
   freqEnd?: number,
+  options?: { attack?: number; cutoff?: number; room?: number },
 ): void {
-  if (!isSoundEnabled()) return;
-  const vol = getVolume();
-  if (vol <= 0) return;
-  const c = ctx();
-  if (!c) return;
+  const r = ready();
+  if (!r) return;
+  const { c, vol, dry, wet } = r;
   const now = c.currentTime + delay;
   const osc = c.createOscillator();
   const filter = c.createBiquadFilter();
   const gain = c.createGain();
 
   osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
+  osc.frequency.setValueAtTime(Math.max(20, freq), now);
   if (freqEnd !== undefined) {
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
   }
 
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(4600, now);
+  filter.frequency.setValueAtTime(options?.cutoff ?? 3600, now);
 
-  const peak = Math.min(0.95, gainPeak * MASTER_GAIN * vol);
+  const attack = options?.attack ?? 0.008;
+  const peak = Math.min(0.85, gainPeak * MASTER_GAIN * vol);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), now + 0.012);
+  gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), now + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(filter);
   filter.connect(gain);
-  gain.connect(getMasterBus(c));
+  connectOut(gain, dry, wet, options?.room ?? 0.45);
   osc.start(now);
-  osc.stop(now + duration + 0.02);
+  osc.stop(now + duration + 0.03);
 }
 
+/**
+ * Band-passed noise transient for wood knocks, felt bounces, parchment slides,
+ * and coin attack clicks.
+ */
 function noiseBurst(
   duration: number,
   filterFreq: number,
   q: number,
   gainPeak: number,
   delay = 0,
+  options?: { pink?: boolean; attack?: number; room?: number; filterEnd?: number },
 ): void {
-  if (!isSoundEnabled()) return;
-  const vol = getVolume();
-  if (vol <= 0) return;
-  const c = ctx();
-  if (!c) return;
+  const r = ready();
+  if (!r) return;
+  const { c, vol, dry, wet } = r;
   const now = c.currentTime + delay;
   const src = c.createBufferSource();
-  src.buffer = getNoiseBuffer(c);
+  src.buffer = options?.pink ? getPinkNoiseBuffer(c) : getNoiseBuffer(c);
 
   const filter = c.createBiquadFilter();
   filter.type = 'bandpass';
   filter.frequency.setValueAtTime(filterFreq, now);
+  if (options?.filterEnd !== undefined) {
+    filter.frequency.exponentialRampToValueAtTime(Math.max(80, options.filterEnd), now + duration);
+  }
   filter.Q.setValueAtTime(q, now);
 
   const gain = c.createGain();
-  const peak = Math.min(0.95, gainPeak * MASTER_GAIN * vol);
+  const attack = options?.attack ?? 0.003;
+  const peak = Math.min(0.85, gainPeak * MASTER_GAIN * vol);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), now + 0.004);
+  gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), now + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(getMasterBus(c));
+  connectOut(gain, dry, wet, options?.room ?? 0.35);
   src.start(now);
-  src.stop(now + duration + 0.015);
+  src.stop(now + duration + 0.02);
 }
 
-/** Realistic ceramic/wood dice rattle while dice are tumbling. */
+// ---------------------------------------------------------------------------
+// Acoustic tabletop instrument primitives (walnut, felt, brass, parchment)
+// ---------------------------------------------------------------------------
+
+/** Warm vibraphone / brass desk-bell note with soft overtone decay & micro mallet attack. */
+function warmChime(freq: number, duration: number, gainPeak = 0.075, delay = 0): void {
+  tone(freq, duration, 'sine', gainPeak, delay, undefined, { attack: 0.005, cutoff: 3800, room: 0.72 });
+  tone(freq * 2, duration * 0.42, 'sine', gainPeak * 0.24, delay, undefined, { attack: 0.004, cutoff: 4200, room: 0.65 });
+  tone(freq * 3.005, duration * 0.16, 'sine', gainPeak * 0.09, delay, undefined, { attack: 0.003, cutoff: 5200, room: 0.55 });
+  noiseBurst(0.012, Math.min(4200, freq * 2.4), 2.4, gainPeak * 0.2, delay, { attack: 0.001, room: 0.25 });
+}
+
+/** Rosewood marimba / wooden xylophone bar note with authentic woody 4x transient. */
+function feltMallet(freq: number, duration: number, gainPeak = 0.085, delay = 0): void {
+  tone(freq, duration, 'triangle', gainPeak, delay, undefined, { attack: 0.004, cutoff: 2100, room: 0.5 });
+  tone(freq, duration * 0.85, 'sine', gainPeak * 0.45, delay, undefined, { attack: 0.004, cutoff: 1800, room: 0.5 });
+  tone(freq * 3.98, Math.min(0.05, duration * 0.2), 'sine', gainPeak * 0.16, delay, undefined, { attack: 0.002, cutoff: 3600, room: 0.3 });
+  noiseBurst(0.014, Math.min(2800, freq * 3.1), 2.2, gainPeak * 0.22, delay, { attack: 0.001, room: 0.22 });
+}
+
+/** Turned-hardwood tap (pawn, gavel, oak table knock). */
+function woodTap(pitch: number, duration: number, gainPeak = 0.095, delay = 0): void {
+  tone(pitch, duration, 'sine', gainPeak, delay, pitch * 0.48, { attack: 0.002, cutoff: 1600, room: 0.3 });
+  tone(pitch * 1.48, duration * 0.45, 'triangle', gainPeak * 0.32, delay, pitch * 0.9, { attack: 0.002, cutoff: 2200, room: 0.25 });
+  noiseBurst(Math.min(0.04, duration * 0.65), Math.max(480, pitch * 3.2), 2.0, gainPeak * 0.52, delay, { attack: 0.001, room: 0.22 });
+}
+
+/** Authentic metallic brass coin clink using inharmonic circular-plate partials. */
+function brassCoin(freq = 2350, duration = 0.22, gainPeak = 0.046, delay = 0): void {
+  tone(freq, duration, 'sine', gainPeak, delay, undefined, { attack: 0.002, cutoff: 6400, room: 0.55 });
+  tone(freq * 1.58, duration * 0.65, 'sine', gainPeak * 0.48, delay, undefined, { attack: 0.001, cutoff: 6800, room: 0.55 });
+  tone(freq * 2.76, duration * 0.28, 'sine', gainPeak * 0.24, delay, undefined, { attack: 0.001, cutoff: 6800, room: 0.45 });
+  noiseBurst(0.009, 5200, 3.0, gainPeak * 0.45, delay, { attack: 0.001, room: 0.25 });
+}
+
+/** Soft paper/parchment slide for deed cards, mortgages, and drawers. */
+function parchment(duration: number, centerFreq = 1550, gainPeak = 0.055, delay = 0, freqEnd?: number): void {
+  noiseBurst(duration, centerFreq, 0.85, gainPeak, delay, {
+    pink: true,
+    attack: Math.min(0.018, duration * 0.28),
+    room: 0.28,
+    filterEnd: freqEnd,
+  });
+}
+
+/** Warm muted low brass / cello tone (replaces harsh sawtooth and square buzzers). */
+function lowBrass(freq: number, duration: number, gainPeak = 0.09, delay = 0, freqEnd?: number): void {
+  tone(freq, duration, 'triangle', gainPeak, delay, freqEnd, { attack: 0.016, cutoff: 780, room: 0.45 });
+  tone(freq * 0.5, duration * 0.9, 'sine', gainPeak * 0.55, delay, freqEnd ? freqEnd * 0.5 : undefined, { attack: 0.018, cutoff: 520, room: 0.4 });
+  tone(freq * 2, duration * 0.45, 'triangle', gainPeak * 0.16, delay, freqEnd ? freqEnd * 2 : undefined, { attack: 0.02, cutoff: 980, room: 0.35 });
+}
+
+/** Soft cooldown check to stop duplicate triggers from rapid re-renders or double hooks. */
+function canPlayKey(key: string, cooldownMs = 140): boolean {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const prev = lastPlayedAt.get(key) ?? -Infinity;
+  if (now - prev < cooldownMs) return false;
+  lastPlayedAt.set(key, now);
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Core tabletop actions: dice, tokens, turns
+// ---------------------------------------------------------------------------
+
+/** Organic leather-cup & ivory dice rattle while dice are tumbling. */
 export function playDiceShake(): void {
   if (!isSoundEnabled()) return;
   const pattern = [
-    { d: 0, f: 1350, t: 280 },
-    { d: 0.065, f: 1680, t: 340 },
-    { d: 0.14, f: 1220, t: 250 },
-    { d: 0.22, f: 1840, t: 370 },
-    { d: 0.31, f: 1450, t: 300 },
-    { d: 0.41, f: 1620, t: 320 },
+    { d: 0.0, p: 295, g: 0.068 },
+    { d: 0.062, p: 365, g: 0.06 },
+    { d: 0.138, p: 260, g: 0.072 },
+    { d: 0.205, p: 410, g: 0.055 },
+    { d: 0.292, p: 320, g: 0.064 },
+    { d: 0.388, p: 375, g: 0.052 },
+    { d: 0.51, p: 280, g: 0.045 },
   ];
-  for (const p of pattern) {
-    noiseBurst(0.032, p.f, 2.8, 0.075, p.d);
-    tone(p.t, 0.038, 'triangle', 0.032, p.d, p.t * 0.7);
+  for (const hit of pattern) {
+    woodTap(hit.p, 0.042, hit.g, hit.d);
   }
+  parchment(0.14, 980, 0.026, 0.02, 1300);
 }
 
-/** Tactile felt-table thud with a light secondary bounce when dice settle. */
+/** Tactile baize-felt table thud with two realistic decaying micro-bounces. */
 export function playDiceLand(): void {
-  if (!isSoundEnabled()) return;
-  tone(150, 0.095, 'sine', 0.12, 0, 56);
-  noiseBurst(0.04, 680, 1.4, 0.07, 0);
-  tone(185, 0.055, 'triangle', 0.055, 0.085, 82);
-  noiseBurst(0.025, 820, 1.6, 0.035, 0.085);
+  if (!isSoundEnabled() || !canPlayKey('diceLand', 160)) return;
+  tone(132, 0.11, 'sine', 0.145, 0, 52, { attack: 0.002, cutoff: 420, room: 0.35 });
+  noiseBurst(0.048, 560, 1.2, 0.085, 0, { pink: true, attack: 0.001, room: 0.25 });
+  woodTap(215, 0.042, 0.055, 0.092);
+  tone(162, 0.052, 'sine', 0.055, 0.175, 76, { attack: 0.002, cutoff: 380, room: 0.28 });
 }
 
-/** Clean marimba-like confirmation chime for roll result. */
+/** Subtle rosewood confirmation nod as roll total settles. */
 export function playConfirm(): void {
-  if (!isSoundEnabled()) return;
-  tone(523.25, 0.13, 'sine', 0.055, 0);
-  tone(659.25, 0.18, 'sine', 0.055, 0.075);
+  if (!isSoundEnabled() || !canPlayKey('confirm', 160)) return;
+  feltMallet(587.33, 0.13, 0.052, 0); // D5
+  feltMallet(739.99, 0.17, 0.048, 0.065); // F#5
 }
 
-/** Warm 3-note chordal chime when buying a property or accepting a trade. */
-export function playPurchase(): void {
-  if (!isSoundEnabled()) return;
-  tone(587.33, 0.14, 'triangle', 0.055, 0);
-  tone(739.99, 0.16, 'sine', 0.05, 0.055);
-  tone(880, 0.24, 'sine', 0.065, 0.11);
-}
-
-/** Crisp coin/credit chime when rent is paid. */
-export function playRentPaid(): void {
-  if (!isSoundEnabled()) return;
-  tone(987.77, 0.09, 'sine', 0.04, 0);
-  tone(1318.51, 0.16, 'sine', 0.045, 0.055);
-}
-
-/** Gentle two-note cue when a new turn begins. */
+/** Warm, dignified brass desk-bell fifth (D4 -> A4) unmistakably announcing YOUR turn. */
 export function playTurnStart(): void {
-  if (!isSoundEnabled()) return;
-  tone(392.0, 0.1, 'sine', 0.038, 0);
-  tone(587.33, 0.16, 'sine', 0.042, 0.065);
+  if (!isSoundEnabled() || !canPlayKey('turnStart', 550)) return;
+  warmChime(293.66, 0.28, 0.072, 0); // D4
+  warmChime(440.0, 0.42, 0.078, 0.11); // A4
 }
 
-/** Soft wooden pawn hop tap on each intermediate tile. */
+/** Quiet descending wood nod as a turn concludes. */
+export function playTurnEnd(): void {
+  if (!isSoundEnabled() || !canPlayKey('turnEnd', 260)) return;
+  feltMallet(440.0, 0.11, 0.042, 0); // A4
+  feltMallet(293.66, 0.16, 0.044, 0.075); // D4
+}
+
+/** Polite gentle rosewood prompt when the Turn End wrap-up button unlocks. */
+export function playWrapUpReady(): void {
+  if (!isSoundEnabled() || !canPlayKey('wrapUpReady', 350)) return;
+  feltMallet(369.99, 0.12, 0.045, 0); // F#4
+  feltMallet(440.0, 0.19, 0.048, 0.08); // A4
+}
+
+/** Bright, refined ascending bell flourish signalling doubles — you roll again! */
+export function playDoubles(): void {
+  if (!isSoundEnabled() || !canPlayKey('doubles', 600)) return;
+  warmChime(440.0, 0.2, 0.065, 0); // A4
+  warmChime(587.33, 0.24, 0.068, 0.085); // D5
+  brassCoin(2349.32, 0.22, 0.036, 0.15); // D7 sparkle
+}
+
+/** Soft turned-wood pawn hop tap on each intermediate board square. */
 export function playTokenStep(): void {
   if (!isSoundEnabled()) return;
-  tone(380, 0.036, 'sine', 0.032, 0, 210);
-  noiseBurst(0.018, 1200, 2.2, 0.022, 0);
+  const jitter = 0.96 + Math.random() * 0.08;
+  woodTap(330 * jitter, 0.042, 0.052, 0);
 }
 
-/** Tactile settled placement tap when a token lands on its destination tile. */
+/** Confident hardwood placement tap when a token arrives on its destination tile. */
 export function playTokenLand(): void {
-  if (!isSoundEnabled()) return;
-  tone(260, 0.075, 'triangle', 0.055, 0, 130);
-  tone(520, 0.05, 'sine', 0.028, 0.02);
-  noiseBurst(0.025, 920, 1.8, 0.035, 0);
+  if (!isSoundEnabled() || !canPlayKey('tokenLand', 140)) return;
+  woodTap(210, 0.085, 0.095, 0);
+  tone(118, 0.08, 'sine', 0.065, 0.005, 62, { attack: 0.002, cutoff: 340, room: 0.3 });
 }
 
-/** Crisp metallic coin double-clink when a bid is placed. */
+// ---------------------------------------------------------------------------
+// Money & rent (clearly differentiated: receiving vs paying vs collecting)
+// ---------------------------------------------------------------------------
+
+/** Gratifying rent collection cue when ANOTHER player pays YOU rent. */
+export function playRentCollected(): void {
+  if (!isSoundEnabled() || !canPlayKey('rentCollected', 320)) return;
+  brassCoin(2093.0, 0.22, 0.046, 0);
+  brassCoin(2637.02, 0.28, 0.044, 0.075);
+  warmChime(587.33, 0.3, 0.062, 0.05); // D5
+  warmChime(880.0, 0.42, 0.064, 0.135); // A5
+}
+
+/** Dignified, understated coin payout cue when YOU pay rent to another owner. */
+export function playRentPaid(): void {
+  if (!isSoundEnabled() || !canPlayKey('rentPaid', 320)) return;
+  parchment(0.065, 1900, 0.036, 0, 1150);
+  brassCoin(1760.0, 0.13, 0.028, 0.02);
+  feltMallet(329.63, 0.14, 0.055, 0.04); // E4
+  feltMallet(220.0, 0.24, 0.058, 0.125); // A3
+}
+
+/** Polite cash-drawer tap & muted chime when rent falls due on your turn. */
+export function playRentDue(): void {
+  if (!isSoundEnabled() || !canPlayKey('rentDue', 280)) return;
+  woodTap(280, 0.055, 0.06, 0);
+  brassCoin(1567.98, 0.12, 0.026, 0.02);
+  lowBrass(293.66, 0.18, 0.065, 0.055, 246.94); // D4 -> B3
+}
+
+/** Classic uplifting pass-Start (GO) marimba rise with subtle brass coin sparkle. */
+export function playPassStart(): void {
+  if (!isSoundEnabled() || !canPlayKey('passStart', 450)) return;
+  feltMallet(293.66, 0.15, 0.062, 0); // D4
+  feltMallet(369.99, 0.15, 0.062, 0.075); // F#4
+  feltMallet(440.0, 0.18, 0.066, 0.15); // A4
+  warmChime(587.33, 0.36, 0.07, 0.225); // D5
+  brassCoin(2349.32, 0.24, 0.034, 0.25);
+}
+
+/** Crisp double silver coin clink when receiving money / bonuses. */
+export function playCoinGain(): void {
+  if (!isSoundEnabled() || !canPlayKey('coinGain', 180)) return;
+  brassCoin(2217.46, 0.19, 0.042, 0); // C#7-ish shimmer
+  brassCoin(2793.83, 0.26, 0.04, 0.075);
+  feltMallet(587.33, 0.14, 0.042, 0.02);
+}
+
+/** Soft muted wood-and-coin drop when spending or paying a penalty. */
+export function playCoinLoss(): void {
+  if (!isSoundEnabled() || !canPlayKey('coinLoss', 180)) return;
+  feltMallet(329.63, 0.13, 0.052, 0); // E4
+  feltMallet(261.63, 0.19, 0.052, 0.075); // C4
+  brassCoin(1480.0, 0.09, 0.018, 0.02);
+}
+
+// ---------------------------------------------------------------------------
+// Property management & auctions
+// ---------------------------------------------------------------------------
+
+/** Deed parchment snap + warm brass/wood triad when purchasing a component. */
+export function playPurchase(): void {
+  if (!isSoundEnabled() || !canPlayKey('purchase', 220)) return;
+  parchment(0.06, 1750, 0.048, 0, 1200);
+  warmChime(293.66, 0.22, 0.062, 0.02); // D4
+  warmChime(369.99, 0.26, 0.058, 0.085); // F#4
+  warmChime(440.0, 0.36, 0.068, 0.15); // A4
+}
+
+/** Warm confident upward step when upgrading a component tier. */
+export function playUpgrade(): void {
+  if (!isSoundEnabled() || !canPlayKey('upgrade', 220)) return;
+  woodTap(240, 0.055, 0.06, 0);
+  warmChime(440.0, 0.22, 0.062, 0.03); // A4
+  warmChime(587.33, 0.34, 0.068, 0.11); // D5
+  brassCoin(2637.02, 0.2, 0.026, 0.14);
+}
+
+/** Restoring brass chord when redeeming a mortgaged component. */
+export function playRedeem(): void {
+  if (!isSoundEnabled() || !canPlayKey('redeem', 220)) return;
+  parchment(0.07, 1500, 0.04, 0, 2100);
+  warmChime(293.66, 0.2, 0.055, 0.03); // D4
+  warmChime(440.0, 0.26, 0.058, 0.095); // A4
+  warmChime(587.33, 0.32, 0.062, 0.16); // D5
+}
+
+/** Paper fold + subdued coin pair when mortgaging or downgrading for cash. */
+export function playMortgage(): void {
+  if (!isSoundEnabled() || !canPlayKey('mortgage', 220)) return;
+  parchment(0.085, 1900, 0.05, 0, 950);
+  feltMallet(349.23, 0.13, 0.05, 0.045); // F4
+  brassCoin(1975.53, 0.16, 0.032, 0.09);
+}
+
+/** Confident mahogany gavel double-knock announcing an open auction. */
+export function playAuctionStart(): void {
+  if (!isSoundEnabled() || !canPlayKey('auctionStart', 400)) return;
+  woodTap(165, 0.09, 0.115, 0);
+  woodTap(165, 0.09, 0.105, 0.145);
+  warmChime(440.0, 0.26, 0.048, 0.26);
+}
+
+/** Single crisp ivory/casino chip clink when a bid is placed. */
 export function playCoinBid(): void {
-  if (!isSoundEnabled()) return;
-  tone(1567.98, 0.065, 'sine', 0.05, 0);
-  tone(2093.0, 0.12, 'sine', 0.055, 0.045);
+  if (!isSoundEnabled() || !canPlayKey('coinBid', 90)) return;
+  woodTap(520, 0.028, 0.042, 0);
+  brassCoin(2489.02, 0.14, 0.038, 0.012);
 }
 
-/** Subtle coin chip click for +10/+50/+100 bid increment buttons. */
+/** Subtle wood chip tick for bid increment buttons (+10/+50/+100). */
 export function playCoinStep(): void {
   if (!isSoundEnabled()) return;
-  tone(1318.51, 0.04, 'triangle', 0.032, 0);
+  woodTap(620, 0.024, 0.034, 0);
 }
 
-/** Gavel tap + ascending coin cascade when an auction is won. */
+/** Authoritative gavel strike + celebratory warm chord & coin shimmer on auction win. */
 export function playAuctionWon(): void {
-  if (!isSoundEnabled()) return;
-  // Crisp gavel tap followed by a bright celebratory coin cascade.
-  tone(190, 0.08, 'triangle', 0.085, 0, 95);
-  noiseBurst(0.025, 920, 1.6, 0.04, 0);
-  tone(1046.5, 0.075, 'triangle', 0.055, 0.065);
-  tone(1318.51, 0.08, 'sine', 0.058, 0.12);
-  tone(1567.98, 0.095, 'triangle', 0.062, 0.175);
-  tone(2093.0, 0.18, 'sine', 0.068, 0.23);
-  tone(2637.02, 0.22, 'sine', 0.04, 0.27);
+  if (!isSoundEnabled() || !canPlayKey('auctionWon', 350)) return;
+  woodTap(155, 0.1, 0.125, 0);
+  warmChime(440.0, 0.22, 0.06, 0.1); // A4
+  warmChime(587.33, 0.28, 0.065, 0.175); // D5
+  warmChime(739.99, 0.36, 0.068, 0.25); // F#5
+  brassCoin(2349.32, 0.22, 0.034, 0.29);
+  brassCoin(2959.96, 0.26, 0.03, 0.35);
 }
 
-/** Bright coin shimmer when receiving coins (Start bonus, rent collected, hackathon, mortgage). */
-export function playCoinGain(): void {
-  if (!isSoundEnabled()) return;
-  tone(1046.5, 0.075, 'sine', 0.052, 0);
-  tone(1318.51, 0.08, 'sine', 0.052, 0.05);
-  tone(1567.98, 0.16, 'sine', 0.058, 0.1);
-}
-
-/** Soft descending coin drop when spending or losing coins. */
-export function playCoinLoss(): void {
-  if (!isSoundEnabled()) return;
-  tone(440, 0.085, 'triangle', 0.048, 0, 330);
-  tone(293.66, 0.14, 'sine', 0.048, 0.06, 210);
-}
-
-/** Clear notification bell when a trade offer or counter arrives. */
-export function playTradePing(): void {
-  if (!isSoundEnabled()) return;
-  tone(880, 0.1, 'triangle', 0.055, 0);
-  tone(1174.66, 0.2, 'sine', 0.065, 0.075);
-}
-
-/** Playful sparkle arpeggio for Mystery Box, Chance, and Side Quests. */
-export function playMystery(): void {
-  if (!isSoundEnabled()) return;
-  tone(523.25, 0.08, 'sine', 0.04, 0);
-  tone(659.25, 0.08, 'sine', 0.04, 0.055);
-  tone(783.99, 0.08, 'sine', 0.042, 0.11);
-  tone(1046.5, 0.15, 'sine', 0.048, 0.165);
-}
-
-/** Low warning tone for debt, bankruptcy, glitch, or rate limit. */
-export function playWarning(): void {
-  if (!isSoundEnabled()) return;
-  tone(220, 0.13, 'sawtooth', 0.038, 0, 165);
-  tone(165, 0.18, 'triangle', 0.048, 0.09, 130);
-}
-
-/** Clean confirmation stamp chime for Judge approvals and scoring. */
-export function playJudgeStamp(): void {
-  if (!isSoundEnabled()) return;
-  tone(523.25, 0.08, 'triangle', 0.048, 0);
-  tone(783.99, 0.15, 'sine', 0.052, 0.06);
-}
-
-/** Bright ascending chime when answering a question correctly. */
-export function playCorrectAnswer(): void {
-  if (!isSoundEnabled()) return;
-  tone(587.33, 0.08, 'sine', 0.055, 0);
-  tone(880.0, 0.09, 'sine', 0.06, 0.065);
-  tone(1174.66, 0.18, 'sine', 0.065, 0.13);
-}
-
-/** Distinct low game-show buzzer when answering a question wrong. */
-export function playWrongAnswer(): void {
-  if (!isSoundEnabled()) return;
-  tone(220, 0.14, 'sawtooth', 0.045, 0, 165);
-  tone(165, 0.22, 'sawtooth', 0.048, 0.1, 125);
-}
-
-/** Crisp urgent countdown tick during the final 3 seconds of an auction. */
-export function playAuctionTick(secondsLeft: number): void {
-  if (!isSoundEnabled()) return;
-  const freq = secondsLeft <= 1 ? 1174.66 : 880;
-  tone(freq, 0.055, 'triangle', 0.045, 0);
-}
-
-/** Soft wooden gavel tap when an auction closes with no buyer. */
+/** Single muted gavel knock when an auction closes with no buyer. */
 export function playAuctionPassed(): void {
-  if (!isSoundEnabled()) return;
-  tone(180, 0.09, 'triangle', 0.075, 0, 95);
-  noiseBurst(0.025, 820, 1.5, 0.035, 0);
+  if (!isSoundEnabled() || !canPlayKey('auctionPassed', 300)) return;
+  woodTap(160, 0.095, 0.09, 0);
 }
 
-/** Shimmering cue when a power card or shield is activated. */
+/** Subtle wooden pocket-watch escapement tick during final countdown seconds. */
+export function playAuctionTick(secondsLeft: number): void {
+  if (!isSoundEnabled() || !canPlayKey(`tick-${secondsLeft}`, 250)) return;
+  const pitch = secondsLeft <= 1 ? 660 : 520;
+  woodTap(pitch, 0.026, 0.042, 0);
+}
+
+/** Classic brass carriage-clock double chime when a timer runs out. */
+export function playTimeUp(): void {
+  if (!isSoundEnabled() || !canPlayKey('timeUp', 450)) return;
+  warmChime(440.0, 0.24, 0.062, 0); // A4
+  warmChime(293.66, 0.38, 0.068, 0.16); // D4
+}
+
+// ---------------------------------------------------------------------------
+// Challenges, mystery cards, warnings & game lifecycle
+// ---------------------------------------------------------------------------
+
+/** Subtle ivory-bell double chime when a challenge question opens for YOU. */
+export function playQuestionAlert(): void {
+  if (!isSoundEnabled() || !canPlayKey('questionAlert', 320)) return;
+  warmChime(440.0, 0.2, 0.056, 0); // A4
+  warmChime(587.33, 0.28, 0.062, 0.095); // D5
+}
+
+/** Crisp warm marimba rising triad on a correct answer. */
+export function playCorrectAnswer(): void {
+  if (!isSoundEnabled() || !canPlayKey('correct', 240)) return;
+  feltMallet(440.0, 0.14, 0.068, 0); // A4
+  feltMallet(587.33, 0.16, 0.072, 0.075); // D5
+  warmChime(739.99, 0.3, 0.066, 0.15); // F#5
+}
+
+/** Tactful muted low-wood/cello descent on a wrong answer (zero harsh buzzer). */
+export function playWrongAnswer(): void {
+  if (!isSoundEnabled() || !canPlayKey('wrong', 240)) return;
+  lowBrass(246.94, 0.17, 0.075, 0, 220.0); // B3 -> A3
+  lowBrass(196.0, 0.28, 0.082, 0.125, 174.61); // G3 -> F3
+}
+
+/** Elegant card-draw parchment rustle + celesta-like broken chord for Mystery / Chance. */
+export function playMystery(): void {
+  if (!isSoundEnabled() || !canPlayKey('mystery', 280)) return;
+  parchment(0.085, 1850, 0.044, 0, 1250);
+  warmChime(440.0, 0.18, 0.048, 0.04); // A4
+  warmChime(554.37, 0.2, 0.05, 0.105); // C#5
+  warmChime(659.25, 0.28, 0.052, 0.17); // E5
+}
+
+/** Crisp card flick + protective brass harmonic when using a power card. */
 export function playPowerCard(): void {
-  if (!isSoundEnabled()) return;
-  tone(659.25, 0.08, 'sine', 0.045, 0);
-  tone(987.77, 0.14, 'triangle', 0.05, 0.05);
+  if (!isSoundEnabled() || !canPlayKey('powerCard', 200)) return;
+  parchment(0.055, 2200, 0.04, 0, 1500);
+  warmChime(587.33, 0.22, 0.052, 0.03); // D5
+  warmChime(880.0, 0.3, 0.05, 0.095); // A5
 }
 
-/** Soft muted tap when a trade is rejected or cancelled. */
-export function playCancel(): void {
-  if (!isSoundEnabled()) return;
-  tone(280, 0.09, 'triangle', 0.038, 0, 200);
+/** Warm glass/brass protective chord when a Shield waives rent. */
+export function playShield(): void {
+  if (!isSoundEnabled() || !canPlayKey('shield', 280)) return;
+  warmChime(440.0, 0.22, 0.055, 0);
+  warmChime(659.25, 0.32, 0.055, 0.06);
+  parchment(0.11, 3000, 0.022, 0.05, 2200);
 }
 
-/** Celebratory chordal fanfare when PLAY ends. */
+/** Serious muted low-horn pair for debt, rate limit, or glitch warning. */
+export function playWarning(): void {
+  if (!isSoundEnabled() || !canPlayKey('warning', 280)) return;
+  lowBrass(220.0, 0.19, 0.078, 0, 196.0);
+  lowBrass(164.81, 0.28, 0.082, 0.13, 146.83);
+}
+
+/** Soft relieved chord when a debt is cleared. */
+export function playDebtSettled(): void {
+  if (!isSoundEnabled() || !canPlayKey('debtSettled', 280)) return;
+  warmChime(293.66, 0.22, 0.052, 0); // D4
+  warmChime(392.0, 0.25, 0.056, 0.085); // G4
+  warmChime(493.88, 0.34, 0.06, 0.17); // B4
+}
+
+/** Dignified, somber low-wood & muted bell descent on bankruptcy. */
+export function playBankrupt(): void {
+  if (!isSoundEnabled() || !canPlayKey('bankrupt', 800)) return;
+  lowBrass(196.0, 0.26, 0.088, 0, 164.81);
+  lowBrass(146.83, 0.36, 0.092, 0.19, 110.0);
+  woodTap(120, 0.16, 0.07, 0.2);
+}
+
+/** Warm horn swell announcing a market shift between sides. */
+export function playMarketShift(): void {
+  if (!isSoundEnabled() || !canPlayKey('marketShift', 500)) return;
+  lowBrass(220.0, 0.28, 0.062, 0, 329.63);
+  warmChime(440.0, 0.32, 0.048, 0.18);
+  warmChime(329.63, 0.36, 0.045, 0.28);
+}
+
+/** Classy brass double-chime announcing an all-team hackathon challenge. */
+export function playHackathonAlarm(): void {
+  if (!isSoundEnabled() || !canPlayKey('hackathonAlarm', 600)) return;
+  warmChime(587.33, 0.22, 0.062, 0); // D5
+  warmChime(739.99, 0.24, 0.062, 0.12); // F#5
+  warmChime(880.0, 0.38, 0.068, 0.24); // A5
+}
+
+/** Timeless classic major-9th brass & vibraphone fanfare when play completes / victory. */
 export function playFanfare(): void {
-  if (!isSoundEnabled()) return;
-  tone(523.25, 0.14, 'triangle', 0.05, 0);
-  tone(659.25, 0.14, 'sine', 0.05, 0.08);
-  tone(783.99, 0.16, 'sine', 0.055, 0.16);
-  tone(1046.5, 0.32, 'sine', 0.065, 0.24);
+  if (!isSoundEnabled() || !canPlayKey('fanfare', 2000)) return;
+  feltMallet(293.66, 0.22, 0.06, 0); // D4
+  feltMallet(369.99, 0.22, 0.06, 0.1); // F#4
+  warmChime(440.0, 0.36, 0.065, 0.2); // A4
+  warmChime(587.33, 0.56, 0.072, 0.3); // D5
+  warmChime(659.25, 0.52, 0.045, 0.38); // E5 warm maj9 color
+  brassCoin(2349.32, 0.3, 0.028, 0.35);
 }
 
+/** Dignified, understated closing cadence for non-winning teams at game end. */
+export function playDefeat(): void {
+  if (!isSoundEnabled() || !canPlayKey('defeat', 2000)) return;
+  warmChime(329.63, 0.28, 0.052, 0); // E4
+  warmChime(293.66, 0.34, 0.052, 0.14); // D4
+  warmChime(220.0, 0.52, 0.058, 0.28); // A3
+}
 
 // ---------------------------------------------------------------------------
-// Interface feedback
+// Trading, judging & room lifecycle
 // ---------------------------------------------------------------------------
 
-/** Soft neutral tap for any ordinary button press or option selection. */
+/** Refined silver desk-bell ping when a trade offer or counter arrives for YOU. */
+export function playTradePing(): void {
+  if (!isSoundEnabled() || !canPlayKey('tradePing', 320)) return;
+  warmChime(739.99, 0.22, 0.058, 0); // F#5
+  warmChime(880.0, 0.34, 0.062, 0.095); // A5
+}
+
+/** Handshake wood tap + warm confirming chord when a trade closes successfully. */
+export function playTradeAccepted(): void {
+  if (!isSoundEnabled() || !canPlayKey('tradeAccepted', 300)) return;
+  woodTap(260, 0.06, 0.055, 0);
+  warmChime(369.99, 0.24, 0.06, 0.03); // F#4
+  warmChime(440.0, 0.28, 0.06, 0.105); // A4
+  warmChime(587.33, 0.38, 0.066, 0.18); // D5
+}
+
+/** Polite muted wood tap when an offer is declined or cancelled. */
+export function playCancel(): void {
+  if (!isSoundEnabled() || !canPlayKey('cancel', 160)) return;
+  woodTap(245, 0.065, 0.052, 0);
+  feltMallet(220.0, 0.12, 0.036, 0.045);
+}
+
+/** Soft paper slide when sending a trade offer or build submission. */
+export function playSend(): void {
+  if (!isSoundEnabled() || !canPlayKey('send', 160)) return;
+  parchment(0.11, 1450, 0.044, 0, 2200);
+  feltMallet(440.0, 0.1, 0.036, 0.03);
+}
+
+/** Soft "needs another look" cue when a judge returns a submission. */
+export function playReturned(): void {
+  if (!isSoundEnabled() || !canPlayKey('returned', 220)) return;
+  feltMallet(392.0, 0.13, 0.052, 0);
+  feltMallet(311.13, 0.2, 0.052, 0.095);
+}
+
+/** Warm celebratory chime when a secret mission or side quest completes. */
+export function playMissionComplete(): void {
+  if (!isSoundEnabled() || !canPlayKey('missionComplete', 350)) return;
+  feltMallet(440.0, 0.13, 0.055, 0);
+  feltMallet(587.33, 0.14, 0.058, 0.075);
+  warmChime(739.99, 0.24, 0.06, 0.15);
+  warmChime(880.0, 0.36, 0.064, 0.225);
+}
+
+/** Crisp refined notice when a host posts a side quest or change request. */
+export function playQuestPosted(): void {
+  if (!isSoundEnabled() || !canPlayKey('questPosted', 350)) return;
+  warmChime(587.33, 0.18, 0.05, 0);
+  warmChime(739.99, 0.26, 0.054, 0.095);
+}
+
+/** Welcoming warm two-note interval when a team joins the room. */
+export function playTeamJoined(): void {
+  if (!isSoundEnabled() || !canPlayKey('teamJoined', 220)) return;
+  feltMallet(392.0, 0.12, 0.048, 0);
+  warmChime(587.33, 0.22, 0.05, 0.075);
+}
+
+/** Quiet descending note when a team leaves or is removed. */
+export function playTeamLeft(): void {
+  if (!isSoundEnabled() || !canPlayKey('teamLeft', 220)) return;
+  feltMallet(392.0, 0.12, 0.045, 0);
+  feltMallet(293.66, 0.2, 0.046, 0.08);
+}
+
+/** Classic ascending opening cadence when play begins. */
+export function playGameStart(): void {
+  if (!isSoundEnabled() || !canPlayKey('gameStart', 1000)) return;
+  feltMallet(293.66, 0.16, 0.058, 0); // D4
+  feltMallet(369.99, 0.16, 0.06, 0.095); // F#4
+  feltMallet(440.0, 0.18, 0.064, 0.19); // A4
+  warmChime(587.33, 0.44, 0.07, 0.285); // D5
+}
+
+/** Elegant single grandfather-clock brass bell at the start of each new round. */
+export function playRoundStart(): void {
+  if (!isSoundEnabled() || !canPlayKey('roundStart', 500)) return;
+  warmChime(440.0, 0.42, 0.055, 0); // A4
+}
+
+/** Calm descending wood pair when the host pauses the game. */
+export function playPause(): void {
+  if (!isSoundEnabled() || !canPlayKey('pause', 300)) return;
+  feltMallet(440.0, 0.14, 0.05, 0);
+  feltMallet(329.63, 0.22, 0.052, 0.095);
+}
+
+/** Calm ascending wood pair when the host resumes play. */
+export function playResume(): void {
+  if (!isSoundEnabled() || !canPlayKey('resume', 300)) return;
+  feltMallet(329.63, 0.14, 0.05, 0);
+  feltMallet(440.0, 0.22, 0.052, 0.095);
+}
+
+/** Soft deck-reshuffle brush when resetting a room for a fresh game. */
+export function playRoomReset(): void {
+  if (!isSoundEnabled() || !canPlayKey('roomReset', 600)) return;
+  parchment(0.18, 1250, 0.052, 0, 1700);
+  warmChime(293.66, 0.24, 0.048, 0.14);
+}
+
+// ---------------------------------------------------------------------------
+// Interface feedback (tactile, subtle, never shrill)
+// ---------------------------------------------------------------------------
+
+/** Soft muted walnut click for ordinary button presses. */
 export function playUiClick(): void {
   if (!isSoundEnabled()) return;
-  tone(880, 0.032, 'triangle', 0.028, 0, 720);
-  noiseBurst(0.014, 2400, 2.6, 0.012, 0);
+  woodTap(560, 0.028, 0.036, 0);
 }
 
-/** Brighter pick cue for selecting an item in a list (trade items, colours, tabs). */
+/** Subtle refined marimba pip for switching tabs, filters, or items. */
 export function playUiSelect(): void {
   if (!isSoundEnabled()) return;
-  tone(1046.5, 0.045, 'sine', 0.034, 0);
-  tone(1396.91, 0.055, 'sine', 0.026, 0.035);
+  feltMallet(659.25, 0.065, 0.038, 0);
 }
 
-/** Short rising swoosh when a modal, drawer or panel opens. */
+/** Soft linen/drawer swoosh when opening a modal or panel. */
 export function playUiOpen(): void {
-  if (!isSoundEnabled()) return;
-  noiseBurst(0.1, 1100, 0.9, 0.028, 0);
-  tone(392, 0.095, 'sine', 0.03, 0, 659.25);
+  if (!isSoundEnabled() || !canPlayKey('uiOpen', 90)) return;
+  parchment(0.09, 1050, 0.032, 0, 1650);
+  feltMallet(369.99, 0.09, 0.028, 0.015);
 }
 
-/** Tactile card-flip snap when clicking a board tile or property deed. */
+/** Soft closing linen swoosh when dismissing a modal or panel. */
+export function playUiClose(): void {
+  if (!isSoundEnabled() || !canPlayKey('uiClose', 90)) return;
+  parchment(0.08, 1450, 0.028, 0, 880);
+  feltMallet(293.66, 0.08, 0.024, 0.015);
+}
+
+/** Tactile cardstock snap when inspecting a board tile or deed card. */
 export function playCardInspect(): void {
   if (!isSoundEnabled()) return;
-  noiseBurst(0.018, 2400, 1.3, 0.035, 0);
-  tone(587.33, 0.045, 'triangle', 0.045, 0, 740);
-  tone(880, 0.075, 'sine', 0.038, 0.035);
+  parchment(0.036, 2100, 0.04, 0, 1300);
+  feltMallet(523.25, 0.075, 0.042, 0.012);
 }
 
-/** Soft matching card-tuck tap when closing a board tile or property deed. */
+/** Soft cardstock tuck when closing a deed popover. */
 export function playCardClose(): void {
   if (!isSoundEnabled()) return;
-  tone(740, 0.04, 'triangle', 0.038, 0, 587.33);
-  tone(587.33, 0.065, 'sine', 0.032, 0.025);
+  parchment(0.032, 1400, 0.028, 0, 900);
+  feltMallet(392.0, 0.065, 0.034, 0.01);
 }
 
-/** Short falling swoosh when a modal, drawer or panel closes. */
-export function playUiClose(): void {
-  if (!isSoundEnabled()) return;
-  noiseBurst(0.085, 900, 0.9, 0.024, 0);
-  tone(587.33, 0.085, 'sine', 0.028, 0, 349.23);
-}
-
-/** Flat double buzz when an action is refused by the server or is not allowed. */
+/** Tactful dull wooden knock when an action is refused (zero harsh square beep). */
 export function playError(): void {
-  if (!isSoundEnabled()) return;
-  tone(196, 0.075, 'square', 0.03, 0);
-  tone(185, 0.09, 'square', 0.03, 0.09);
+  if (!isSoundEnabled() || !canPlayKey('error', 180)) return;
+  lowBrass(185.0, 0.1, 0.06, 0, 165.0);
+  lowBrass(155.56, 0.14, 0.06, 0.095, 138.59);
 }
 
-/** Soft chat notification ping. */
+/** Gentle subtle chat bell notification. */
 export function playChatMessage(): void {
-  if (!isSoundEnabled()) return;
-  tone(1174.66, 0.055, 'sine', 0.034, 0);
-  tone(1567.98, 0.1, 'sine', 0.03, 0.045);
+  if (!isSoundEnabled() || !canPlayKey('chat', 300)) return;
+  warmChime(880.0, 0.16, 0.034, 0);
 }
 
-/** Paper-and-ink stamp for an approval or saved marks. */
+/** Ink-and-rubber desk stamp for approvals, saved settings, or host corrections. */
 export function playStamp(): void {
-  if (!isSoundEnabled()) return;
-  noiseBurst(0.045, 480, 1.1, 0.075, 0);
-  tone(130, 0.07, 'triangle', 0.07, 0, 90);
-  tone(1046.5, 0.08, 'sine', 0.03, 0.055);
+  if (!isSoundEnabled() || !canPlayKey('stamp', 150)) return;
+  woodTap(148, 0.08, 0.088, 0);
+  parchment(0.04, 620, 0.04, 0, 420);
+  warmChime(587.33, 0.14, 0.032, 0.055);
+}
+
+/** Clean confirmation chime for judge approvals and saved scores. */
+export function playJudgeStamp(): void {
+  if (!isSoundEnabled() || !canPlayKey('judgeStamp', 150)) return;
+  feltMallet(440.0, 0.11, 0.048, 0);
+  warmChime(587.33, 0.22, 0.052, 0.065);
 }
 
 // ---------------------------------------------------------------------------
-// Turn and phase cues
-// ---------------------------------------------------------------------------
-
-/** Tense attention cue when a quiz question appears on screen. */
-export function playQuestionAlert(): void {
-  if (!isSoundEnabled()) return;
-  tone(659.25, 0.07, 'triangle', 0.045, 0);
-  tone(880, 0.07, 'triangle', 0.045, 0.06);
-  tone(1174.66, 0.13, 'sine', 0.05, 0.12);
-}
-
-/** Cash-register style alert when rent falls due on the current team. */
-export function playRentDue(): void {
-  if (!isSoundEnabled()) return;
-  noiseBurst(0.03, 1500, 2.4, 0.05, 0);
-  tone(392, 0.1, 'triangle', 0.055, 0, 294);
-  tone(233.08, 0.17, 'sine', 0.05, 0.09);
-}
-
-/** Gavel double tap announcing that an auction has opened. */
-export function playAuctionStart(): void {
-  if (!isSoundEnabled()) return;
-  tone(175, 0.075, 'triangle', 0.085, 0, 92);
-  noiseBurst(0.028, 860, 1.5, 0.045, 0);
-  tone(175, 0.075, 'triangle', 0.075, 0.12, 92);
-  noiseBurst(0.028, 860, 1.5, 0.04, 0.12);
-  tone(659.25, 0.16, 'sine', 0.045, 0.22);
-}
-
-/** Urgent two-tone alarm when the all-team hackathon opens. */
-export function playHackathonAlarm(): void {
-  if (!isSoundEnabled()) return;
-  tone(784, 0.11, 'triangle', 0.055, 0);
-  tone(1046.5, 0.11, 'triangle', 0.055, 0.1);
-  tone(784, 0.11, 'triangle', 0.05, 0.2);
-  tone(1046.5, 0.18, 'triangle', 0.055, 0.3);
-}
-
-/** Soft closing cue as a team's turn wraps up. */
-export function playTurnEnd(): void {
-  if (!isSoundEnabled()) return;
-  tone(440, 0.07, 'sine', 0.03, 0);
-  tone(293.66, 0.12, 'sine', 0.032, 0.06);
-}
-
-/** Gentle two-note chime notifying the active player they are in the Turn End window. */
-export function playWrapUpReady(): void {
-  if (!isSoundEnabled()) return;
-  tone(523.25, 0.08, 'sine', 0.035, 0);
-  tone(659.25, 0.14, 'sine', 0.04, 0.07);
-}
-
-/** Round bell at the start of each new round. */
-export function playRoundStart(): void {
-  if (!isSoundEnabled()) return;
-  tone(1318.51, 0.3, 'sine', 0.05, 0);
-  tone(1975.53, 0.26, 'sine', 0.022, 0.015);
-  tone(659.25, 0.34, 'sine', 0.03, 0.03);
-}
-
-/** Crisp, professional game-show timeout chime when a timer runs out. */
-export function playTimeUp(): void {
-  if (!isSoundEnabled()) return;
-  tone(392.0, 0.14, 'triangle', 0.065, 0);
-  tone(783.99, 0.11, 'sine', 0.028, 0);
-  tone(293.66, 0.28, 'triangle', 0.07, 0.12, 261.63);
-  tone(587.33, 0.22, 'sine', 0.03, 0.12);
-}
-
-// ---------------------------------------------------------------------------
-// Economy cues
-// ---------------------------------------------------------------------------
-
-/** Paper-and-coin cue when a component is mortgaged for cash. */
-export function playMortgage(): void {
-  if (!isSoundEnabled()) return;
-  noiseBurst(0.075, 2200, 0.8, 0.03, 0);
-  tone(349.23, 0.09, 'triangle', 0.045, 0.04, 262);
-  tone(1046.5, 0.14, 'sine', 0.04, 0.1);
-}
-
-/** Relief chime when a debt is cleared. */
-export function playDebtSettled(): void {
-  if (!isSoundEnabled()) return;
-  tone(349.23, 0.09, 'sine', 0.04, 0);
-  tone(523.25, 0.1, 'sine', 0.045, 0.07);
-  tone(698.46, 0.2, 'sine', 0.05, 0.14);
-}
-
-/** Heavy descending collapse when a team goes bankrupt. */
-export function playBankrupt(): void {
-  if (!isSoundEnabled()) return;
-  tone(220, 0.22, 'sawtooth', 0.05, 0, 110);
-  tone(165, 0.3, 'triangle', 0.055, 0.14, 70);
-  noiseBurst(0.18, 260, 0.8, 0.035, 0.14);
-}
-
-/** Sliding two-tone sweep when the market shifts sides. */
-export function playMarketShift(): void {
-  if (!isSoundEnabled()) return;
-  tone(330, 0.22, 'sine', 0.045, 0, 740);
-  tone(740, 0.26, 'sine', 0.04, 0.16, 294);
-}
-
-/** Protective shimmer when a shield blocks a payment. */
-export function playShield(): void {
-  if (!isSoundEnabled()) return;
-  tone(523.25, 0.07, 'sine', 0.035, 0);
-  tone(1046.5, 0.12, 'sine', 0.045, 0.045);
-  noiseBurst(0.12, 3200, 1.2, 0.02, 0.045);
-}
-
-// ---------------------------------------------------------------------------
-// Trading, judging and lifecycle
-// ---------------------------------------------------------------------------
-
-/** Outgoing whoosh when a trade offer or submission is sent. */
-export function playSend(): void {
-  if (!isSoundEnabled()) return;
-  noiseBurst(0.13, 1600, 0.7, 0.03, 0);
-  tone(523.25, 0.12, 'sine', 0.03, 0, 1046.5);
-}
-
-/** Soft "needs work" cue when a judge returns a submission. */
-export function playReturned(): void {
-  if (!isSoundEnabled()) return;
-  tone(392, 0.1, 'triangle', 0.04, 0);
-  tone(311.13, 0.16, 'triangle', 0.042, 0.08);
-}
-
-/** Bright reward chime when a mission or quest target is achieved. */
-export function playMissionComplete(): void {
-  if (!isSoundEnabled()) return;
-  tone(659.25, 0.07, 'sine', 0.045, 0);
-  tone(880, 0.07, 'sine', 0.045, 0.055);
-  tone(1174.66, 0.07, 'sine', 0.048, 0.11);
-  tone(1760, 0.2, 'sine', 0.05, 0.165);
-}
-
-/** Notification for a freshly posted side quest. */
-export function playQuestPosted(): void {
-  if (!isSoundEnabled()) return;
-  tone(784, 0.07, 'triangle', 0.04, 0);
-  tone(1046.5, 0.07, 'triangle', 0.04, 0.055);
-  tone(1318.51, 0.14, 'sine', 0.045, 0.11);
-}
-
-/** Welcoming rise when a team joins the room. */
-export function playTeamJoined(): void {
-  if (!isSoundEnabled()) return;
-  tone(523.25, 0.08, 'sine', 0.04, 0);
-  tone(698.46, 0.14, 'sine', 0.045, 0.06);
-}
-
-/** Short fall when a team is removed from the room. */
-export function playTeamLeft(): void {
-  if (!isSoundEnabled()) return;
-  tone(587.33, 0.08, 'triangle', 0.038, 0);
-  tone(392, 0.14, 'triangle', 0.04, 0.06, 294);
-}
-
-/** Rising build-up fanfare when play starts. */
-export function playGameStart(): void {
-  if (!isSoundEnabled()) return;
-  tone(392, 0.1, 'triangle', 0.045, 0);
-  tone(523.25, 0.1, 'triangle', 0.048, 0.085);
-  tone(659.25, 0.1, 'sine', 0.05, 0.17);
-  tone(783.99, 0.14, 'sine', 0.055, 0.255);
-  tone(1046.5, 0.3, 'sine', 0.065, 0.34);
-}
-
-/** Descending pair when the host freezes the room. */
-export function playPause(): void {
-  if (!isSoundEnabled()) return;
-  tone(523.25, 0.1, 'sine', 0.04, 0);
-  tone(349.23, 0.18, 'sine', 0.042, 0.08);
-}
-
-/** Ascending pair when the host unfreezes the room. */
-export function playResume(): void {
-  if (!isSoundEnabled()) return;
-  tone(349.23, 0.1, 'sine', 0.04, 0);
-  tone(587.33, 0.18, 'sine', 0.042, 0.08);
-}
-
-/** Wipe-and-reshuffle cue when the room is reset for a new game. */
-export function playRoomReset(): void {
-  if (!isSoundEnabled()) return;
-  noiseBurst(0.22, 1300, 0.6, 0.035, 0);
-  tone(880, 0.18, 'sine', 0.035, 0, 262);
-  tone(523.25, 0.2, 'sine', 0.04, 0.2);
-}
-
-// ---------------------------------------------------------------------------
-// Event routing
+// Event routing & smart scoping
 // ---------------------------------------------------------------------------
 
 /** Every cue the event router can choose, keyed by name. */
@@ -638,8 +884,13 @@ const CUES = {
   correct: playCorrectAnswer,
   wrong: playWrongAnswer,
   purchase: playPurchase,
+  upgrade: playUpgrade,
+  redeem: playRedeem,
+  rentCollected: playRentCollected,
   rentPaid: playRentPaid,
   rentDue: playRentDue,
+  passStart: playPassStart,
+  doubles: playDoubles,
   auctionStart: playAuctionStart,
   auctionWon: playAuctionWon,
   auctionPassed: playAuctionPassed,
@@ -650,11 +901,13 @@ const CUES = {
   error: playError,
   cancel: playCancel,
   tradePing: playTradePing,
+  tradeAccepted: playTradeAccepted,
   send: playSend,
   stamp: playStamp,
   judgeStamp: playJudgeStamp,
   returned: playReturned,
   fanfare: playFanfare,
+  defeat: playDefeat,
   turnStart: playTurnStart,
   turnEnd: playTurnEnd,
   roundStart: playRoundStart,
@@ -679,23 +932,31 @@ const CUES = {
 export type CueName = keyof typeof CUES;
 
 /**
- * Loudness ranking used when several events land in the same batch: only the
- * few most meaningful cues are played, so a busy turn never turns into noise.
+ * Priority ranking used when several events arrive in the same batch: only the
+ * most meaningful cues play, staggered into a tasteful short phrase.
  */
 const CUE_PRIORITY: Record<CueName, number> = {
   fanfare: 100,
-  bankrupt: 95,
+  defeat: 100,
+  bankrupt: 96,
   gameStart: 94,
   auctionWon: 90,
   hackathonAlarm: 88,
   roomReset: 86,
+  rentCollected: 85,
   correct: 85,
   wrong: 85,
   questionAlert: 84,
   auctionStart: 82,
+  rentPaid: 81,
   purchase: 80,
+  tradeAccepted: 80,
+  upgrade: 79,
+  redeem: 79,
   rentDue: 78,
+  passStart: 77,
   missionComplete: 76,
+  doubles: 75,
   marketShift: 74,
   mystery: 72,
   roundStart: 70,
@@ -712,7 +973,6 @@ const CUE_PRIORITY: Record<CueName, number> = {
   returned: 54,
   send: 52,
   coinBid: 50,
-  rentPaid: 48,
   coinGain: 46,
   coinLoss: 44,
   teamJoined: 42,
@@ -728,10 +988,41 @@ const CUE_PRIORITY: Record<CueName, number> = {
   uiClick: 10,
 };
 
-/** How many cues at most are played for one batch of events. */
-const MAX_CUES_PER_BATCH = 3;
-/** Spacing between stacked cues so they read as a sequence, not a chord. */
-const CUE_STAGGER_MS = 110;
+/** Events that already carry their own specific audio cue (suppresses generic CASH_CHANGED). */
+const SPECIFIC_CASH_EVENTS = new Set<GameEvent['type']>([
+  'RENT_PAID',
+  'BOUGHT',
+  'AUCTION_WON',
+  'REDEEMED',
+  'UPGRADED',
+  'DOWNGRADED',
+  'MORTGAGED',
+  'HACKATHON_WON',
+  'OPEN_SOURCE_PAID',
+  'PREMIUM_PLAN_PAID',
+]);
+
+/** Cues that should play as the token LANDS rather than while the dice are still rolling. */
+export const LANDING_CUES = new Set<CueName>([
+  'passStart',
+  'rentDue',
+  'rentPaid',
+  'rentCollected',
+  'questionAlert',
+  'mystery',
+  'warning',
+  'auctionStart',
+  'hackathonAlarm',
+  'shield',
+  'coinGain',
+  'coinLoss',
+  'bankrupt',
+  'debtSettled',
+  'turnEnd',
+]);
+
+const MAX_CUES_PER_BATCH = 2;
+const CUE_STAGGER_MS = 165;
 
 function cueForJudge(event: GameEvent): CueName | null {
   switch (event.type) {
@@ -817,7 +1108,6 @@ function cueForHost(event: GameEvent): CueName | null {
     case 'JUDGE_MARKS_SET':
       return 'judgeStamp';
     case 'HOST_CORRECTION':
-      return 'stamp';
     case 'QUESTIONS_LOADED':
     case 'MAX_TEAMS_SET':
     case 'CHANGE_REQUEST_SET':
@@ -857,46 +1147,54 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
     case 'TEAM_REMOVED':
       return 'teamLeft';
 
-    // --- Questions ---
+    // --- Movement & Dice ---
+    case 'MOVED':
+      if (!event.passedStart) return null;
+      return mine(event.teamId) || watching ? 'passStart' : null;
+
+    // --- Questions & Duels (scoped to involved teams) ---
     case 'QUESTION_ASKED':
       return mine(event.teamId) || watching ? 'questionAlert' : null;
     case 'ANSWERED':
-      return event.correct ? 'correct' : 'wrong';
+      return mine(event.teamId) || watching ? (event.correct ? 'correct' : 'wrong') : null;
     case 'HINT_USED':
       return mine(event.teamId) ? 'powerCard' : null;
     case 'DUEL_RESULT':
-      return event.won ? 'correct' : 'wrong';
+      return mine(event.teamId) || watching ? (event.won ? 'correct' : 'wrong') : null;
 
-    // --- Buying, auctions, rent ---
+    // --- Buying, trading, upgrades, mortgages ---
     case 'BOUGHT':
+      return mine(event.teamId) || watching ? 'purchase' : null;
     case 'TRADE_ACCEPTED':
+      return 'tradeAccepted';
     case 'REDEEMED':
-      return 'purchase';
+      return mine(event.teamId) || watching ? 'redeem' : null;
     case 'MORTGAGED':
       return mine(event.teamId) || watching ? 'mortgage' : null;
     case 'UPGRADED':
-      return 'purchase';
+      return mine(event.teamId) || watching ? 'upgrade' : null;
     case 'DOWNGRADED':
       return mine(event.teamId) || watching ? 'mortgage' : null;
     case 'AUCTION_STARTED':
       return 'auctionStart';
     case 'BID_PLACED':
-      return 'coinBid';
+      return mine(event.teamId) ? null : 'coinBid'; // Own bid already plays via BidModal click.
     case 'AUCTION_WON':
       return 'auctionWon';
     case 'AUCTION_PASSED':
       return 'auctionPassed';
+
+    // --- Rent (strictly differentiated: COLLECTING vs PAYING vs unrelated) ---
     case 'RENT_DUE':
       return mine(event.teamId) || watching ? 'rentDue' : null;
     case 'RENT_PAID':
-      if (role === 'team' && myTeamId && event.teamId !== myTeamId && event.creditorId !== myTeamId) {
-        return 'rentPaid';
-      }
+      if (mine(event.creditorId)) return 'rentCollected';
+      if (mine(event.teamId)) return 'rentPaid';
       return watching ? 'rentPaid' : null;
     case 'RENT_WAIVED':
-      return mine(event.teamId) || watching ? 'shield' : null;
+      return mine(event.teamId) || mine(event.creditorId) || watching ? 'shield' : null;
     case 'SHIELD_USED':
-      return 'shield';
+      return mine(event.teamId) || watching ? 'shield' : null;
 
     // --- Cash ---
     case 'CASH_CHANGED':
@@ -909,16 +1207,16 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
     case 'HOST_CORRECTION':
       return mine(event.teamId) || watching ? 'stamp' : null;
     case 'DEBT_OPENED':
-      return 'warning';
+      return mine(event.teamId) || mine(event.creditorId ?? '') || watching ? 'warning' : null;
     case 'DEBT_SETTLED':
       return mine(event.teamId) || watching ? 'debtSettled' : null;
     case 'BANKRUPT':
       return 'bankrupt';
 
-    // --- Cards, mysteries, twists ---
+    // --- Cards, mysteries, twists (scoped to affected team) ---
     case 'CARD_USED':
     case 'DOUBLE_RENT_ARMED':
-      return 'powerCard';
+      return mine(event.teamId) || watching ? 'powerCard' : null;
     case 'CARD_DISCARDED':
       return mine(event.teamId) ? 'cancel' : null;
     case 'CHANCE_DRAWN':
@@ -928,33 +1226,36 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
     case 'MISSION_ASSIGNED':
     case 'OPEN_SOURCE_PAID':
     case 'PREMIUM_PLAN_PAID':
-      return 'mystery';
+      return mine(event.teamId) || watching ? 'mystery' : null;
     case 'GLITCH_JUMP':
     case 'RATE_LIMITED':
+      return mine(event.teamId) || watching ? 'warning' : null;
     case 'PROMPT_INJECTION':
-      return 'warning';
+      return mine(event.teamId) || mine(event.attackerId) || watching ? 'warning' : null;
     case 'RATE_LIMIT_BLOCKED':
       return mine(event.teamId) || watching ? 'error' : null;
+    case 'COMPONENT_RETIRED':
+      return mine(event.teamId) || watching ? 'cancel' : null;
     case 'MISSION_CHECKED':
       if (!event.achieved) return null;
       return mine(event.teamId) || watching ? 'missionComplete' : null;
     case 'MARKET_SHIFTED':
       return 'marketShift';
     case 'NET_WORTH_FROZEN':
-      return 'stamp';
+      return null; // Accompanies PLAY_ENDED fanfare; avoid double sound.
 
     // --- Hackathon ---
     case 'HACKATHON_STARTED':
       return 'hackathonAlarm';
     case 'HACKATHON_WON':
-      return mine(event.teamId) ? null : 'coinGain';
+      return mine(event.teamId) ? 'coinGain' : watching ? 'coinGain' : null;
     case 'HACKATHON_ENDED':
       return event.winnerId === null ? 'timeUp' : null;
 
     // --- Trading ---
     case 'TRADE_SENT':
     case 'TRADE_COUNTERED':
-      return null; // Handled directly via view.trades watcher in App.tsx so every incoming offer/counter pings reliably.
+      return null; // Handled reliably via view.trades watcher in App.tsx.
     case 'TRADE_REJECTED':
     case 'TRADE_CANCELLED':
       return 'cancel';
@@ -969,7 +1270,7 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
     case 'QUEST_CLAIMED':
       return mine(event.teamId) ? 'send' : null;
     case 'QUEST_COMPLETED':
-      return mine(event.teamId) ? 'missionComplete' : 'coinGain';
+      return mine(event.teamId) ? 'missionComplete' : watching ? 'coinGain' : null;
     case 'QUEST_CLAIM_REJECTED':
       return mine(event.teamId) ? 'returned' : null;
     case 'QUEST_CANCELLED':
@@ -977,15 +1278,13 @@ function cueForPlayer(event: GameEvent, role: string, myTeamId?: string): CueNam
 
     // --- Build and judging ---
     case 'SUBMISSION_SENT':
-      return mine(event.teamId) ? 'send' : null;
     case 'PRODUCT_PLAN_SENT':
       return mine(event.teamId) ? 'send' : null;
     case 'SUBMISSION_APPROVED':
+    case 'SUBMISSION_SCORED':
       return mine(event.teamId) || watching ? 'judgeStamp' : null;
     case 'SUBMISSION_RETURNED':
       return mine(event.teamId) ? 'returned' : null;
-    case 'SUBMISSION_SCORED':
-      return mine(event.teamId) || watching ? 'judgeStamp' : null;
     case 'JUDGE_MARKS_SET':
       return mine(event.teamId) ? 'judgeStamp' : null;
     case 'CHANGE_REQUEST_SET':
@@ -1008,7 +1307,41 @@ export function playCue(name: CueName): void {
   CUES[name]?.();
 }
 
-/** Plays the appropriate sound effect for a game event based on the viewer's role. */
+/** Collects deduplicated, prioritized cues for a batch of events. */
+export function collectEventCues(
+  events: readonly GameEvent[],
+  role: string,
+  myTeamId?: string,
+): CueName[] {
+  const hasSpecificCash = events.some((e) => SPECIFIC_CASH_EVENTS.has(e.type));
+  const hasPassedStart = events.some((e) => e.type === 'MOVED' && e.passedStart);
+  const seen = new Set<CueName>();
+
+  for (const event of events) {
+    // Suppress generic CASH_CHANGED when a richer semantic cue is already in this batch.
+    if (event.type === 'CASH_CHANGED' && (hasSpecificCash || (hasPassedStart && event.reason === 'start_bonus'))) {
+      continue;
+    }
+    const cue = cueForEvent(event, role, myTeamId);
+    if (cue) seen.add(cue);
+  }
+
+  return [...seen]
+    .sort((a, b) => CUE_PRIORITY[b] - CUE_PRIORITY[a])
+    .slice(0, MAX_CUES_PER_BATCH);
+}
+
+/** Plays a staggered list of cues. */
+export function playCueSequence(cues: readonly CueName[]): void {
+  if (!isSoundEnabled() || cues.length === 0) return;
+  const canStagger = typeof window !== 'undefined' && typeof window.setTimeout === 'function';
+  cues.forEach((cue, i) => {
+    if (i === 0 || !canStagger) playCue(cue);
+    else window.setTimeout(() => playCue(cue), i * CUE_STAGGER_MS);
+  });
+}
+
+/** Plays the appropriate sound effect for a single game event based on the viewer's role. */
 export function playEventSound(event: GameEvent, role: string, myTeamId?: string): void {
   if (!isSoundEnabled()) return;
   const cue = cueForEvent(event, role, myTeamId);
@@ -1017,21 +1350,10 @@ export function playEventSound(event: GameEvent, role: string, myTeamId?: string
 
 /**
  * Plays the sounds for a whole batch of events at once. Duplicate cues collapse,
- * only the most meaningful few survive, and they are staggered so a single busy
- * turn (buy + cash + turn end) reads as a short phrase.
+ * generic cash ticks yield to specific cues (rent collected/paid, pass Start,
+ * purchase), and cues stagger cleanly so a busy turn reads as one refined phrase.
  */
 export function playEventSounds(events: readonly GameEvent[], role: string, myTeamId?: string): void {
   if (!isSoundEnabled()) return;
-  const seen = new Set<CueName>();
-  for (const event of events) {
-    const cue = cueForEvent(event, role, myTeamId);
-    if (cue) seen.add(cue);
-  }
-  if (seen.size === 0) return;
-  const ordered = [...seen].sort((a, b) => CUE_PRIORITY[b] - CUE_PRIORITY[a]).slice(0, MAX_CUES_PER_BATCH);
-  const canStagger = typeof window !== 'undefined' && typeof window.setTimeout === 'function';
-  ordered.forEach((cue, i) => {
-    if (i === 0 || !canStagger) playCue(cue);
-    else window.setTimeout(() => playCue(cue), i * CUE_STAGGER_MS);
-  });
+  playCueSequence(collectEventCues(events, role, myTeamId));
 }
