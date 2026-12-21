@@ -85,7 +85,7 @@ function candidates(state: RoomState, rng: Rng): Command[] {
           out.push({ type: 'USE_HINT', teamId });
           out.push({ type: 'USE_JAIL_PASS', teamId });
         } else if (kind === 'buy_or_pass') {
-          out.push({ type: 'BUY', teamId }, { type: 'PASS_BUY', teamId });
+          out.push({ type: 'BUY', teamId }, { type: 'PASS_BUY', teamId }, { type: 'SKIP_BUY', teamId });
         } else if (kind === 'rent_choice') {
           out.push(
             { type: 'RENT_CHOICE', teamId, choice: 'pay' },

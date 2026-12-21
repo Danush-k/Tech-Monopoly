@@ -41,7 +41,10 @@ export type Command =
   | { type: 'USE_HINT'; teamId: TeamId }
   | { type: 'ANSWER'; teamId: TeamId; option: number }
   | { type: 'BUY'; teamId: TeamId }
+  /** Correct answer, enough cash: hand the component to an auction instead of buying it. */
   | { type: 'PASS_BUY'; teamId: TeamId }
+  /** Correct answer but not enough cash: end the turn with no auction. */
+  | { type: 'SKIP_BUY'; teamId: TeamId }
   | { type: 'BID'; teamId: TeamId; amount: number }
   | { type: 'RENT_CHOICE'; teamId: TeamId; choice: 'pay' | 'duel' | 'shield' }
   | { type: 'MYSTERY_CHOICE'; teamId: TeamId; accept: boolean }
@@ -121,7 +124,8 @@ export type GameEvent =
   | { type: 'ANSWERED'; teamId: TeamId; correct: boolean }
   | { type: 'HINT_USED'; teamId: TeamId; removed: number }
   | { type: 'BOUGHT'; teamId: TeamId; index: TileIndex; price: number }
-  | { type: 'AUCTION_STARTED'; index: TileIndex; openingBid: number; excluded: TeamId }
+  | { type: 'AUCTION_STARTED'; index: TileIndex; openingBid: number; excluded: TeamId | null }
+  | { type: 'BUY_SKIPPED'; teamId: TeamId; index: TileIndex }
   | { type: 'BID_PLACED'; teamId: TeamId; amount: number }
   | { type: 'AUCTION_WON'; teamId: TeamId; index: TileIndex; amount: number }
   | { type: 'AUCTION_PASSED'; index: TileIndex }
@@ -243,6 +247,7 @@ export type EngineErrorCode =
   | 'COLOUR_TAKEN'
   | 'RATE_LIMITED'
   | 'MUST_ROLL_AGAIN'
+  | 'CAN_AFFORD'
   | 'NOT_FOUND';
 
 export class EngineError extends Error {

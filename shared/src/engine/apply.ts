@@ -260,10 +260,10 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return answer(s, c.teamId, c.option, now, rng, ev);
     case 'BUY':
       return buy(s, c.teamId, now, rng, ev);
-    case 'PASS_BUY': {
-      const r = requireResolve(s, c.teamId, 'buy_or_pass');
-      return startAuction(s, r.index, c.teamId, now, rng, ev);
-    }
+    case 'PASS_BUY':
+      return passBuy(s, c.teamId, now, rng, ev);
+    case 'SKIP_BUY':
+      return skipBuy(s, c.teamId, now, rng, ev);
     case 'BID':
       return bid(s, c.teamId, c.amount, now, ev);
     case 'RENT_CHOICE':
@@ -1256,7 +1256,50 @@ function buy(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[
   openTurnEnd(s, now, rng, ev);
 }
 
-function startAuction(s: RoomState, index: TileIndex, excluded: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+/** A team can pay now only with no open debt and enough free (unreserved) cash. */
+function canAffordComponent(s: RoomState, teamId: TeamId, price: number): boolean {
+  return !isInDebt(s, teamId) && availableCash(s, teamId) >= price;
+}
+
+/**
+ * Right answer, enough cash: the team gives the component up to an auction,
+ * which it may bid in too.
+ * A team that cannot pay is not offered this: it raises cash and buys, or
+ * ends its turn with SKIP_BUY.
+ */
+function passBuy(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const r = requireResolve(s, teamId, 'buy_or_pass');
+  const c = componentAt(r.index);
+  if (!c) return openTurnEnd(s, now, rng, ev);
+  if (!canAffordComponent(s, teamId, c.price)) {
+    fail('INSUFFICIENT_FUNDS', 'Not enough free cash to buy it or auction it. Mortgage or trade to raise cash, or end your turn');
+  }
+  startAuction(s, r.index, null, now, rng, ev);
+}
+
+/**
+ * Right answer but short of cash: the team ends its turn and the component
+ * stays on the market, with no auction. Only for a team that cannot buy it.
+ */
+function skipBuy(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const r = requireResolve(s, teamId, 'buy_or_pass');
+  const c = componentAt(r.index);
+  if (c && canAffordComponent(s, teamId, c.price)) {
+    fail('CAN_AFFORD', 'You can afford this component: buy it or pass it to auction');
+  }
+  ev.push({ type: 'BUY_SKIPPED', teamId, index: r.index });
+  openTurnEnd(s, now, rng, ev);
+}
+
+function startAuction(
+  s: RoomState,
+  index: TileIndex,
+  /** A team barred from bidding, or null when every team may bid. */
+  excluded: TeamId | null,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
   const c = componentAt(index);
   if (!c) return openTurnEnd(s, now, rng, ev);
   const bidders = activeTeams(s).filter((t) => t.id !== excluded);
