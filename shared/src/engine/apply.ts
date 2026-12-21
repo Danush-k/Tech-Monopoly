@@ -1197,10 +1197,12 @@ function settleQuestion(s: RoomState, teamId: TeamId, correct: boolean, now: num
   if (r.kind === 'buy_question') {
     const c = componentAt(r.index);
     if (!c) return openTurnEnd(s, now, rng, ev);
+    // A wrong answer (or no answer in time) sends the component to auction
+    // without the team that missed it: only a right answer earns a bid.
     if (!correct) return startAuction(s, r.index, teamId, now, rng, ev);
-    if (isInDebt(s, teamId)) {
-      return startAuction(s, r.index, teamId, now, rng, ev);
-    }
+    // A right answer always opens the buy window. A team that cannot pay yet
+    // (short of cash, or in debt) uses it to mortgage or trade, then buys, or
+    // ends its turn: it never hands the component to an auction by default.
     turn.resolve = { kind: 'buy_or_pass', index: r.index };
     setPhase(s, 'RESOLVE', PHASE_SECONDS.buyOrPass, now);
     return;
