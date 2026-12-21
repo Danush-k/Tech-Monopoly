@@ -38,8 +38,10 @@ so be consistent with the other judge in your room.
 
 - **Change request** (0&ndash;20). The organiser publishes the same text to
   everyone during CHANGE. Score how well the team handled it.
-- **Client twists** (10 each, at most two). A team that landed on Client Twist
-  received an extra requirement. Mark how many you have verified as done.
+- **Client twists** (10 each, at most two). *Retired:* there is no Client Twist
+  tile on the board any more (it is now a second Server Glitch), so no team
+  receives a twist and this stays at 0. The marks are still in the formula
+  below, so the 180 maximum is not reachable.
 - **Combos** (15 each, at most two count). Tick a combo only when all three
   components have passed **and** they work as one flow, not as three separate
   screens.
