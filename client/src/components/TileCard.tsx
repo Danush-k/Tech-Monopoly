@@ -279,8 +279,8 @@ function describeTile(kind: string): string {
     case 'treasure': return 'One random power card, free.';
     case 'mystery_box': return 'Pay 50 coins to open. Often nothing, sometimes coins or a card.';
     case 'hacker_attack': return 'A security question. Wrong costs 100 coins.';
-    case 'server_glitch': return 'Jump to a random tile and resolve it. No Start bonus on the way.';
-    case 'secret_mission': return 'One hidden goal per team, worth 10 marks if it is true when PLAY ends.';
+    case 'server_glitch': return 'Jump to a random tile and resolve it. No Start bonus on the way. Two of these on the board.';
+    case 'secret_mission': return 'One hidden goal per team, worth 10 marks if it is true when PLAY ends. Landing on a second Secret Mission changes nothing.';
     default: return '';
   }
 }
