@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BLACK_MARKET_COST,
   BUG_BOUNTY_REWARD,
   DEBUG_JAIL_PENALTY,
   HACKATHON_REWARD,
@@ -10,14 +9,13 @@ import {
   MARKET_SHIFT_LOW,
   MARKET_SHIFT_NEUTRAL,
   MAX_CARDS_PER_TEAM,
-  MAX_TWISTS_PER_TEAM,
   MYSTERY_BOX_COST,
   PASS_START_BONUS,
   PHASE_SECONDS,
   STARTING_CASH,
   TAX_AUDIT_AMOUNT,
 } from '../config.js';
-import { SIDES } from '../board.js';
+import { BOARD, SIDES } from '../board.js';
 import { applyMarketShift } from './turn.js';
 import { CORRECT, MAX_MOVE_ALLOWANCE_SECONDS, WRONG, harness, scriptedRng } from './testing.js';
 
@@ -174,23 +172,15 @@ describe('mystery tiles', () => {
     expect(h.state.turn!.phase).toBe('TURN_END');
   });
 
-  it('sells a hidden power card at the Black Market for 100', () => {
-    const h = harness();
-    h.rng.queuePick(0);
-    const before = landOn(h, 'A', 15);
-    h.run({ type: 'MYSTERY_CHOICE', teamId: 'A', accept: true });
-    expect(h.cash('A')).toBe(before - BLACK_MARKET_COST);
-    expect(h.state.teams['A']!.cards).toHaveLength(1);
-  });
-
-  it('gives at most two Client Twists', () => {
-    const h = harness();
-    landOn(h, 'A', 22);
-    expect(h.state.teams['A']!.twists).toHaveLength(1);
-    landOn(h, 'A', 22);
-    expect(h.state.teams['A']!.twists).toHaveLength(2);
-    landOn(h, 'A', 22);
-    expect(h.state.teams['A']!.twists).toHaveLength(MAX_TWISTS_PER_TEAM);
+  it('has two Server Glitch and two Secret Mission tiles, and no Black Market or Client Twist', () => {
+    const kinds = BOARD.flatMap((t) => (t.kind === 'mystery' ? [t.mystery] : []));
+    const at = (kind: string): number[] =>
+      BOARD.filter((t) => t.kind === 'mystery' && t.mystery === kind).map((t) => t.index);
+    expect(at('server_glitch')).toEqual([22, 32]);
+    expect(at('secret_mission')).toEqual([15, 35]);
+    expect(kinds).not.toContain('black_market');
+    expect(kinds).not.toContain('client_twist');
+    expect(BOARD.some((t) => t.name === 'Black Market' || t.name === 'Client Twist')).toBe(false);
   });
 
   it('charges 100 for a failed Hacker Attack question', () => {

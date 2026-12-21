@@ -1,7 +1,6 @@
 import { BOARD, COMPONENTS, componentAt, tileAt } from '../board.js';
 import {
   AUCTION_BID_INCREMENT,
-  BLACK_MARKET_COST,
   BOARD_SIZE,
   BUG_BOUNTY_REWARD,
   CHANCE_DECK,
@@ -13,7 +12,6 @@ import {
   MAX_CARDS_PER_TEAM,
   MAX_COMPONENT_HOLDERS,
   MAX_TEAMS_LIMIT,
-  MAX_TWISTS_PER_TEAM,
   MIN_COMPONENT_HOLDERS,
   MIN_TEAMS_TO_START,
   OPEN_SOURCE_PER_SIDE,
@@ -54,7 +52,7 @@ import type {
   TileIndex,
   TradeSide,
 } from '../types.js';
-import { CLIENT_TWISTS, MISSIONS } from './content.js';
+import { MISSIONS } from './content.js';
 import {
   EngineError,
   type ApplyResult,
@@ -948,23 +946,6 @@ function resolveMystery(
       setPhase(s, 'RESOLVE', PHASE_SECONDS.mysteryChoice, now);
       return;
 
-    case 'black_market':
-      if (t.cash < BLACK_MARKET_COST) return openTurnEnd(s, now, rng, ev);
-      turn.resolve = { kind: 'mystery_choice', index, mystery: 'black_market', cost: BLACK_MARKET_COST };
-      setPhase(s, 'RESOLVE', PHASE_SECONDS.mysteryChoice, now);
-      return;
-
-    case 'client_twist': {
-      if (t.twists.length >= MAX_TWISTS_PER_TEAM) return openTurnEnd(s, now, rng, ev);
-      const unseen = CLIENT_TWISTS.filter((x) => !t.twists.includes(x));
-      const twist = rng.pick(unseen.length > 0 ? unseen : CLIENT_TWISTS);
-      if (twist) {
-        t.twists.push(twist);
-        ev.push({ type: 'TWIST_RECEIVED', teamId, twist });
-      }
-      return openTurnEnd(s, now, rng, ev);
-    }
-
     case 'hacker_attack':
       return askPenaltyQuestion(s, index, 'security', HACKER_ATTACK_PENALTY, 'hacker_attack', now, rng, ev);
 
@@ -1080,12 +1061,6 @@ function mysteryChoice(s: RoomState, teamId: TeamId, accept: boolean, now: numbe
   const cost = r.cost ?? 0;
   const t = team(s, teamId);
   if (availableCash(s, teamId) < cost) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
-
-  if (r.mystery === 'black_market') {
-    credit(s, teamId, -cost, 'black_market', 'Black Market', now);
-    ev.push({ type: 'CASH_CHANGED', teamId, delta: -cost, reason: 'black_market', detail: 'Black Market' });
-    return giveCard(s, teamId, randomCard(rng), now, rng, ev);
-  }
 
   credit(s, teamId, -cost, 'mystery_box', 'Mystery Box', now);
   ev.push({ type: 'CASH_CHANGED', teamId, delta: -cost, reason: 'mystery_box', detail: 'Mystery Box' });

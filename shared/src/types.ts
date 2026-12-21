@@ -25,8 +25,6 @@ export type MysteryKind =
   | 'chance'
   | 'treasure'
   | 'mystery_box'
-  | 'black_market'
-  | 'client_twist'
   | 'hacker_attack'
   | 'server_glitch'
   | 'secret_mission';

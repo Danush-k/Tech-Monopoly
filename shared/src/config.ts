@@ -75,7 +75,6 @@ export const HACKATHON_REWARD = 200;
 export const HACKATHON_SECONDS = 120;
 
 export const MYSTERY_BOX_COST = 50;
-export const BLACK_MARKET_COST = 100;
 
 /** Mystery Box outcome weights. Must sum to 100. */
 export const MYSTERY_BOX_ODDS = {
