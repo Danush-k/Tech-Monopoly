@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BOARD,
   BOARD_SIZE,
@@ -194,6 +194,7 @@ export const Board = memo(function Board({
     prevDiceKeyRef.current = currentDiceKey;
   }
   const prevOwnersRef = useRef<Record<number, string | null>>({});
+  const mountedAtRef = useRef<number>(Date.now());
   const [landedTile, setLandedTile] = useState<number | null>(null);
   const [newlyPurchasedTile, setNewlyPurchasedTile] = useState<number | null>(null);
   const [activeMovingTiles, setActiveMovingTiles] = useState<Record<string, number>>({});
@@ -216,8 +217,45 @@ export const Board = memo(function Board({
   const edgePinsInsideRef = useRef(edgePinsInside);
   edgePinsInsideRef.current = edgePinsInside;
 
-  // Measure actual tile centers and resting docks (inner perimeter for edges when enabled) from the DOM.
-  useEffect(() => {
+  // Measure tile centers and snap tokens directly to their resting docks before first paint
+  // so reloading or opening the game never flashes at (0,0) or slowly hops into place.
+  useLayoutEffect(() => {
+    const placeTokensImmediately = (): void => {
+      const centers = tileCentersRef.current;
+      if (centers.length !== BOARD_SIZE) return;
+      const byTile = new Map<number, string[]>();
+      for (const team of activeTeams) {
+        const m = motionRef.current[team.id];
+        const tile = m ? (m.hop ? m.hop.to : m.settledPos) : team.position;
+        const list = byTile.get(tile);
+        if (list) list.push(team.id);
+        else byTile.set(tile, [team.id]);
+      }
+      for (const team of activeTeams) {
+        const m = motionRef.current[team.id];
+        if (m?.hop) continue;
+        const pos = m ? m.settledPos : team.position;
+        const c = centers[pos];
+        if (!c) continue;
+        const group = byTile.get(pos) ?? [team.id];
+        const [ox, oy] = slotOffset(group.indexOf(team.id), group.length, c.edge, edgePinsInside);
+        const x = c.restX + ox;
+        const y = c.restY + oy;
+        const pieceEl = pieceRefs.current[team.id];
+        if (pieceEl) {
+          pieceEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          const nextAttr = edgePinsInside && c.edge !== 'corner' ? c.edge : '';
+          if (nextAttr) pieceEl.dataset.pointer = nextAttr;
+          else delete pieceEl.dataset.pointer;
+        }
+        const shadowEl = shadowRefs.current[team.id];
+        if (shadowEl) {
+          shadowEl.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + 10).toFixed(1)}px, 0) translate(-50%, -50%)`;
+          shadowEl.style.opacity = '0.48';
+        }
+      }
+    };
+
     const measure = (): void => {
       const anchors: TileAnchor[] = [];
       for (let i = 0; i < BOARD_SIZE; i++) {
@@ -237,6 +275,7 @@ export const Board = memo(function Board({
         }
       }
       tileCentersRef.current = anchors;
+      placeTokensImmediately();
     };
     measure();
     const boardEl = boardRef.current;
@@ -249,10 +288,17 @@ export const Board = memo(function Board({
   // Enqueue sequential tile-by-tile hops whenever a team's authoritative position changes.
   useEffect(() => {
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const hydrating = Date.now() - mountedAtRef.current < 350;
     for (const team of activeTeams) {
       const existing = motionRef.current[team.id];
-      if (!existing) {
-        motionRef.current[team.id] = { settledPos: team.position, queue: [], hop: null };
+      if (!existing || hydrating) {
+        motionRef.current[team.id] = {
+          settledPos: team.position,
+          queue: [],
+          hop: null,
+          stepFromRest: true,
+          nextHopAt: 0,
+        };
         continue;
       }
       const lastPlanned = existing.queue.length > 0
