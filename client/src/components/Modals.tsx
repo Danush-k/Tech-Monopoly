@@ -7,7 +7,7 @@ import {
   tileAt,
   type PowerCard,
 } from '@tm/shared';
-import { DOCK_HOME, anchoredBox, clampDockOffset, type Box, type Offset } from '../dockPosition.js';
+import { DOCK_HOME, anchoredBox, clampDockOffset, isDockHome, type Box, type Offset } from '../dockPosition.js';
 import { send } from '../socket.js';
 import {
   playAuctionTick,
@@ -154,6 +154,25 @@ function TurnDock({
     return () => window.removeEventListener('resize', refit);
   }, [movable, folded]);
 
+  // R puts a moved dock back in its corner. Only a movable dock listens, and
+  // it exists only while a question is open, so the key does nothing between
+  // questions. Typing in a field, or a combo such as Ctrl+R, is left alone.
+  useEffect(() => {
+    if (!movable) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'r' && event.key !== 'R') return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      if (isDockHome(offsetRef.current)) return;
+      event.preventDefault();
+      moveTo(DOCK_HOME);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [movable]);
+
   const onHeadPointerDown = (event: React.PointerEvent<HTMLElement>): void => {
     if (!movable || event.button !== 0) return;
     // The Hide button is still just a button.
@@ -206,6 +225,16 @@ function TurnDock({
       >
         <span className="turn-dock-label">{label}</span>
         {showTimer && <span className="turn-dock-timer" aria-label={`${left} seconds left`}>{left}s</span>}
+        {movable && !isDockHome(offset) && (
+          <button
+            type="button"
+            className="turn-dock-fold"
+            title="Put it back in the corner (R)"
+            onClick={() => moveTo(DOCK_HOME)}
+          >
+            Reset
+          </button>
+        )}
         <button
           type="button"
           className="turn-dock-fold"
@@ -523,7 +552,7 @@ function QuestionModal({
             </div>
           )}
           <p className="muted turn-dock-note">
-            The board stays open: tap any tile to check its value. Drag the title bar to move this. No answer in time counts as wrong.
+            The board stays open: tap any tile to check its value. Drag the title bar to move this, and press R to put it back. No answer in time counts as wrong.
           </p>
         </>
       )}
