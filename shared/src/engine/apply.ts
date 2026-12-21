@@ -950,7 +950,11 @@ function resolveMystery(
       return askPenaltyQuestion(s, index, 'security', HACKER_ATTACK_PENALTY, 'hacker_attack', now, rng, ev);
 
     case 'server_glitch': {
-      const targets = BOARD.map((x) => x.index).filter((i) => i !== index);
+      // Never jump onto a Server Glitch tile: with two on the board that would
+      // chain into a second random jump.
+      const targets = BOARD.filter((x) => !(x.kind === 'mystery' && x.mystery === 'server_glitch')).map(
+        (x) => x.index,
+      );
       const to = rng.pick(targets) ?? 0;
       t.position = to;
       ev.push({ type: 'GLITCH_JUMP', teamId, to });

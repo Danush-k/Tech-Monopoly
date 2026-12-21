@@ -19,6 +19,11 @@ import { BOARD, SIDES } from '../board.js';
 import { applyMarketShift } from './turn.js';
 import { CORRECT, MAX_MOVE_ALLOWANCE_SECONDS, WRONG, harness, scriptedRng } from './testing.js';
 
+/** Where a Server Glitch can send a team: anywhere except another Server Glitch tile. */
+function glitchTargets(): number[] {
+  return BOARD.filter((t) => !(t.kind === 'mystery' && t.mystery === 'server_glitch')).map((t) => t.index);
+}
+
 /** Puts the team four tiles short of the target and rolls it on. */
 function landOn(h: ReturnType<typeof harness>, teamId: string, index: number): number {
   const turn = h.state.turn!;
@@ -193,10 +198,46 @@ describe('mystery tiles', () => {
 
   it('jumps elsewhere on a Server Glitch and resolves the new tile', () => {
     const h = harness();
-    h.rng.queuePick(30); // land on index 30, Tax Audit
+    h.rng.queuePick(glitchTargets().indexOf(30)); // land on index 30, Tax Audit
     const before = landOn(h, 'A', 32);
     expect(h.state.teams['A']!.position).not.toBe(32);
     expect(h.cash('A')).toBe(before - TAX_AUDIT_AMOUNT);
+  });
+
+  it('jumps elsewhere from the second Server Glitch tile too', () => {
+    const h = harness();
+    h.rng.queuePick(glitchTargets().indexOf(30)); // land on index 30, Tax Audit
+    const before = landOn(h, 'A', 22);
+    expect(h.state.teams['A']!.position).toBe(30);
+    expect(h.cash('A')).toBe(before - TAX_AUDIT_AMOUNT);
+  });
+
+  it('never sends a Server Glitch onto the other Server Glitch tile', () => {
+    expect(glitchTargets()).not.toContain(22);
+    expect(glitchTargets()).not.toContain(32);
+    expect(glitchTargets()).toHaveLength(BOARD.length - 2);
+    // Every possible destination, from either glitch tile, ends the jump in one hop.
+    for (const from of [22, 32]) {
+      for (let pick = 0; pick < glitchTargets().length; pick++) {
+        const h = harness();
+        h.rng.queuePick(pick);
+        const events: string[] = [];
+        landOn(h, 'A', from);
+        for (const e of h.events) events.push(e.type);
+        expect(events.filter((t) => t === 'GLITCH_JUMP')).toHaveLength(1);
+      }
+    }
+  });
+
+  it('gives one secret mission between both Secret Mission tiles', () => {
+    const h = harness();
+    h.rng.queuePick(2); // cash_500
+    landOn(h, 'A', 15);
+    expect(h.state.teams['A']!.mission).toBe('cash_500');
+    expect(h.state.turn!.phase).toBe('TURN_END');
+    landOn(h, 'A', 35);
+    expect(h.state.teams['A']!.mission).toBe('cash_500');
+    expect(h.state.turn!.phase).toBe('TURN_END');
   });
 
   it('assigns one secret mission and nothing on a second visit', () => {
