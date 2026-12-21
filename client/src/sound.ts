@@ -359,22 +359,44 @@ function canPlayKey(key: string, cooldownMs = 140): boolean {
 // Core tabletop actions: dice, tokens, turns
 // ---------------------------------------------------------------------------
 
-/** Organic leather-cup & ivory dice rattle while dice are tumbling. */
+/** Instant tactile leather-cup pickup & first ivory tap on Roll button press. */
+export function playDicePickup(): void {
+  if (!isSoundEnabled()) return;
+  unlockAudio();
+  parchment(0.065, 920, 0.042, 0, 1450);
+  woodTap(310, 0.04, 0.062, 0.025);
+  woodTap(385, 0.036, 0.048, 0.075);
+}
+
+/**
+ * Full 2.0s organic leather-cup & ivory dice tumble spanning the entire 3D
+ * throw, tapering cleanly into the felt landing thud at 2.20s.
+ */
 export function playDiceShake(): void {
   if (!isSoundEnabled()) return;
   const pattern = [
-    { d: 0.0, p: 295, g: 0.068 },
-    { d: 0.062, p: 365, g: 0.06 },
-    { d: 0.138, p: 260, g: 0.072 },
-    { d: 0.205, p: 410, g: 0.055 },
-    { d: 0.292, p: 320, g: 0.064 },
-    { d: 0.388, p: 375, g: 0.052 },
-    { d: 0.51, p: 280, g: 0.045 },
+    // Initial throw rattle (vigorous)
+    { d: 0.0, p: 295, g: 0.072 },
+    { d: 0.058, p: 368, g: 0.066 },
+    { d: 0.128, p: 258, g: 0.076 },
+    { d: 0.195, p: 412, g: 0.062 },
+    // Mid-air tumble & first table strike
+    { d: 0.305, p: 332, g: 0.072 },
+    { d: 0.415, p: 282, g: 0.064 },
+    { d: 0.545, p: 392, g: 0.058 },
+    // Rolling & slowing bounces across baize felt
+    { d: 0.72, p: 296, g: 0.054 },
+    { d: 0.91, p: 356, g: 0.048 },
+    { d: 1.13, p: 274, g: 0.042 },
+    { d: 1.38, p: 338, g: 0.035 },
+    { d: 1.66, p: 264, g: 0.028 },
+    { d: 1.92, p: 312, g: 0.022 },
   ];
   for (const hit of pattern) {
     woodTap(hit.p, 0.042, hit.g, hit.d);
   }
-  parchment(0.14, 980, 0.026, 0.02, 1300);
+  parchment(0.18, 920, 0.03, 0.01, 1380);
+  parchment(0.28, 760, 0.02, 0.68, 520);
 }
 
 /** Tactile baize-felt table thud with two realistic decaying micro-bounces. */
@@ -869,6 +891,129 @@ export function playJudgeStamp(): void {
   if (!isSoundEnabled() || !canPlayKey('judgeStamp', 150)) return;
   feltMallet(440.0, 0.11, 0.048, 0);
   warmChime(587.33, 0.22, 0.052, 0.065);
+}
+
+// ---------------------------------------------------------------------------
+// Dedicated special board component sound signatures
+// ---------------------------------------------------------------------------
+
+/** Treasure stage 1: antique brass latch unlock + velvet anticipation. */
+export function playTreasureActivate(): void {
+  if (!isSoundEnabled() || !canPlayKey('treasureActivate', 400)) return;
+  woodTap(420, 0.032, 0.055, 0);
+  brassCoin(1864.66, 0.16, 0.034, 0.015);
+  warmChime(293.66, 0.24, 0.045, 0.06); // D4
+}
+
+/** Treasure stage 2: heavy oak lid hinging open into warm golden light. */
+export function playTreasureOpen(): void {
+  if (!isSoundEnabled() || !canPlayKey('treasureOpen', 400)) return;
+  parchment(0.24, 620, 0.042, 0, 1280);
+  tone(220, 0.22, 'triangle', 0.042, 0.02, 340, { attack: 0.03, cutoff: 1100, room: 0.5 });
+  warmChime(440.0, 0.34, 0.052, 0.09); // A4
+  warmChime(554.37, 0.34, 0.044, 0.15); // C#5
+}
+
+/** Treasure stage 3: reward card rising with refined gold coin cascade. */
+export function playTreasureReveal(): void {
+  if (!isSoundEnabled() || !canPlayKey('treasureReveal', 400)) return;
+  brassCoin(2093.0, 0.24, 0.044, 0);
+  brassCoin(2637.02, 0.28, 0.042, 0.075);
+  brassCoin(3135.96, 0.32, 0.032, 0.15);
+  warmChime(587.33, 0.32, 0.062, 0.04); // D5
+  warmChime(739.99, 0.38, 0.06, 0.12); // F#5
+  warmChime(880.0, 0.5, 0.066, 0.2); // A5
+}
+
+/** Secret Mission stage 1: heavy classified manila folder sliding onto desk. */
+export function playMissionActivate(): void {
+  if (!isSoundEnabled() || !canPlayKey('missionActivate', 400)) return;
+  parchment(0.2, 920, 0.052, 0, 620);
+  lowBrass(220.0, 0.24, 0.055, 0.04, 207.65); // A3 -> Ab3 intrigue
+}
+
+/** Secret Mission stage 2: wax seal crack, CLASSIFIED stamp & hushed reveal chord. */
+export function playMissionReveal(): void {
+  if (!isSoundEnabled() || !canPlayKey('missionReveal', 400)) return;
+  woodTap(152, 0.085, 0.095, 0); // Rubber stamp impact
+  parchment(0.065, 1950, 0.048, 0.005, 920); // Wax/paper crisp
+  warmChime(329.63, 0.28, 0.048, 0.09); // E4
+  warmChime(392.0, 0.32, 0.048, 0.18); // G4
+  warmChime(493.88, 0.42, 0.052, 0.27); // B4
+}
+
+/** Secret Mission stage 3: poised wood-and-bell nod confirming acceptance. */
+export function playMissionConfirm(): void {
+  if (!isSoundEnabled() || !canPlayKey('missionConfirm', 250)) return;
+  woodTap(280, 0.05, 0.06, 0);
+  warmChime(493.88, 0.22, 0.05, 0.04); // B4
+  warmChime(739.99, 0.34, 0.054, 0.11); // F#5
+}
+
+/** Server Glitch stage 1: tasteful analog tape-stutter & controlled interference. */
+export function playGlitchDisrupt(): void {
+  if (!isSoundEnabled() || !canPlayKey('glitchDisrupt', 400)) return;
+  const stutters = [0, 0.065, 0.135, 0.21];
+  for (let i = 0; i < stutters.length; i++) {
+    const d = stutters[i]!;
+    noiseBurst(0.042, 1900 - i * 260, 2.8, 0.048 - i * 0.006, d, { attack: 0.002, room: 0.18 });
+    lowBrass(246.94 - i * 26, 0.058, 0.058, d, 185 - i * 20);
+  }
+}
+
+/** Server Glitch stage 2: quiet relay clicks while coordinates reroute. */
+export function playGlitchInterference(): void {
+  if (!isSoundEnabled() || !canPlayKey('glitchInterference', 300)) return;
+  woodTap(680, 0.022, 0.042, 0);
+  woodTap(520, 0.022, 0.038, 0.07);
+  woodTap(740, 0.022, 0.036, 0.14);
+  noiseBurst(0.07, 1300, 1.8, 0.028, 0.03, { attack: 0.005, room: 0.2, filterEnd: 2400 });
+}
+
+/** Server Glitch stage 3: clean warm chord restoring the system after reroute. */
+export function playGlitchRecover(): void {
+  if (!isSoundEnabled() || !canPlayKey('glitchRecover', 400)) return;
+  feltMallet(293.66, 0.16, 0.052, 0); // D4
+  warmChime(440.0, 0.26, 0.055, 0.08); // A4
+  warmChime(587.33, 0.34, 0.058, 0.16); // D5
+}
+
+/** Chance card-flip flick + bright neutral marimba reveal. */
+export function playChanceFlip(): void {
+  if (!isSoundEnabled() || !canPlayKey('chanceFlip', 300)) return;
+  parchment(0.095, 2250, 0.054, 0, 1050);
+  feltMallet(440.0, 0.13, 0.055, 0.065);
+  warmChime(659.25, 0.24, 0.056, 0.13);
+}
+
+/** Client Twist scope-memo unfold + warm inquisitive bell interval. */
+export function playTwistReveal(): void {
+  if (!isSoundEnabled() || !canPlayKey('twistReveal', 300)) return;
+  parchment(0.11, 1450, 0.048, 0, 2100);
+  warmChime(392.0, 0.2, 0.05, 0.05); // G4
+  warmChime(466.16, 0.28, 0.052, 0.14); // Bb4
+}
+
+/** Mystery Box / Black Market outcome reveal (warm chime for reward, wood tap for empty). */
+export function playMysteryReveal(positive = true): void {
+  if (!isSoundEnabled() || !canPlayKey('mysteryReveal', 300)) return;
+  parchment(0.08, 1750, 0.042, 0, 1200);
+  if (positive) {
+    brassCoin(2217.46, 0.2, 0.036, 0.06);
+    warmChime(587.33, 0.26, 0.056, 0.08);
+    warmChime(880.0, 0.34, 0.058, 0.16);
+  } else {
+    woodTap(230, 0.08, 0.062, 0.05);
+    lowBrass(220.0, 0.22, 0.055, 0.1, 185.0);
+  }
+}
+
+/** Tax Audit formal ledger stamp + muted treasury coin deduction. */
+export function playTaxAudit(): void {
+  if (!isSoundEnabled() || !canPlayKey('taxAudit', 400)) return;
+  woodTap(155, 0.09, 0.092, 0);
+  lowBrass(246.94, 0.22, 0.062, 0.06, 220.0);
+  brassCoin(1480.0, 0.12, 0.022, 0.08);
 }
 
 // ---------------------------------------------------------------------------
