@@ -1599,7 +1599,8 @@ function mortgageCommand(s: RoomState, teamId: TeamId, index: TileIndex, now: nu
   const ownTurn = s.turn?.teamId === teamId;
   const inDebt = isInDebt(s, teamId);
   if (!ownTurn && !inDebt) fail('WRONG_PHASE', 'Mortgage during your own turn or your debt window');
-  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve) {
+  // Raising cash to buy is the whole point of the buy window, so it stays open there.
+  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve && s.turn.resolve.kind !== 'buy_or_pass') {
     fail('WRONG_PHASE', 'A component cannot be mortgaged while your question is open');
   }
   const p = property(s, index);
@@ -1635,8 +1636,10 @@ function requireUpgradable(s: RoomState, teamId: TeamId, index: TileIndex, spend
   } else if (!ownTurn && !inDebt) {
     fail('WRONG_PHASE', 'Downgrade during your own turn or your debt window');
   }
-  // Never mid-question: the team is looking at a timer, not at the board.
-  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve) {
+  // Never mid-question: the team is looking at a timer, not at the board. The
+  // buy window is the exception for a downgrade, which only raises cash to buy.
+  const raisingCashToBuy = !spending && s.turn?.resolve?.kind === 'buy_or_pass';
+  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve && !raisingCashToBuy) {
     fail('WRONG_PHASE', 'A component cannot be changed while your question is open');
   }
   const component = componentAt(index);
