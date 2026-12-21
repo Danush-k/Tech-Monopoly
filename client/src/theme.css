@@ -992,7 +992,7 @@ a {
 
 .game-toast {
   position: absolute;
-  top: 42px;
+  top: 48px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 18;
@@ -1001,16 +1001,24 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
-  background: rgba(19, 26, 42, 0.94);
-  border: 1px solid var(--accent);
+  background: rgba(19, 26, 42, 0.96);
+  border: 1px solid rgba(242, 180, 65, 0.65);
   color: var(--text);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
   padding: 5px 14px;
   border-radius: 999px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
   animation: toast-pop 0.18s ease-out;
+}
+
+.board-print {
+  transition: opacity 0.22s ease;
+}
+
+.board-print.is-dimmed {
+  opacity: 0.22;
 }
 
 @keyframes toast-pop {

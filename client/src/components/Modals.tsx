@@ -407,7 +407,7 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
   if (!me || !turn || !component) return null;
   const ownerId = view.properties[component.index]?.ownerId;
   const ownerTeam = ownerId ? view.teams.find((t) => t.id === ownerId) : undefined;
-  const ownerColour = ownerTeam ? teamColour(ownerTeam.order, ownerTeam.id) : 'var(--accent)';
+  const ownerColour = ownerTeam ? teamColour(ownerTeam.order, ownerTeam.id, ownerTeam.colour) : 'var(--accent)';
   const amount = turn.rentAmount ?? component.rent;
 
   return (
@@ -490,7 +490,7 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
   const leaderTeam = auction.highestBidderId
     ? view.teams.find((t) => t.id === auction.highestBidderId)
     : undefined;
-  const leaderColour = leaderTeam ? teamColour(leaderTeam.order, leaderTeam.id) : 'var(--accent)';
+  const leaderColour = leaderTeam ? teamColour(leaderTeam.order, leaderTeam.id, leaderTeam.colour) : 'var(--accent)';
   const isLeader = auction.highestBidderId === me.id;
 
   const placeBid = async (target: number): Promise<void> => {

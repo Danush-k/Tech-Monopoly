@@ -39,7 +39,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
             <div className="row" style={{ gap: 12 }}>
               <span
                 className="team-badge"
-                style={{ background: teamColour(leaderTeam.order, leaderTeam.id), width: 38, height: 38, fontSize: 14 }}
+                style={{ background: teamColour(leaderTeam.order, leaderTeam.id, leaderTeam.colour), width: 38, height: 38, fontSize: 14 }}
               >
                 {teamInitials(leaderTeam.name)}
               </span>
@@ -74,7 +74,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
             {podiumOrder.map((entry) => {
               const rank = rankMap.get(entry.teamId) ?? 1;
               const team = view.teams.find((t) => t.id === entry.teamId);
-              const colour = team ? teamColour(team.order, team.id) : 'var(--accent)';
+              const colour = team ? teamColour(team.order, team.id, team.colour) : 'var(--accent)';
               const propsOwned = propCounts.get(entry.teamId) ?? 0;
               return (
                 <div
@@ -155,7 +155,7 @@ export function Results({ view }: { view: ClientView }): JSX.Element {
                     <td>
                       <span className="row" style={{ justifyContent: 'flex-start', gap: 8 }}>
                         {team && (
-                          <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
+                          <span className="team-badge" style={{ background: teamColour(team.order, team.id, team.colour) }}>
                             {teamInitials(team.name)}
                           </span>
                         )}

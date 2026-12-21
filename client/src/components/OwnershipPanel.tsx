@@ -88,7 +88,7 @@ export function OwnershipPanel({ view }: { view: ClientView }): JSX.Element {
               <div key={team.id} className="ledger-team-card">
                 <div className="row" style={{ marginBottom: 6 }}>
                   <span className="row" style={{ gap: 7, justifyContent: 'flex-start' }}>
-                    <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
+                    <span className="team-badge" style={{ background: teamColour(team.order, team.id, team.colour) }}>
                       {teamInitials(team.name)}
                     </span>
                     <strong>{team.name}</strong>
@@ -212,7 +212,7 @@ export function OwnershipPanel({ view }: { view: ClientView }): JSX.Element {
                           <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>
                             <span
                               className="team-badge"
-                              style={{ background: teamColour(ownerTeam.order, ownerTeam.id), width: 18, height: 18, fontSize: 9 }}
+                              style={{ background: teamColour(ownerTeam.order, ownerTeam.id, ownerTeam.colour), width: 18, height: 18, fontSize: 9 }}
                             >
                               {teamInitials(ownerTeam.name)}
                             </span>
@@ -249,7 +249,7 @@ export function OwnershipPanel({ view }: { view: ClientView }): JSX.Element {
                                   >
                                     <i
                                       className="trail-dot"
-                                      style={{ background: t ? teamColour(t.order, t.id) : '#64748b' }}
+                                      style={{ background: t ? teamColour(t.order, t.id, t.colour) : '#64748b' }}
                                     />
                                     <span>{t ? teamInitials(t.name) : h.teamId}</span>
                                     <small>{viaLabel(h.via)[0]}</small>

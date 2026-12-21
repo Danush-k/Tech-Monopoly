@@ -38,9 +38,12 @@ type Stage = 'intro' | 'open' | 'revealed';
  */
 export function SpecialEventOverlay({
   item,
+  liveMission,
   onDone,
 }: {
   item: SpecialEventItem;
+  /** Live fallback from view.me.mission in case the event arrived before state. */
+  liveMission?: string | null;
   onDone: () => void;
 }): JSX.Element {
   const [stage, setStage] = useState<Stage>('intro');
@@ -182,10 +185,11 @@ export function SpecialEventOverlay({
   }
 
   if (item.kind === 'secret_mission') {
+    const resolvedMission = item.mission ?? liveMission ?? null;
     const objective =
-      item.mission && item.mission in MISSION_TEXT
-        ? MISSION_TEXT[item.mission as MissionId]
-        : (item.mission ?? 'Complete your secret objective before PLAY ends.');
+      resolvedMission && resolvedMission in MISSION_TEXT
+        ? MISSION_TEXT[resolvedMission as MissionId]
+        : (resolvedMission ?? 'Complete your secret objective before PLAY ends.');
     return (
       <div className={cls} onClick={() => dismiss(playMissionConfirm)}>
         <div

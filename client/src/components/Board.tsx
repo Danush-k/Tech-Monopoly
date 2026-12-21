@@ -120,6 +120,10 @@ function computeRestOffset(
 ): { dx: number; dy: number; edge: 'corner' | 'top' | 'right' | 'bottom' | 'left' } {
   const edge = edgeOf(row, col);
   if (edge === 'corner') {
+    // Debug Jail (top-right) label sits along the bottom; park the pin in the open top-left quadrant.
+    if (row === 1 && col === 11) {
+      return { dx: -w * 0.31, dy: -h * 0.28, edge };
+    }
     const dx = col === 1 ? w * 0.27 : -w * 0.27;
     const dy = row === 1 ? h * 0.27 : -h * 0.27;
     return { dx, dy, edge };
@@ -203,6 +207,8 @@ export const Board = memo(function Board({
     () => view.teams.filter((t) => t.status !== 'removed'),
     [view.teams],
   );
+  const activeTeamsRef = useRef(activeTeams);
+  activeTeamsRef.current = activeTeams;
   const highlightedTeam = highlightedTeamId
     ? activeTeams.find((t) => t.id === highlightedTeamId)
     : undefined;
@@ -210,7 +216,7 @@ export const Board = memo(function Board({
     ? (activeMovingTiles[highlightedTeam.id] ?? highlightedTeam.position)
     : null;
   const locatedColour = highlightedTeam
-    ? teamColour(highlightedTeam.order, highlightedTeam.id)
+    ? teamColour(highlightedTeam.order, highlightedTeam.id, highlightedTeam.colour)
     : undefined;
   const posKey = activeTeams.map((t) => `${t.id}:${t.position}`).join('|');
   const edgePinsInside = view.room.settings.edgePinsInside !== false;
@@ -223,15 +229,16 @@ export const Board = memo(function Board({
     const placeTokensImmediately = (): void => {
       const centers = tileCentersRef.current;
       if (centers.length !== BOARD_SIZE) return;
+      const teamsNow = activeTeamsRef.current;
       const byTile = new Map<number, string[]>();
-      for (const team of activeTeams) {
+      for (const team of teamsNow) {
         const m = motionRef.current[team.id];
         const tile = m ? (m.hop ? m.hop.to : m.settledPos) : team.position;
         const list = byTile.get(tile);
         if (list) list.push(team.id);
         else byTile.set(tile, [team.id]);
       }
-      for (const team of activeTeams) {
+      for (const team of teamsNow) {
         const m = motionRef.current[team.id];
         if (m?.hop) continue;
         const pos = m ? m.settledPos : team.position;
@@ -534,7 +541,7 @@ export const Board = memo(function Board({
                   pieceRefs.current[team.id] = el;
                 }}
                 className={`board-piece${view.turn?.teamId === team.id ? ' active-turn' : ''}${highlightedTeamId === team.id ? ' located' : ''}`}
-                style={{ '--piece-color': teamColour(team.order, team.id) } as React.CSSProperties}
+                style={{ '--piece-color': teamColour(team.order, team.id, team.colour) } as React.CSSProperties}
                 title={team.name}
               >
                 <svg className="piece-pin-svg" viewBox="0 0 36 44" aria-hidden="true">
@@ -548,7 +555,7 @@ export const Board = memo(function Board({
                   <path
                     className="pin-body"
                     d="M18 2 C27.2 2 34 8.8 34 17.5 C34 26.2 25.4 33.8 18 41.5 C10.6 33.8 2 26.2 2 17.5 C2 8.8 8.8 2 18 2 Z"
-                    style={{ fill: teamColour(team.order, team.id) }}
+                    style={{ fill: teamColour(team.order, team.id, team.colour) }}
                   />
                   <path
                     className="pin-gloss"
@@ -775,7 +782,7 @@ function TileCell({
   const level = upgrades && isComponent ? (property?.level ?? 0) : 0;
   if (level > 0) classes.push('upgraded', `lvl-${level}`);
 
-  const ownerColour = owner ? teamColour(owner.order, owner.id) : undefined;
+  const ownerColour = owner ? teamColour(owner.order, owner.id, owner.colour) : undefined;
   const maxHolders = effectiveMaxHolders(view.room.settings);
   const holdersUsed = property?.holdersUsed ?? 0;
   const tradeMaxed = isComponent && holdersUsed >= maxHolders;

@@ -371,7 +371,7 @@ export function RightPanel({
                   >
                     <span
                       className="host-log-dot"
-                      style={{ background: teamColour(t.order, t.id) }}
+                      style={{ background: teamColour(t.order, t.id, t.colour) }}
                       aria-hidden="true"
                     />
                     {t.name}
@@ -394,7 +394,7 @@ export function RightPanel({
                             <span className="row" style={{ gap: 5, justifyContent: 'flex-start' }}>
                               <span
                                 className="team-badge"
-                                style={{ background: teamColour(team.order, team.id), width: 17, height: 17, fontSize: 9 }}
+                                style={{ background: teamColour(team.order, team.id, team.colour), width: 17, height: 17, fontSize: 9 }}
                               >
                                 {teamInitials(team.name)}
                               </span>
@@ -527,7 +527,7 @@ export function RightPanel({
                     {fromTeam && (
                       <span
                         className="trade-team-dot"
-                        style={{ background: teamColour(fromTeam.order, fromTeam.id) }}
+                        style={{ background: teamColour(fromTeam.order, fromTeam.id, fromTeam.colour) }}
                         aria-hidden="true"
                       />
                     )}
@@ -536,7 +536,7 @@ export function RightPanel({
                     {toTeam && (
                       <span
                         className="trade-team-dot"
-                        style={{ background: teamColour(toTeam.order, toTeam.id) }}
+                        style={{ background: teamColour(toTeam.order, toTeam.id, toTeam.colour) }}
                         aria-hidden="true"
                       />
                     )}
@@ -834,7 +834,7 @@ function TeamsPanel({
               className={`team-row${view.turn?.teamId === team.id ? ' active' : ''}${isLocated ? ' located' : ''}${onLocateTeam ? ' clickable' : ''}${flashClass}`}
             >
               <span className="team-rank">{activeTeams.indexOf(team) + 1}</span>
-              <span className="team-badge" style={{ background: teamColour(team.order, team.id) }}>
+              <span className="team-badge" style={{ background: teamColour(team.order, team.id, team.colour) }}>
                 {teamInitials(team.name)}
               </span>
               <span className="team-name">{team.name}</span>

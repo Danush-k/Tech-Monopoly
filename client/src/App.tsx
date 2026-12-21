@@ -618,7 +618,7 @@ export function App(): JSX.Element {
         <nav className="nav-rail" aria-label="Main">
           <div className="nav-identity" title={myTeamRow ? myTeamRow.name : `Viewing as ${role}`}>
             {myTeamRow ? (
-              <span className="team-badge" style={{ background: teamColour(myTeamRow.order, myTeamRow.id) }}>
+              <span className="team-badge" style={{ background: teamColour(myTeamRow.order, myTeamRow.id, myTeamRow.colour) }}>
                 {teamInitials(myTeamRow.name)}
               </span>
             ) : (
@@ -709,7 +709,7 @@ export function App(): JSX.Element {
         selectedColour={myColour}
         highlightedTeamId={highlightedTeamId}
       >
-        <div className="board-print" aria-hidden="true">
+        <div className={`board-print${toast ? ' is-dimmed' : ''}`} aria-hidden="true">
           <div>TECH <em>MONOPOLY</em></div>
           <span>Campus Event Hub</span>
         </div>
@@ -756,7 +756,7 @@ export function App(): JSX.Element {
             const total = isAuction ? PHASE_SECONDS.auction : TURN_BUDGET_SECONDS;
             const s = Math.max(0, Math.ceil((deadline - effectiveNow) / 1000));
             const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - effectiveNow) / (total * 1000))) : 0;
-            const activeColour = activeTeam ? teamColour(activeTeam.order, activeTeam.id) : 'var(--accent)';
+            const activeColour = activeTeam ? teamColour(activeTeam.order, activeTeam.id, activeTeam.colour) : 'var(--accent)';
             return (
               <div className={`table-status${myTurn ? ' mine' : ''}`} aria-live="polite">
                 {activeTeam && (
@@ -841,9 +841,9 @@ export function App(): JSX.Element {
           const takenColours = new Set(
             view.teams
               .filter((t) => t.id !== me.id && t.status !== 'removed')
-              .map((t) => teamColour(t.order, t.id)),
+              .map((t) => teamColour(t.order, t.id, t.colour)),
           );
-          const current = myColour ?? (myTeamRow ? teamColour(myTeamRow.order, me.id) : APPEARANCE_PALETTE[0]);
+          const current = myColour ?? (myTeamRow ? teamColour(myTeamRow.order, me.id, myTeamRow.colour) : APPEARANCE_PALETTE[0]);
           const isTaken = takenColours.has(current);
           return (
             <div className="appearance-box">
@@ -997,6 +997,7 @@ export function App(): JSX.Element {
         <SpecialEventOverlay
           key={specialQueue[0].id}
           item={specialQueue[0]}
+          liveMission={view.me?.mission ?? null}
           onDone={() => setSpecialQueue((prev) => prev.slice(1))}
         />
       ) : (

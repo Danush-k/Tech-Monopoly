@@ -268,7 +268,7 @@ export function HostScreen({
               {view.teams
                 .filter((team) => team.status !== 'removed')
                 .map((team) => {
-                  const colour = teamColour(team.order, team.id);
+                  const colour = teamColour(team.order, team.id, team.colour);
                   return (
                     <div key={team.id} className="host-team-row">
                       <div className="host-team-info">
