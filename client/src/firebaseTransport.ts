@@ -43,6 +43,39 @@ const DEFAULT_FIREBASE_CONFIG = {
 const DEFAULT_HOST_CODE = import.meta.env['VITE_TM_HOST_CODE'] || 'host';
 const DEFAULT_JUDGE_CODE = import.meta.env['VITE_TM_JUDGE_CODE'] || 'judge';
 
+/** Role-based command allowlist mirroring server/src/auth.ts. */
+const ROLE_COMMANDS: Record<Role, 'all' | readonly string[]> = {
+  host: 'all',
+  judge: [
+    'JUDGE_APPROVE', 'JUDGE_RETURN', 'JUDGE_SCORE', 'JUDGE_CHANGE_SCORE',
+    'JUDGE_VERIFY_TWIST', 'JUDGE_CONFIRM_COMBO', 'JUDGE_DEMO_SCORE',
+  ],
+  team: [
+    'ROLL', 'USE_REROLL', 'KEEP_ROLL', 'USE_HINT', 'ANSWER', 'BUY', 'PASS_BUY', 'BID',
+    'RENT_CHOICE', 'MYSTERY_CHOICE', 'DISCARD_CARD', 'USE_JAIL_PASS', 'HACKATHON_ANSWER',
+    'END_TURN', 'MORTGAGE', 'REDEEM', 'ARM_DOUBLE_RENT', 'DECLARE_BANKRUPTCY',
+    'UPGRADE_COMPONENT', 'DOWNGRADE_COMPONENT',
+    'SET_TEAM_COLOUR',
+    'SEND_TRADE', 'CANCEL_TRADE', 'ACCEPT_TRADE', 'REJECT_TRADE', 'COUNTER_TRADE',
+    'BROADCAST_OFFER', 'BROADCAST_RESPOND', 'BROADCAST_PICK',
+    'SUBMIT_PRODUCT_PLAN', 'SUBMIT_PLAN_DESIGN', 'SUBMIT_BUILD', 'SET_EXPLAIN_MEMBER',
+    'CLAIM_QUEST',
+  ],
+  spectator: [],
+};
+
+function maySend(role: Role, commandType: string): boolean {
+  const allowed = ROLE_COMMANDS[role];
+  if (allowed === 'all') return true;
+  return allowed.includes(commandType);
+}
+
+function actsAsSelf(role: Role, sessionTeamId: string | undefined, command: Command): boolean {
+  if (role !== 'team') return true;
+  if (!('teamId' in command)) return false;
+  return typeof command.teamId === 'string' && command.teamId === sessionTeamId;
+}
+
 type Listener = (...args: unknown[]) => void;
 
 interface PendingCommand {
@@ -248,6 +281,16 @@ class FirebaseSocketAdapter {
           if (parsed.teams[tid]) parsed.teams[tid].connected = online;
         }
         this.latestState = parsed;
+        const allRooms = this.allRoomsCache.some((r) => r.id === parsed.id)
+          ? this.allRoomsCache.map((r) => (r.id === parsed.id ? parsed : r))
+          : [parsed, ...this.allRoomsCache];
+        this.allRoomsCache = allRooms;
+
+        // Emit updated state BEFORE events so listeners inspecting view (e.g. me.mission)
+        // always read the freshly committed snapshot.
+        const view = viewFor(parsed, session.role as Role, session.teamId, Date.now(), allRooms);
+        this.fire('state', view);
+
         const seq = val.eventsSeq ?? 0;
         this.eventsSeq = seq;
         if (seq > this.seenEventsSeq) {
@@ -259,14 +302,6 @@ class FirebaseSocketAdapter {
         } else if (seq < this.seenEventsSeq) {
           this.seenEventsSeq = seq;
         }
-
-        const allRooms = this.allRoomsCache.some((r) => r.id === parsed.id)
-          ? this.allRoomsCache.map((r) => (r.id === parsed.id ? parsed : r))
-          : [parsed, ...this.allRoomsCache];
-        this.allRoomsCache = allRooms;
-
-        const view = viewFor(parsed, session.role as Role, session.teamId, Date.now(), allRooms);
-        this.fire('state', view);
       } catch {
         // ignore parse errors
       }
@@ -302,6 +337,18 @@ class FirebaseSocketAdapter {
           ok: false,
           error: { code: 'TX_ABORTED', message: 'Could not apply action, please try again' },
         };
+        if (!maySend(payload.role, payload.command.type)) {
+          ackPayload = { ok: false, error: { code: 'FORBIDDEN', message: 'Your role cannot perform that action' } };
+          await set(ref(this.db, `rooms/${roomId}/acks/${payload.commandId}`), ackPayload);
+          await remove(ref(this.db, `rooms/${roomId}/commands/${key}`));
+          return;
+        }
+        if (!actsAsSelf(payload.role, payload.teamId, payload.command)) {
+          ackPayload = { ok: false, error: { code: 'FORBIDDEN', message: 'A team may only act as itself' } };
+          await set(ref(this.db, `rooms/${roomId}/acks/${payload.commandId}`), ackPayload);
+          await remove(ref(this.db, `rooms/${roomId}/commands/${key}`));
+          return;
+        }
         await runTransaction(
           snapRef,
           (current: { stateJson?: string; eventsSeq?: number; eventsJson?: string } | null) => {
@@ -611,6 +658,12 @@ class FirebaseSocketAdapter {
         return { ok: false, error: { code: 'UNAUTHENTICATED', message: 'Sign in first' } } as T;
       }
       const { command } = payload as { commandId: string; command: Command };
+      if (!maySend(session.role as Role, command.type)) {
+        return { ok: false, error: { code: 'FORBIDDEN', message: 'Your role cannot perform that action' } } as T;
+      }
+      if (!actsAsSelf(session.role as Role, session.teamId, command)) {
+        return { ok: false, error: { code: 'FORBIDDEN', message: 'A team may only act as itself' } } as T;
+      }
       const roomId = session.roomId;
       const snapRef = ref(this.db, `rooms/${roomId}/snapshot`);
 

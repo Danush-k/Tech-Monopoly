@@ -1,6 +1,69 @@
 {
   "rules": {
-    ".read": true,
-    ".write": true
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$roomId": {
+        ".read": true,
+        "snapshot": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['stateJson', 'eventsSeq', 'eventsJson', 'updatedAt']) && newData.child('stateJson').isString() && newData.child('eventsSeq').isNumber() && newData.child('eventsJson').isString() && newData.child('updatedAt').isNumber()"
+        },
+        "presence": {
+          "$teamId": {
+            ".write": true,
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "commands": {
+          "$cmdKey": {
+            ".write": true,
+            ".validate": "!newData.exists() || (newData.hasChildren(['commandId', 'command', 'role', 'at']) && newData.child('commandId').isString() && newData.child('at').isNumber())"
+          }
+        },
+        "acks": {
+          "$cmdId": {
+            ".write": true,
+            ".validate": "newData.hasChildren(['ok']) && newData.child('ok').isBoolean()"
+          }
+        },
+        "chatQueue": {
+          "$chatKey": {
+            ".write": true,
+            ".validate": "!newData.exists() || (newData.hasChildren(['id', 'action', 'at']) && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 200)))"
+          }
+        }
+      }
+    },
+    "credentials": {
+      ".read": false,
+      ".write": false,
+      "$roomId": {
+        "host": {
+          ".read": true,
+          ".write": "!data.exists() && newData.isString()"
+        },
+        "judge": {
+          ".read": true,
+          ".write": "!data.exists() && newData.isString()"
+        },
+        "teams": {
+          "$teamId": {
+            ".read": true,
+            ".write": true,
+            ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 64"
+          }
+        }
+      }
+    },
+    "sessions": {
+      ".read": false,
+      ".write": false,
+      "$token": {
+        ".read": true,
+        ".write": true,
+        ".validate": "!newData.exists() || (newData.hasChildren(['token', 'role', 'roomId', 'userId']) && newData.child('token').isString() && newData.child('role').isString() && newData.child('roomId').isString())"
+      }
+    }
   }
 }
