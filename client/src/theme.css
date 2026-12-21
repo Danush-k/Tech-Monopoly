@@ -2133,49 +2133,56 @@ a {
   border-bottom: none;
 }
 
-/* Corner tile popovers: razor-sharp diagonal 45° caret aimed straight into the corner box */
-.tile-popover.caret-tl .tile-popover-caret {
-  width: 16px;
-  height: 16px;
-  top: -7px;
-  left: -7px;
-  transform: none;
+/* Corner tile popovers: seamless beveled diagonal corner tab pointing into the corner box */
+.tile-popover.caret-tl .tile-popover-caret,
+.tile-popover.caret-tr .tile-popover-caret,
+.tile-popover.caret-br .tile-popover-caret,
+.tile-popover.caret-bl .tile-popover-caret {
+  width: 22px;
+  height: 22px;
   border: none;
-  clip-path: polygon(0 0, 100% 38%, 38% 100%);
+  border-radius: 3px;
+  transform: none;
+  z-index: -1;
+}
+
+.tile-popover.caret-tl .tile-popover-caret {
+  top: -5px;
+  left: -5px;
+  clip-path: polygon(0 0, 100% 20%, 20% 100%);
 }
 
 .tile-popover.caret-tr .tile-popover-caret {
-  width: 16px;
-  height: 16px;
-  top: -7px;
+  top: -5px;
   left: auto;
-  right: -7px;
-  transform: none;
-  border: none;
-  clip-path: polygon(100% 0, 62% 100%, 0 38%);
+  right: -5px;
+  clip-path: polygon(100% 0, 80% 100%, 0 20%);
 }
 
 .tile-popover.caret-br .tile-popover-caret {
-  width: 16px;
-  height: 16px;
   top: auto;
-  bottom: -7px;
+  bottom: -5px;
   left: auto;
-  right: -7px;
-  transform: none;
-  border: none;
-  clip-path: polygon(100% 100%, 0 62%, 62% 0);
+  right: -5px;
+  clip-path: polygon(100% 100%, 0 80%, 80% 0);
 }
 
 .tile-popover.caret-bl .tile-popover-caret {
-  width: 16px;
-  height: 16px;
   top: auto;
-  bottom: -7px;
-  left: -7px;
-  transform: none;
-  border: none;
-  clip-path: polygon(0 100%, 38% 0, 100% 62%);
+  bottom: -5px;
+  left: -5px;
+  clip-path: polygon(0 100%, 20% 0, 100% 80%);
+}
+
+/* Give white-ink corner icons (Debug Jail skull) clear contrast on cream deed cards */
+.tile-popover.is-deed.caret-tr .deed-picture {
+  margin: 6px auto 2px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  background: #1b2230;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 
 .tile-popover-head {

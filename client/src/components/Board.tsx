@@ -597,37 +597,71 @@ function computePopoverAnchor(
 
   if (row === 1) {
     const x = clamp(cx, innerLeft + halfCard, innerRight - halfCard);
-    const top = clamp(tileEl.offsetTop + tileEl.offsetHeight + 10, innerTop, Math.max(innerTop, innerBottom - 260));
     return {
-      style: { left: x, top, maxHeight: maxCardH, transform: 'translate(-50%, 0)' },
+      style: { left: x, top: innerTop, maxHeight: maxCardH, transform: 'translate(-50%, 0)' },
       caretSide: 'top',
-      caretPos: clamp(cx - x, -(halfCard - 20), halfCard - 20),
+      caretPos: clamp(cx - x, -(halfCard - 24), halfCard - 24),
     };
   }
   if (row === 11) {
     const x = clamp(cx, innerLeft + halfCard, innerRight - halfCard);
-    const top = clamp(tileEl.offsetTop - 10, Math.min(innerBottom, innerTop + 260), innerBottom);
     return {
-      style: { left: x, top, maxHeight: maxCardH, transform: 'translate(-50%, -100%)' },
+      style: { left: x, top: innerBottom, maxHeight: maxCardH, transform: 'translate(-50%, -100%)' },
       caretSide: 'bottom',
-      caretPos: clamp(cx - x, -(halfCard - 20), halfCard - 20),
+      caretPos: clamp(cx - x, -(halfCard - 24), halfCard - 24),
     };
   }
   if (col === 1) {
+    // Flush to innerTop/innerBottom near corners so the card sits directly beside its tile.
+    if (row === 2) {
+      const top = innerTop;
+      const caretY = clamp(cy - top, 24, 220);
+      return {
+        style: { left: innerLeft, top, maxHeight: maxCardH, transform: 'none' },
+        caretSide: 'left',
+        caretPos: caretY - 9999, // sentinel replaced dynamically by exact offsetTop via data-caret-px
+        caretOffsetPx: cy - top,
+      };
+    }
+    if (row === 10) {
+      const bottom = innerBottom;
+      return {
+        style: { left: innerLeft, top: bottom, maxHeight: maxCardH, transform: 'translate(0, -100%)' },
+        caretSide: 'left',
+        caretPos: 0,
+        caretOffsetFromBottomPx: bottom - cy,
+      };
+    }
     const y = clamp(cy, innerTop + halfTall, innerBottom - halfTall);
-    const left = clamp(tileEl.offsetLeft + tileEl.offsetWidth + 10, innerLeft, Math.max(innerLeft, innerRight - halfCard * 2));
     return {
-      style: { left, top: y, maxHeight: maxCardH, transform: 'translate(0, -50%)' },
+      style: { left: innerLeft, top: y, maxHeight: maxCardH, transform: 'translate(0, -50%)' },
       caretSide: 'left',
-      caretPos: clamp(cy - y, -(halfTall - 22), halfTall - 22),
+      caretPos: 0,
+    };
+  }
+  if (row === 2) {
+    const top = innerTop;
+    return {
+      style: { left: innerRight, top, maxHeight: maxCardH, transform: 'translate(-100%, 0)' },
+      caretSide: 'right',
+      caretPos: 0,
+      caretOffsetPx: cy - top,
+    };
+  }
+  if (row === 10) {
+    const bottom = innerBottom;
+    return {
+      style: { left: innerRight, top: bottom, maxHeight: maxCardH, transform: 'translate(-100%, -100%)' },
+      caretSide: 'right',
+      caretPos: 0,
+      caretOffsetFromBottomPx: bottom - cy,
     };
   }
   const y = clamp(cy, innerTop + halfTall, innerBottom - halfTall);
-  const left = clamp(tileEl.offsetLeft - 10, Math.min(innerRight, innerLeft + halfCard * 2), innerRight);
   return {
-    style: { left, top: y, maxHeight: maxCardH, transform: 'translate(-100%, -50%)' },
+    style: { left: innerRight, top: y, maxHeight: maxCardH, transform: 'translate(-100%, -50%)' },
     caretSide: 'right',
-    caretPos: clamp(cy - y, -(halfTall - 22), halfTall - 22),
+    caretPos: 0,
   };
 }
 
