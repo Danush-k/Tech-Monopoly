@@ -372,11 +372,13 @@ export function Dice({
           <Die value={d1 ?? 4} />
         </div>
       )}
-      {!waiting && settled && (
-        <div className="dice-result-pill" aria-live="polite">
-          {isMine ? `YOU ROLLED ${d0 + d1}` : `ROLLED ${d0 + d1}`}
-        </div>
-      )}
+      <div className="dice-result-slot" aria-live="polite">
+        {!waiting && settled && (
+          <div className="dice-result-pill">
+            {isMine ? `YOU ROLLED ${d0 + d1}` : `ROLLED ${d0 + d1}`}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

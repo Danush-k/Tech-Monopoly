@@ -991,6 +991,16 @@ a {
 }
 
 .game-toast {
+  position: absolute;
+  top: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  max-width: calc(100% - 104px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
   background: rgba(19, 26, 42, 0.94);
   border: 1px solid var(--accent);
   color: var(--text);
@@ -1000,7 +1010,18 @@ a {
   padding: 5px 14px;
   border-radius: 999px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  animation: modal-pop 0.18s ease-out;
+  animation: toast-pop 0.18s ease-out;
+}
+
+@keyframes toast-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
 }
 
 .reconnect-banner {
@@ -1141,6 +1162,15 @@ a {
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
+}
+
+.dice-result-slot {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .dice-canvas-wrap {
@@ -1378,13 +1408,20 @@ a {
 }
 
 .auction-banner {
-  background: rgba(242, 180, 65, 0.12);
+  position: absolute;
+  top: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 17;
+  pointer-events: none;
+  background: rgba(242, 180, 65, 0.14);
   border: 1px solid var(--accent);
   border-radius: 10px;
-  padding: 8px 14px;
+  padding: 6px 14px;
   font-size: 12px;
   text-align: center;
-  max-width: 420px;
+  max-width: calc(100% - 104px);
+  white-space: nowrap;
 }
 
 .appearance-box {
@@ -4662,7 +4699,11 @@ body {
 
 .board-centre .log {
   width: min(400px, 100%);
-  max-height: 120px;
+  height: 112px;
+  min-height: 112px;
+  max-height: 112px;
+  flex-shrink: 0;
+  overflow-y: auto;
   background: transparent;
   border: 0;
   border-top: 1px solid var(--line);
