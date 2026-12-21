@@ -636,8 +636,8 @@ function BuyDock({
         <>
           <p className="turn-dock-hint warn">
             {inDebt
-              ? 'You have an open debt, so you cannot buy yet. Clear it first.'
-              : <>Right answer, but you are <Coins value={shortBy} size={12} /> short. Mortgage or trade to raise cash, then buy. Or end your turn: it will not go to auction.</>}
+              ? 'You have an open debt, so you cannot buy yet. Clear it first, or pass it to auction.'
+              : <>Right answer, but you are <Coins value={shortBy} size={12} /> short. Mortgage or trade to raise cash, then buy. Otherwise it goes to auction and you can bid too.</>}
           </p>
           <div className="turn-dock-actions">
             <button
@@ -662,20 +662,13 @@ function BuyDock({
             </button>
             <button
               type="button"
-              className="primary"
-              disabled
-              title="Raise cash first"
-            >
-              Buy for <Coins value={component.price} size={13} />
-            </button>
-            <button
-              type="button"
+              style={{ gridColumn: '1 / -1' }}
               onClick={() => {
                 playUiClick();
-                void send({ type: 'SKIP_BUY', teamId: me.id });
+                void send({ type: 'PASS_BUY', teamId: me.id });
               }}
             >
-              End turn
+              Pass to auction
             </button>
           </div>
         </>
