@@ -9,8 +9,12 @@ import {
 import { send } from '../socket.js';
 import {
   playAuctionTick,
+  playBlackMarketSlide,
   playCoinBid,
+  playDebugJailDrop,
   playError,
+  playHackerAlert,
+  playMysteryBoxLand,
   playPowerCard,
   playTimeUp,
   playUiClick,
@@ -221,6 +225,19 @@ function QuestionModal({
     setPicked(null);
   }, [question?.id]);
 
+  // Fast atmospheric cue for Hacker Attack / Debug Jail penalty questions.
+  const activeKind = heldResult ? heldResult.resolveKind : (turn?.resolveKind ?? null);
+  const activeIdx = heldResult ? heldResult.resolveIndex : (turn?.resolveIndex ?? null);
+  useEffect(() => {
+    if (heldResult || activeKind !== 'penalty_question' || activeIdx === null) return;
+    const t = tileAt(activeIdx);
+    if (t.kind === 'mystery' && t.mystery === 'hacker_attack') {
+      playHackerAlert();
+    } else if (t.kind === 'corner' && t.corner === 'debug_jail') {
+      playDebugJailDrop();
+    }
+  }, [question?.id, activeKind, activeIdx, heldResult]);
+
   const submitAnswer = async (idx: number): Promise<void> => {
     if (!me || picked !== null || heldResult) return;
     playUiClick();
@@ -251,13 +268,60 @@ function QuestionModal({
   const canJailPass = !heldResult && resolveKind === 'penalty_question' && me.cards.includes('jail_pass');
   const total = resolveKind === 'buy_question' ? PHASE_SECONDS.buyQuestion : PHASE_SECONDS.duelQuestion;
 
+  const resolveTile = resolveIndex !== null ? tileAt(resolveIndex) : null;
+  const isHackerPenalty =
+    resolveKind === 'penalty_question' &&
+    resolveTile?.kind === 'mystery' &&
+    resolveTile.mystery === 'hacker_attack';
+  const isJailPenalty =
+    resolveKind === 'penalty_question' &&
+    resolveTile?.kind === 'corner' &&
+    resolveTile.corner === 'debug_jail';
+  const penaltyModalCls = isHackerPenalty
+    ? 'modal property-modal se-modal-hacker'
+    : isJailPenalty
+      ? 'modal property-modal se-modal-jail'
+      : 'modal';
+
   return (
     <div className="backdrop">
-      <div className="modal">
-        {resolveKind === 'buy_question' && resolveIndex !== null && (
-          <PropertyCard view={view} index={resolveIndex} compact />
+      <div className={penaltyModalCls}>
+        {isHackerPenalty ? (
+          <div className="property-modal-head">
+            <span className="property-modal-icon" aria-hidden="true">
+              <span className="se-modal-icon-slam">
+                <MysteryLogo mystery="hacker_attack" />
+              </span>
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <span className="pill" style={{ background: 'rgba(239, 68, 68, 0.2)', color: '#fca5a5' }}>
+                SECURITY BREACH · TILE 25
+              </span>
+              <h3 style={{ marginTop: 4 }}>{titleFor(resolveKind, view, resolveIndex)}</h3>
+            </div>
+          </div>
+        ) : isJailPenalty ? (
+          <div className="property-modal-head">
+            <span className="property-modal-icon" aria-hidden="true">
+              <span className="se-modal-icon-anim">
+                <CornerLogo corner="debug_jail" />
+              </span>
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <span className="pill" style={{ background: 'rgba(148, 163, 184, 0.18)', color: '#cbd5e1' }}>
+                CORNER PENALTY · TILE 10
+              </span>
+              <h3 style={{ marginTop: 4 }}>{titleFor(resolveKind, view, resolveIndex)}</h3>
+            </div>
+          </div>
+        ) : (
+          <>
+            {resolveKind === 'buy_question' && resolveIndex !== null && (
+              <PropertyCard view={view} index={resolveIndex} compact />
+            )}
+            <h3>{titleFor(resolveKind, view, resolveIndex)}</h3>
+          </>
         )}
-        <h3>{titleFor(resolveKind, view, resolveIndex)}</h3>
         <p className="muted">{question.text}</p>
         <div className="options">
           {question.options.map((option, position) => {
@@ -613,24 +677,40 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
   const mysteryIndex = turn?.resolveIndex ?? null;
+  const tile = mysteryIndex !== null ? tileAt(mysteryIndex) : null;
+  const isBlackMarket = Boolean(tile && tile.kind === 'mystery' && tile.mystery === 'black_market');
 
-  if (!me || !turn || mysteryIndex === null) return null;
-  const tile = tileAt(mysteryIndex);
-  const isBlackMarket = tile.kind === 'mystery' && tile.mystery === 'black_market';
+  useEffect(() => {
+    if (!me || !turn || mysteryIndex === null) return;
+    if (isBlackMarket) playBlackMarketSlide();
+    else playMysteryBoxLand();
+  }, [mysteryIndex, isBlackMarket]);
+
+  if (!me || !turn || mysteryIndex === null || !tile) return null;
   const mysteryKind = tile.kind === 'mystery' ? tile.mystery : 'mystery_box';
   const cost = isBlackMarket ? 100 : 50;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
 
   return (
     <div className="backdrop">
-      <div className="modal property-modal">
+      <div className={`modal property-modal ${isBlackMarket ? 'se-modal-noir' : 'se-modal-box'}`}>
+        {isBlackMarket && <div className="se-noir-sweep" aria-hidden="true" />}
         <div className="property-modal-head">
           <span className="property-modal-icon" aria-hidden="true">
-            <MysteryLogo mystery={mysteryKind} />
+            <span className={isBlackMarket ? 'se-modal-icon-anim' : 'se-modal-icon-shake'}>
+              <MysteryLogo mystery={mysteryKind} />
+            </span>
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <span className="pill" style={{ background: 'rgba(226, 200, 140, 0.14)', color: 'var(--accent)' }}>
-              SPECIAL TILE
+            <span
+              className="pill"
+              style={
+                isBlackMarket
+                  ? { background: 'rgba(148, 163, 184, 0.16)', color: '#cbd5e1' }
+                  : { background: 'rgba(245, 198, 86, 0.18)', color: 'var(--accent)' }
+              }
+            >
+              {isBlackMarket ? 'UNDERGROUND DEAL · TILE 15' : 'SPECIAL TILE · TILE 12'}
             </span>
             <h3 style={{ marginTop: 4 }}>{isBlackMarket ? 'Black Market' : 'Mystery Box'}</h3>
           </div>
@@ -805,10 +885,12 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
 
   return (
     <div className="backdrop" onClick={canDismiss ? () => setMinimized(true) : undefined}>
-      <div className="modal property-modal" onClick={(event) => event.stopPropagation()}>
+      <div className="modal property-modal se-modal-hackathon" onClick={(event) => event.stopPropagation()}>
         <div className="property-modal-head">
           <span className="property-modal-icon" aria-hidden="true">
-            <CornerLogo corner="hackathon" />
+            <span className="se-modal-icon-anim">
+              <CornerLogo corner="hackathon" />
+            </span>
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <span className="pill" style={{ background: 'rgba(56, 189, 248, 0.16)', color: '#38bdf8' }}>

@@ -298,6 +298,51 @@ function noiseBurst(
 // Acoustic tabletop instrument primitives (walnut, felt, brass, parchment)
 // ---------------------------------------------------------------------------
 
+/** Silky looping pink-noise mist swell for smoke, fog, and atmospheric reveals. */
+function ambientMist(
+  duration: number,
+  freqStart: number,
+  freqEnd: number,
+  gainPeak = 0.04,
+  delay = 0,
+  options?: { q?: number; attack?: number; room?: number },
+): void {
+  const r = ready();
+  if (!r) return;
+  const { c, vol, dry, wet } = r;
+  const now = c.currentTime + delay;
+  const src = c.createBufferSource();
+  src.buffer = getPinkNoiseBuffer(c);
+  src.loop = true;
+
+  const filter = c.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(Math.max(80, freqStart), now);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(80, freqEnd), now + duration);
+  filter.Q.setValueAtTime(options?.q ?? 1.1, now);
+
+  const gain = c.createGain();
+  const attack = Math.min(duration * 0.45, options?.attack ?? duration * 0.32);
+  const peak = Math.min(0.85, gainPeak * MASTER_GAIN * vol);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), now + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  src.connect(filter);
+  filter.connect(gain);
+  connectOut(gain, dry, wet, options?.room ?? 0.85);
+  src.start(now);
+  src.stop(now + duration + 0.04);
+}
+
+/** Resonant crystalline glass-sphere harmonic for the Secret Mission orb landing. */
+function crystalOrb(freq: number, duration: number, gainPeak = 0.048, delay = 0): void {
+  tone(freq, duration, 'sine', gainPeak, delay, undefined, { attack: 0.012, cutoff: 5200, room: 0.9 });
+  tone(freq * 1.003, duration * 0.88, 'sine', gainPeak * 0.55, delay, undefined, { attack: 0.018, cutoff: 5200, room: 0.9 });
+  tone(freq * 2.002, duration * 0.52, 'sine', gainPeak * 0.24, delay + 0.01, undefined, { attack: 0.01, cutoff: 6000, room: 0.88 });
+  tone(freq * 3.01, duration * 0.26, 'sine', gainPeak * 0.1, delay + 0.02, undefined, { attack: 0.008, cutoff: 6500, room: 0.8 });
+}
+
 /** Warm vibraphone / brass desk-bell note with soft overtone decay & micro mallet attack. */
 function warmChime(freq: number, duration: number, gainPeak = 0.075, delay = 0): void {
   tone(freq, duration, 'sine', gainPeak, delay, undefined, { attack: 0.005, cutoff: 3800, room: 0.72 });
@@ -925,29 +970,80 @@ export function playTreasureReveal(): void {
   warmChime(880.0, 0.5, 0.066, 0.2); // A5
 }
 
-/** Secret Mission stage 1: heavy classified manila folder sliding onto desk. */
-export function playMissionActivate(): void {
-  if (!isSoundEnabled() || !canPlayKey('missionActivate', 400)) return;
-  parchment(0.2, 920, 0.052, 0, 620);
-  lowBrass(220.0, 0.24, 0.055, 0.04, 207.65); // A3 -> Ab3 intrigue
+/** Secret Mission stage 1: swirling mist swell rising around the empty pedestal. */
+export function playMissionSmokeIn(): void {
+  if (!isSoundEnabled() || !canPlayKey('missionSmokeIn', 500)) return;
+  ambientMist(0.88, 220, 620, 0.068, 0, { q: 1.0, attack: 0.34, room: 0.92 });
+  ambientMist(0.75, 420, 260, 0.036, 0.16, { q: 1.6, attack: 0.22, room: 0.92 });
+  lowBrass(110.0, 0.65, 0.044, 0.02, 103.83); // Deep hushed A2 -> Ab2 suspense
 }
 
-/** Secret Mission stage 2: wax seal crack, CLASSIFIED stamp & hushed reveal chord. */
+/** Secret Mission stage 2: crystal ball landing on pedestal + glass harmonic resonance. */
+export function playMissionOrbLand(): void {
+  if (!isSoundEnabled() || !canPlayKey('missionOrbLand', 400)) return;
+  woodTap(128, 0.095, 0.082, 0); // Soft velvet pedestal impact
+  ambientMist(0.62, 560, 1180, 0.048, 0, { q: 1.2, attack: 0.05, room: 0.9 }); // Smoke shock-ring whoosh
+  crystalOrb(587.33, 1.15, 0.046, 0.015); // D5 quartz sphere ring
+  crystalOrb(880.0, 0.95, 0.032, 0.08); // A5 fifth halo
+}
+
+/** Secret Mission stage 1 (legacy alias): heavy classified manila folder sliding onto desk. */
+export function playMissionActivate(): void {
+  playMissionSmokeIn();
+}
+
+/** Secret Mission stage 3: wax seal crack, CLASSIFIED stamp & hushed reveal chord. */
 export function playMissionReveal(): void {
   if (!isSoundEnabled() || !canPlayKey('missionReveal', 400)) return;
   woodTap(152, 0.085, 0.095, 0); // Rubber stamp impact
   parchment(0.065, 1950, 0.048, 0.005, 920); // Wax/paper crisp
-  warmChime(329.63, 0.28, 0.048, 0.09); // E4
-  warmChime(392.0, 0.32, 0.048, 0.18); // G4
-  warmChime(493.88, 0.42, 0.052, 0.27); // B4
+  warmChime(329.63, 0.3, 0.048, 0.08); // E4
+  warmChime(392.0, 0.34, 0.048, 0.17); // G4
+  warmChime(493.88, 0.48, 0.052, 0.26); // B4
 }
 
-/** Secret Mission stage 3: poised wood-and-bell nod confirming acceptance. */
+/** Secret Mission stage 4: poised wood-and-bell nod confirming acceptance. */
 export function playMissionConfirm(): void {
   if (!isSoundEnabled() || !canPlayKey('missionConfirm', 250)) return;
   woodTap(280, 0.05, 0.06, 0);
   warmChime(493.88, 0.22, 0.05, 0.04); // B4
   warmChime(739.99, 0.34, 0.054, 0.11); // F#5
+}
+
+/** Mystery Box intro: weighty cube drop + brief suspenseful wooden rattle. */
+export function playMysteryBoxLand(): void {
+  if (!isSoundEnabled() || !canPlayKey('mysteryBoxLand', 350)) return;
+  woodTap(158, 0.085, 0.092, 0);
+  noiseBurst(0.09, 680, 1.4, 0.026, 0.01, { pink: true, attack: 0.006, room: 0.5 });
+  woodTap(310, 0.036, 0.04, 0.18);
+  woodTap(340, 0.036, 0.036, 0.25);
+  warmChime(440.0, 0.26, 0.038, 0.22);
+}
+
+/** Black Market intro: noir shadowed brush sweep + hushed brass fifth. */
+export function playBlackMarketSlide(): void {
+  if (!isSoundEnabled() || !canPlayKey('blackMarketSlide', 350)) return;
+  ambientMist(0.42, 340, 920, 0.04, 0, { q: 1.5, attack: 0.06, room: 0.68 });
+  lowBrass(146.83, 0.34, 0.052, 0.05, 138.59);
+  woodTap(195, 0.055, 0.048, 0.18);
+}
+
+/** Hacker Attack intro: metallic shield lock thud + restrained two-note alert. */
+export function playHackerAlert(): void {
+  if (!isSoundEnabled() || !canPlayKey('hackerAlert', 350)) return;
+  woodTap(122, 0.095, 0.105, 0);
+  noiseBurst(0.075, 2200, 2.4, 0.038, 0, { attack: 0.002, room: 0.35, filterEnd: 900 });
+  lowBrass(220.0, 0.18, 0.062, 0.06, 196.0);
+  warmChime(523.25, 0.2, 0.042, 0.08); // C5 alert glint
+  warmChime(392.0, 0.26, 0.042, 0.18); // G4
+}
+
+/** Debug Jail intro: somber slate lock tap + quiet descending wood tone. */
+export function playDebugJailDrop(): void {
+  if (!isSoundEnabled() || !canPlayKey('debugJailDrop', 350)) return;
+  woodTap(140, 0.09, 0.088, 0);
+  lowBrass(196.0, 0.22, 0.052, 0.04, 174.61);
+  warmChime(293.66, 0.26, 0.038, 0.1);
 }
 
 /** Server Glitch stage 1: tasteful analog tape-stutter & controlled interference. */
@@ -978,12 +1074,22 @@ export function playGlitchRecover(): void {
   warmChime(587.33, 0.34, 0.058, 0.16); // D5
 }
 
-/** Chance card-flip flick + bright neutral marimba reveal. */
-export function playChanceFlip(): void {
+/** Chance card-flip flick + tone-aware marimba reveal. */
+export function playChanceFlip(toneKind: 'pos' | 'neg' | 'neu' = 'neu'): void {
   if (!isSoundEnabled() || !canPlayKey('chanceFlip', 300)) return;
   parchment(0.095, 2250, 0.054, 0, 1050);
-  feltMallet(440.0, 0.13, 0.055, 0.065);
-  warmChime(659.25, 0.24, 0.056, 0.13);
+  if (toneKind === 'pos') {
+    feltMallet(440.0, 0.13, 0.058, 0.06);
+    warmChime(587.33, 0.22, 0.058, 0.12);
+    warmChime(739.99, 0.32, 0.06, 0.19);
+    brassCoin(2637.02, 0.2, 0.032, 0.22);
+  } else if (toneKind === 'neg') {
+    feltMallet(392.0, 0.14, 0.052, 0.06);
+    lowBrass(246.94, 0.24, 0.058, 0.12, 207.65);
+  } else {
+    feltMallet(440.0, 0.13, 0.055, 0.065);
+    warmChime(659.25, 0.24, 0.056, 0.13);
+  }
 }
 
 /** Client Twist scope-memo unfold + warm inquisitive bell interval. */

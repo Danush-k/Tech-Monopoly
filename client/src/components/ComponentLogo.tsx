@@ -677,3 +677,105 @@ export function MysteryLogo({ mystery }: { mystery: string }): JSX.Element | nul
       return null;
   }
 }
+
+/**
+ * High-craft glossy SVG crystal ball emblem for Secret Mission hero reveals.
+ * Matches the board's violet orb while scaling crisply for cinematic landings.
+ */
+export function SecretMissionOrb({ size = 112 }: { size?: number }): JSX.Element {
+  const uid = useId().replace(/:/g, '');
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 120 120"
+      fill="none"
+      aria-hidden="true"
+      className="sm-orb-svg"
+    >
+      <defs>
+        <radialGradient id={`smo-outer-${uid}`} cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stopColor="#f5d0fe" stopOpacity="0.98" />
+          <stop offset="28%" stopColor="#c084fc" />
+          <stop offset="62%" stopColor="#7e22ce" />
+          <stop offset="88%" stopColor="#3b0764" />
+          <stop offset="100%" stopColor="#1e0633" />
+        </radialGradient>
+        <radialGradient id={`smo-core-${uid}`} cx="50%" cy="56%" r="44%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.72" />
+          <stop offset="38%" stopColor="#e879f9" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#581c87" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`smo-rim-${uid}`} cx="50%" cy="50%" r="50%">
+          <stop offset="72%" stopColor="#e879f9" stopOpacity="0" />
+          <stop offset="93%" stopColor="#f0abfc" stopOpacity="0.58" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.25" />
+        </radialGradient>
+        <linearGradient id={`smo-sheen-${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="48%" stopColor="#ffffff" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`smo-base-${uid}`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#5b4322" />
+          <stop offset="28%" stopColor="#d4a652" />
+          <stop offset="52%" stopColor="#f5d98e" />
+          <stop offset="78%" stopColor="#a6752d" />
+          <stop offset="100%" stopColor="#463118" />
+        </linearGradient>
+        <clipPath id={`smo-clip-${uid}`}>
+          <circle cx="60" cy="54" r="40" />
+        </clipPath>
+      </defs>
+
+      {/* Ornate brushed-gold cradle collar */}
+      <ellipse cx="60" cy="96" rx="28" ry="8" fill="#180d22" fillOpacity="0.7" />
+      <path
+        d="M36 90 C36 84 44 82 60 82 C76 82 84 84 84 90 L88 97 C88 102 76 105 60 105 C44 105 32 102 32 97 Z"
+        fill={`url(#smo-base-${uid})`}
+        stroke="#2c1d0c"
+        strokeWidth="1.5"
+      />
+      <ellipse cx="60" cy="87.5" rx="22" ry="4.5" fill="#2d1a0d" fillOpacity="0.7" />
+
+      {/* Outer translucent crystal sphere */}
+      <circle cx="60" cy="54" r="40" fill={`url(#smo-outer-${uid})`} />
+
+      {/* Animated interior nebula wisps clipped to the glass */}
+      <g clipPath={`url(#smo-clip-${uid})`}>
+        <ellipse className="sm-orb-wisp-a" cx="56" cy="58" rx="30" ry="18" fill={`url(#smo-core-${uid})`} />
+        <path
+          className="sm-orb-wisp-b"
+          d="M20 62 C36 42, 62 72, 98 46 L102 74 C76 92, 42 86, 18 76 Z"
+          fill="#d8b4fe"
+          fillOpacity="0.28"
+        />
+        <circle className="sm-orb-spark" cx="62" cy="52" r="4.5" fill="#ffffff" fillOpacity="0.82" />
+        <circle cx="48" cy="64" r="2.2" fill="#f5d0fe" fillOpacity="0.78" />
+        <circle cx="74" cy="44" r="1.8" fill="#fae8ff" fillOpacity="0.85" />
+        {/* Diagonal glass sheen sweep */}
+        <rect
+          className="sm-orb-sheen"
+          x="10"
+          y="-10"
+          width="24"
+          height="140"
+          transform="rotate(24 60 54)"
+          fill={`url(#smo-sheen-${uid})`}
+        />
+      </g>
+
+      {/* Soft rim light & curved primary glass reflection */}
+      <circle cx="60" cy="54" r="40" fill={`url(#smo-rim-${uid})`} stroke="#e9d5ff" strokeOpacity="0.5" strokeWidth="1.2" />
+      <path
+        d="M36 40 C40 27, 51 22, 64 23"
+        stroke="#ffffff"
+        strokeOpacity="0.78"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+      />
+      <ellipse cx="42" cy="30" rx="5.5" ry="3.2" transform="rotate(-26 42 30)" fill="#ffffff" fillOpacity="0.82" />
+      <circle cx="78" cy="70" r="3" fill="#e9d5ff" fillOpacity="0.48" />
+    </svg>
+  );
+}
