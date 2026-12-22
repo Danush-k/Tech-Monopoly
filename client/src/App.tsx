@@ -10,12 +10,17 @@ import {
 } from './components/Board.js';
 import { describeEvent, EventLog } from './components/EventLog.js';
 import {
+  LANDING_CUES,
+  collectEventCues,
   playAuctionTick,
   playCardClose,
   playCardInspect,
   playChatMessage,
+  playCueSequence,
+  playDefeat,
+  playDicePickup,
+  playDoubles,
   playError,
-  playEventSounds,
   playFanfare,
   playTimeUp,
   playTradePing,
@@ -25,6 +30,7 @@ import {
   playUiSelect,
   playWrapUpReady,
   unlockAudio,
+  type CueName,
 } from './sound.js';
 import { Join } from './components/Join.js';
 import { ActiveModal, Countdown, DebtBanner } from './components/Modals.js';
@@ -33,6 +39,7 @@ import { ChatPanel, InvitePanel, RightPanel, nameOf } from './components/Panels.
 import { ManageModal } from './components/ManageModal.js';
 import { ChangeRequestCard } from './components/ChangeRequestCard.js';
 import { ConfirmModal } from './components/ConfirmModal.js';
+import { SpecialEventOverlay, type SpecialEventItem } from './components/SpecialEventOverlay.js';
 import { TradeComposer, TradeInbox } from './components/Trade.js';
 
 const Dice = lazy(() => import('./components/Dice.js').then((m) => ({ default: m.Dice })));
@@ -96,7 +103,13 @@ export function App(): JSX.Element {
       setShowInbox(false);
       setShowManage(false);
       setDrawer(null);
-      if (transitionedToResults) playFanfare();
+      if (transitionedToResults) {
+        const myId = view?.me?.id;
+        const myStanding = myId ? view?.standings.find((s) => s.teamId === myId) : undefined;
+        const won = !myStanding || view?.standings[0]?.teamId === myId || myStanding.finalist;
+        if (won) playFanfare();
+        else playDefeat();
+      }
     }
     prevStageRef.current = stage;
   }, [view?.room.stage, session?.role]);
@@ -127,6 +140,11 @@ export function App(): JSX.Element {
   const answerSeqRef = useRef(0);
   const seenLogRef = useRef(0);
   const logSeededRef = useRef(false);
+  const pendingLandingCuesRef = useRef<CueName[]>([]);
+  const doublesTimerRef = useRef<number | null>(null);
+  const specialSeqRef = useRef(0);
+  const [specialQueue, setSpecialQueue] = useState<SpecialEventItem[]>([]);
+  const pendingSpecialRef = useRef<SpecialEventItem[]>([]);
 
   const DICE_WAIT_MS = 3100; // 2.2s 3D dice roll + 0.9s read beat before locator moves
 
@@ -212,6 +230,28 @@ export function App(): JSX.Element {
   }, []);
 
   useEffect(() => {
+    if (!interactionBlocked && pendingLandingCuesRef.current.length > 0) {
+      const cues = pendingLandingCuesRef.current;
+      pendingLandingCuesRef.current = [];
+      playCueSequence(cues);
+    }
+    if (!interactionBlocked && pendingSpecialRef.current.length > 0) {
+      const nextSpecials = pendingSpecialRef.current;
+      pendingSpecialRef.current = [];
+      setSpecialQueue((prev) => [...prev, ...nextSpecials]);
+    }
+  }, [interactionBlocked]);
+
+  useEffect(() => {
+    return () => {
+      if (doublesTimerRef.current !== null) {
+        window.clearTimeout(doublesTimerRef.current);
+        doublesTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!view || log.length <= seenLogRef.current) {
       seenLogRef.current = log.length;
       return;
@@ -225,13 +265,77 @@ export function App(): JSX.Element {
     }
     const fresh = log.slice(seenLogRef.current);
     seenLogRef.current = log.length;
-    if (fresh.some((e) => e.type === 'DICE_ROLLED')) {
-      setDiceRolling(true);
-      setRollSeq((n) => n + 1);
-    }
     const role = session?.role ?? 'team';
     const myTeamId = view.me?.id;
-    playEventSounds(fresh, role, myTeamId);
+    const isForViewer = (tid: string): boolean => role === 'spectator' || (role === 'team' && tid === myTeamId);
+
+    // Queue choreographed special-tile experiences (Treasure, Secret Mission, Server Glitch, etc.)
+    const newSpecials: SpecialEventItem[] = [];
+    const specialHandledTypes = new Set<string>();
+    for (const ev of fresh) {
+      if (ev.type === 'CARD_DRAWN' && isForViewer(ev.teamId)) {
+        newSpecials.push({ id: ++specialSeqRef.current, kind: 'treasure', card: ev.card });
+        specialHandledTypes.add('CARD_DRAWN');
+      } else if (ev.type === 'MISSION_ASSIGNED' && isForViewer(ev.teamId)) {
+        newSpecials.push({ id: ++specialSeqRef.current, kind: 'secret_mission', mission: view.me?.mission ?? null });
+        specialHandledTypes.add('MISSION_ASSIGNED');
+      } else if (ev.type === 'GLITCH_JUMP' && isForViewer(ev.teamId)) {
+        newSpecials.push({ id: ++specialSeqRef.current, kind: 'server_glitch', to: ev.to });
+        specialHandledTypes.add('GLITCH_JUMP');
+      } else if (ev.type === 'CHANCE_DRAWN' && isForViewer(ev.teamId)) {
+        newSpecials.push({ id: ++specialSeqRef.current, kind: 'chance', cardId: ev.cardId });
+        specialHandledTypes.add('CHANCE_DRAWN');
+      } else if (ev.type === 'TWIST_RECEIVED' && isForViewer(ev.teamId)) {
+        newSpecials.push({ id: ++specialSeqRef.current, kind: 'client_twist', twist: ev.twist });
+        specialHandledTypes.add('TWIST_RECEIVED');
+      } else if (ev.type === 'MYSTERY_RESULT' && isForViewer(ev.teamId)) {
+        newSpecials.push({ id: ++specialSeqRef.current, kind: 'mystery_result', mystery: ev.mystery, detail: ev.detail });
+        specialHandledTypes.add('MYSTERY_RESULT');
+      } else if (ev.type === 'CASH_CHANGED' && ev.reason === 'tax_audit' && isForViewer(ev.teamId)) {
+        newSpecials.push({ id: ++specialSeqRef.current, kind: 'tax_audit', amount: Math.abs(ev.delta) });
+        specialHandledTypes.add('CASH_CHANGED');
+      }
+    }
+
+    // Filter out events whose choreographed overlay already owns their sound sequence.
+    const audioEvents = specialHandledTypes.size > 0
+      ? fresh.filter((ev) => !(ev.type !== 'CASH_CHANGED' && specialHandledTypes.has(ev.type)) && !(ev.type === 'CASH_CHANGED' && ev.reason === 'tax_audit' && specialHandledTypes.has('CASH_CHANGED')))
+      : fresh;
+
+    const rolled = fresh.find((e) => e.type === 'DICE_ROLLED');
+    if (rolled && rolled.type === 'DICE_ROLLED') {
+      setDiceRolling(true);
+      setRollSeq((n) => n + 1);
+      // Announce doubles right after the 2.2s dice settle.
+      if (
+        rolled.dice[0] === rolled.dice[1] &&
+        (role === 'spectator' || (role === 'team' && rolled.teamId === myTeamId))
+      ) {
+        if (doublesTimerRef.current !== null) window.clearTimeout(doublesTimerRef.current);
+        doublesTimerRef.current = window.setTimeout(() => {
+          doublesTimerRef.current = null;
+          playDoubles();
+        }, 2250);
+      }
+      // Split roll batch: play immediate cues now, hold landing cues & special overlays until pawn arrives.
+      const allCues = collectEventCues(audioEvents, role, myTeamId);
+      const immediate = allCues.filter((c) => !LANDING_CUES.has(c));
+      const landing = allCues.filter((c) => LANDING_CUES.has(c));
+      if (immediate.length > 0) playCueSequence(immediate);
+      if (landing.length > 0) {
+        const merged = new Set<CueName>([...pendingLandingCuesRef.current, ...landing]);
+        pendingLandingCuesRef.current = [...merged].slice(0, 2);
+      }
+      if (newSpecials.length > 0) {
+        pendingSpecialRef.current.push(...newSpecials);
+      }
+    } else {
+      playCueSequence(collectEventCues(audioEvents, role, myTeamId));
+      if (newSpecials.length > 0) {
+        if (interactionBlocked) pendingSpecialRef.current.push(...newSpecials);
+        else setSpecialQueue((prev) => [...prev, ...newSpecials]);
+      }
+    }
     const answered = fresh.find((e) => e.type === 'ANSWERED');
     if (answered && answered.type === 'ANSWERED' && (role === 'spectator' || answered.teamId === myTeamId)) {
       const who = answered.teamId === myTeamId ? '' : `${nameOf(view, answered.teamId)}: `;
@@ -422,6 +526,7 @@ export function App(): JSX.Element {
       if (!me) return;
       if ((canRoll || canRollAgain) && !actionBusy) {
         event.preventDefault();
+        playDicePickup();
         void runAction({ type: 'ROLL', teamId: me.id });
       } else if (canEndTurn && !actionBusy) {
         event.preventDefault();
@@ -513,7 +618,7 @@ export function App(): JSX.Element {
         <nav className="nav-rail" aria-label="Main">
           <div className="nav-identity" title={myTeamRow ? myTeamRow.name : `Viewing as ${role}`}>
             {myTeamRow ? (
-              <span className="team-badge" style={{ background: teamColour(myTeamRow.order, myTeamRow.id) }}>
+              <span className="team-badge" style={{ background: teamColour(myTeamRow.order, myTeamRow.id, myTeamRow.colour) }}>
                 {teamInitials(myTeamRow.name)}
               </span>
             ) : (
@@ -604,7 +709,7 @@ export function App(): JSX.Element {
         selectedColour={myColour}
         highlightedTeamId={highlightedTeamId}
       >
-        <div className="board-print" aria-hidden="true">
+        <div className={`board-print${toast ? ' is-dimmed' : ''}`} aria-hidden="true">
           <div>TECH <em>MONOPOLY</em></div>
           <span>Campus Event Hub</span>
         </div>
@@ -651,7 +756,7 @@ export function App(): JSX.Element {
             const total = isAuction ? PHASE_SECONDS.auction : TURN_BUDGET_SECONDS;
             const s = Math.max(0, Math.ceil((deadline - effectiveNow) / 1000));
             const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - effectiveNow) / (total * 1000))) : 0;
-            const activeColour = activeTeam ? teamColour(activeTeam.order, activeTeam.id) : 'var(--accent)';
+            const activeColour = activeTeam ? teamColour(activeTeam.order, activeTeam.id, activeTeam.colour) : 'var(--accent)';
             return (
               <div className={`table-status${myTurn ? ' mine' : ''}`} aria-live="polite">
                 {activeTeam && (
@@ -736,9 +841,9 @@ export function App(): JSX.Element {
           const takenColours = new Set(
             view.teams
               .filter((t) => t.id !== me.id && t.status !== 'removed')
-              .map((t) => teamColour(t.order, t.id)),
+              .map((t) => teamColour(t.order, t.id, t.colour)),
           );
-          const current = myColour ?? (myTeamRow ? teamColour(myTeamRow.order, me.id) : APPEARANCE_PALETTE[0]);
+          const current = myColour ?? (myTeamRow ? teamColour(myTeamRow.order, me.id, myTeamRow.colour) : APPEARANCE_PALETTE[0]);
           const isTaken = takenColours.has(current);
           return (
             <div className="appearance-box">
@@ -823,7 +928,10 @@ export function App(): JSX.Element {
                     type="button"
                     className={`action${rollReady ? ' ready' : ''}`}
                     disabled={!rollReady}
-                    onClick={() => void runAction({ type: 'ROLL', teamId: me.id })}
+                    onClick={() => {
+                      playDicePickup();
+                      void runAction({ type: 'ROLL', teamId: me.id });
+                    }}
                   >
                     <NavIcon name="dice" />
                     {canRollAgain ? 'Roll again' : 'Roll dice'}
@@ -885,14 +993,23 @@ export function App(): JSX.Element {
         role={role}
       />
 
-      {!interactionBlocked && (
-        <ActiveModal
-          view={view}
-          now={effectiveNow}
-          lastAnswer={answerFeedback}
-          onOpenManage={() => setShowManage(true)}
-          onOpenTrade={() => setShowComposer(true)}
+      {!interactionBlocked && specialQueue[0] ? (
+        <SpecialEventOverlay
+          key={specialQueue[0].id}
+          item={specialQueue[0]}
+          liveMission={view.me?.mission ?? null}
+          onDone={() => setSpecialQueue((prev) => prev.slice(1))}
         />
+      ) : (
+        !interactionBlocked && (
+          <ActiveModal
+            view={view}
+            now={effectiveNow}
+            lastAnswer={answerFeedback}
+            onOpenManage={() => setShowManage(true)}
+            onOpenTrade={() => setShowComposer(true)}
+          />
+        )
       )}
       {showManage && (
         <ManageModal

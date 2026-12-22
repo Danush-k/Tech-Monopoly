@@ -126,7 +126,7 @@ export function PropertyCard({
 
       {owner && (
         <div className="deed-owner">
-          <i style={{ background: teamColour(owner.order, owner.id) }} />
+          <i style={{ background: teamColour(owner.order, owner.id, owner.colour) }} />
           Owned by {nameOf(view, owner.id)}
           {property?.mortgaged ? ' · mortgaged' : ''}
           {level > 0 ? ` · ${upgradeTierName(level)}` : ''}
@@ -149,7 +149,7 @@ export function PropertyCard({
                   >
                     <i
                       className="trail-dot"
-                      style={{ background: t ? teamColour(t.order, t.id) : '#64748b' }}
+                      style={{ background: t ? teamColour(t.order, t.id, t.colour) : '#64748b' }}
                     />
                     <span>{t ? teamInitials(t.name) : h.teamId}</span>
                   </span>

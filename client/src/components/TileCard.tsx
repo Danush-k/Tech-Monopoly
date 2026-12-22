@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   PASS_START_BONUS,
   UPGRADE_MAX_LEVEL,
@@ -19,8 +19,12 @@ import { PropertyCard } from './PropertyCard.js';
 
 export interface TilePopoverAnchor {
   style: React.CSSProperties;
-  caretSide: 'top' | 'bottom' | 'left' | 'right';
+  caretSide: 'top' | 'bottom' | 'left' | 'right' | 'tl' | 'tr' | 'br' | 'bl';
   caretPos: number;
+  /** Exact px offset from the top edge of the card (used for top-edge side tiles like Fake Booking Check). */
+  caretOffsetPx?: number;
+  /** Exact px offset from the bottom edge of the card (used for bottom-edge side tiles). */
+  caretOffsetFromBottomPx?: number;
 }
 
 /** The anchored property info popover shown when a tile is clicked. */
@@ -114,10 +118,35 @@ export function TileCard({
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [onClose]);
 
-  const caretStyle: React.CSSProperties =
-    anchor.caretSide === 'top' || anchor.caretSide === 'bottom'
+  const isCornerCaret =
+    anchor.caretSide === 'tl' ||
+    anchor.caretSide === 'tr' ||
+    anchor.caretSide === 'br' ||
+    anchor.caretSide === 'bl';
+
+  const [measuredH, setMeasuredH] = useState(0);
+  useLayoutEffect(() => {
+    setMeasuredH(cardRef.current?.offsetHeight ?? 0);
+  }, [index, anchor.caretSide, anchor.caretOffsetPx, anchor.caretOffsetFromBottomPx]);
+
+  const caretStyle: React.CSSProperties = isCornerCaret
+    ? {}
+    : anchor.caretSide === 'top' || anchor.caretSide === 'bottom'
       ? { left: `calc(50% + ${anchor.caretPos}px)` }
-      : { top: `calc(50% + ${anchor.caretPos}px)` };
+      : anchor.caretOffsetPx !== undefined
+        ? {
+            top: Math.max(24, measuredH > 0 ? Math.min(measuredH - 24, anchor.caretOffsetPx) : anchor.caretOffsetPx),
+          }
+        : anchor.caretOffsetFromBottomPx !== undefined
+          ? {
+              top: Math.max(
+                24,
+                measuredH > 0
+                  ? Math.min(measuredH - 24, measuredH - anchor.caretOffsetFromBottomPx)
+                  : 200,
+              ),
+            }
+          : { top: `calc(50% + ${anchor.caretPos}px)` };
 
   const specialKind = tile.kind === 'corner' ? tile.corner : tile.kind === 'mystery' ? tile.mystery : '';
 

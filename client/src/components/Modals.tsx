@@ -11,9 +11,12 @@ import { DOCK_HOME, anchoredBox, clampDockOffset, isDockHome, type Box, type Off
 import { send } from '../socket.js';
 import {
   playAuctionTick,
+  playBlackMarketSlide,
   playCoinBid,
+  playDebugJailDrop,
   playError,
-  playMystery,
+  playHackerAlert,
+  playMysteryBoxLand,
   playPowerCard,
   playTimeUp,
   playUiClick,
@@ -99,6 +102,7 @@ function TurnDock({
   resetKey,
   showTimer = true,
   movable = false,
+  skin,
   children,
 }: {
   label: string;
@@ -110,6 +114,8 @@ function TurnDock({
   showTimer?: boolean;
   /** Lets the player drag the dock by its title bar. */
   movable?: boolean;
+  /** Recolours the dock for the Hacker Attack and Debug Jail penalty questions. */
+  skin?: 'hacker' | 'jail';
   /** Changing this opens a folded dock again (a new question, a new tile). */
   resetKey: string | number | null;
   children: React.ReactNode;
@@ -210,7 +216,7 @@ function TurnDock({
   return (
     <aside
       ref={dockRef}
-      className={`turn-dock turn-dock-${tone}${folded ? ' folded' : ''}${showTimer && left <= 10 ? ' urgent' : ''}${dragging ? ' dragging' : ''}`}
+      className={`turn-dock turn-dock-${tone}${skin ? ` turn-dock-skin-${skin}` : ''}${folded ? ' folded' : ''}${showTimer && left <= 10 ? ' urgent' : ''}${dragging ? ' dragging' : ''}`}
       role="region"
       aria-label={label}
       aria-live="polite"
@@ -433,6 +439,19 @@ function QuestionModal({
     setPicked(null);
   }, [question?.id]);
 
+  // Fast atmospheric cue for Hacker Attack / Debug Jail penalty questions.
+  const activeKind = heldResult ? heldResult.resolveKind : (turn?.resolveKind ?? null);
+  const activeIdx = heldResult ? heldResult.resolveIndex : (turn?.resolveIndex ?? null);
+  useEffect(() => {
+    if (heldResult || activeKind !== 'penalty_question' || activeIdx === null) return;
+    const t = tileAt(activeIdx);
+    if (t.kind === 'mystery' && t.mystery === 'hacker_attack') {
+      playHackerAlert();
+    } else if (t.kind === 'corner' && t.corner === 'debug_jail') {
+      playDebugJailDrop();
+    }
+  }, [question?.id, activeKind, activeIdx, heldResult]);
+
   const submitAnswer = async (idx: number): Promise<void> => {
     if (!me || picked !== null || heldResult) return;
     playUiClick();
@@ -464,6 +483,15 @@ function QuestionModal({
   const total = resolveKind === 'buy_question' ? PHASE_SECONDS.buyQuestion : PHASE_SECONDS.duelQuestion;
 
   const deadline = turn?.deadline ?? now;
+  const resolveTile = resolveIndex !== null ? tileAt(resolveIndex) : null;
+  const isHackerPenalty =
+    resolveKind === 'penalty_question' &&
+    resolveTile?.kind === 'mystery' &&
+    resolveTile.mystery === 'hacker_attack';
+  const isJailPenalty =
+    resolveKind === 'penalty_question' &&
+    resolveTile?.kind === 'corner' &&
+    resolveTile.corner === 'debug_jail';
 
   return (
     <TurnDock
@@ -474,11 +502,44 @@ function QuestionModal({
       resetKey={question.id}
       showTimer={!heldResult}
       movable
+      skin={isHackerPenalty ? 'hacker' : isJailPenalty ? 'jail' : undefined}
     >
-      {resolveKind === 'buy_question' && resolveIndex !== null && (
-        <PropertyCard view={view} index={resolveIndex} compact />
+      {isHackerPenalty ? (
+        <div className="property-modal-head">
+          <span className="property-modal-icon" aria-hidden="true">
+            <span className="se-modal-icon-slam">
+              <MysteryLogo mystery="hacker_attack" />
+            </span>
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span className="pill" style={{ background: 'rgba(239, 68, 68, 0.2)', color: '#fca5a5' }}>
+              SECURITY BREACH · TILE 25
+            </span>
+            <h3 className="turn-dock-title">{titleFor(resolveKind, view, resolveIndex)}</h3>
+          </div>
+        </div>
+      ) : isJailPenalty ? (
+        <div className="property-modal-head">
+          <span className="property-modal-icon" aria-hidden="true">
+            <span className="se-modal-icon-anim">
+              <CornerLogo corner="debug_jail" />
+            </span>
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span className="pill" style={{ background: 'rgba(148, 163, 184, 0.18)', color: '#cbd5e1' }}>
+              CORNER PENALTY · TILE 10
+            </span>
+            <h3 className="turn-dock-title">{titleFor(resolveKind, view, resolveIndex)}</h3>
+          </div>
+        </div>
+      ) : (
+        <>
+          {resolveKind === 'buy_question' && resolveIndex !== null && (
+            <PropertyCard view={view} index={resolveIndex} compact />
+          )}
+          <h3 className="turn-dock-title">{titleFor(resolveKind, view, resolveIndex)}</h3>
+        </>
       )}
-      <h3 className="turn-dock-title">{titleFor(resolveKind, view, resolveIndex)}</h3>
       <p className="turn-dock-question">{question.text}</p>
       <div className="options">
         {question.options.map((option, position) => {
@@ -686,7 +747,7 @@ function RentModal({ view, now }: ModalProps): JSX.Element | null {
   if (!me || !turn || !component) return null;
   const ownerId = view.properties[component.index]?.ownerId;
   const ownerTeam = ownerId ? view.teams.find((t) => t.id === ownerId) : undefined;
-  const ownerColour = ownerTeam ? teamColour(ownerTeam.order, ownerTeam.id) : 'var(--accent)';
+  const ownerColour = ownerTeam ? teamColour(ownerTeam.order, ownerTeam.id, ownerTeam.colour) : 'var(--accent)';
   const amount = turn.rentAmount ?? component.rent;
 
   return (
@@ -769,7 +830,7 @@ function AuctionModal({ view, now }: ModalProps): JSX.Element | null {
   const leaderTeam = auction.highestBidderId
     ? view.teams.find((t) => t.id === auction.highestBidderId)
     : undefined;
-  const leaderColour = leaderTeam ? teamColour(leaderTeam.order, leaderTeam.id) : 'var(--accent)';
+  const leaderColour = leaderTeam ? teamColour(leaderTeam.order, leaderTeam.id, leaderTeam.colour) : 'var(--accent)';
   const isLeader = auction.highestBidderId === me.id;
 
   const placeBid = async (target: number): Promise<void> => {
@@ -892,27 +953,30 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
   const mysteryIndex = turn?.resolveIndex ?? null;
+  const tile = mysteryIndex !== null ? tileAt(mysteryIndex) : null;
 
   useEffect(() => {
-    if (mysteryIndex !== null) playMystery();
+    if (!me || !turn || mysteryIndex === null) return;
+    playMysteryBoxLand();
   }, [mysteryIndex]);
 
-  if (!me || !turn || turn.resolveIndex === null) return null;
-  const tile = tileAt(turn.resolveIndex);
+  if (!me || !turn || mysteryIndex === null || !tile) return null;
   const mysteryKind = tile.kind === 'mystery' ? tile.mystery : 'mystery_box';
   const cost = MYSTERY_BOX_COST;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
 
   return (
     <div className="backdrop">
-      <div className="modal property-modal">
+      <div className="modal property-modal se-modal-box">
         <div className="property-modal-head">
           <span className="property-modal-icon" aria-hidden="true">
-            <MysteryLogo mystery={mysteryKind} />
+            <span className="se-modal-icon-shake">
+              <MysteryLogo mystery={mysteryKind} />
+            </span>
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <span className="pill" style={{ background: 'rgba(226, 200, 140, 0.14)', color: 'var(--accent)' }}>
-              SPECIAL TILE
+            <span className="pill" style={{ background: 'rgba(245, 198, 86, 0.18)', color: 'var(--accent)' }}>
+              SPECIAL TILE · TILE 12
             </span>
             <h3 style={{ marginTop: 4 }}>Mystery Box</h3>
           </div>
@@ -1085,10 +1149,12 @@ function HackathonModal({ view, now }: ModalProps): JSX.Element | null {
 
   return (
     <div className="backdrop" onClick={canDismiss ? () => setMinimized(true) : undefined}>
-      <div className="modal property-modal" onClick={(event) => event.stopPropagation()}>
+      <div className="modal property-modal se-modal-hackathon" onClick={(event) => event.stopPropagation()}>
         <div className="property-modal-head">
           <span className="property-modal-icon" aria-hidden="true">
-            <CornerLogo corner="hackathon" />
+            <span className="se-modal-icon-anim">
+              <CornerLogo corner="hackathon" />
+            </span>
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <span className="pill" style={{ background: 'rgba(56, 189, 248, 0.16)', color: '#38bdf8' }}>

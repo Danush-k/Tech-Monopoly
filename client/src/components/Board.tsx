@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BOARD,
   BOARD_SIZE,
@@ -120,6 +120,10 @@ function computeRestOffset(
 ): { dx: number; dy: number; edge: 'corner' | 'top' | 'right' | 'bottom' | 'left' } {
   const edge = edgeOf(row, col);
   if (edge === 'corner') {
+    // Debug Jail (top-right) label sits along the bottom; park the pin in the open top-left quadrant.
+    if (row === 1 && col === 11) {
+      return { dx: -w * 0.31, dy: -h * 0.28, edge };
+    }
     const dx = col === 1 ? w * 0.27 : -w * 0.27;
     const dy = row === 1 ? h * 0.27 : -h * 0.27;
     return { dx, dy, edge };
@@ -194,6 +198,7 @@ export const Board = memo(function Board({
     prevDiceKeyRef.current = currentDiceKey;
   }
   const prevOwnersRef = useRef<Record<number, string | null>>({});
+  const mountedAtRef = useRef<number>(Date.now());
   const [landedTile, setLandedTile] = useState<number | null>(null);
   const [newlyPurchasedTile, setNewlyPurchasedTile] = useState<number | null>(null);
   const [activeMovingTiles, setActiveMovingTiles] = useState<Record<string, number>>({});
@@ -202,6 +207,8 @@ export const Board = memo(function Board({
     () => view.teams.filter((t) => t.status !== 'removed'),
     [view.teams],
   );
+  const activeTeamsRef = useRef(activeTeams);
+  activeTeamsRef.current = activeTeams;
   const highlightedTeam = highlightedTeamId
     ? activeTeams.find((t) => t.id === highlightedTeamId)
     : undefined;
@@ -209,15 +216,53 @@ export const Board = memo(function Board({
     ? (activeMovingTiles[highlightedTeam.id] ?? highlightedTeam.position)
     : null;
   const locatedColour = highlightedTeam
-    ? teamColour(highlightedTeam.order, highlightedTeam.id)
+    ? teamColour(highlightedTeam.order, highlightedTeam.id, highlightedTeam.colour)
     : undefined;
   const posKey = activeTeams.map((t) => `${t.id}:${t.position}`).join('|');
   const edgePinsInside = view.room.settings.edgePinsInside !== false;
   const edgePinsInsideRef = useRef(edgePinsInside);
   edgePinsInsideRef.current = edgePinsInside;
 
-  // Measure actual tile centers and resting docks (inner perimeter for edges when enabled) from the DOM.
-  useEffect(() => {
+  // Measure tile centers and snap tokens directly to their resting docks before first paint
+  // so reloading or opening the game never flashes at (0,0) or slowly hops into place.
+  useLayoutEffect(() => {
+    const placeTokensImmediately = (): void => {
+      const centers = tileCentersRef.current;
+      if (centers.length !== BOARD_SIZE) return;
+      const teamsNow = activeTeamsRef.current;
+      const byTile = new Map<number, string[]>();
+      for (const team of teamsNow) {
+        const m = motionRef.current[team.id];
+        const tile = m ? (m.hop ? m.hop.to : m.settledPos) : team.position;
+        const list = byTile.get(tile);
+        if (list) list.push(team.id);
+        else byTile.set(tile, [team.id]);
+      }
+      for (const team of teamsNow) {
+        const m = motionRef.current[team.id];
+        if (m?.hop) continue;
+        const pos = m ? m.settledPos : team.position;
+        const c = centers[pos];
+        if (!c) continue;
+        const group = byTile.get(pos) ?? [team.id];
+        const [ox, oy] = slotOffset(group.indexOf(team.id), group.length, c.edge, edgePinsInside);
+        const x = c.restX + ox;
+        const y = c.restY + oy;
+        const pieceEl = pieceRefs.current[team.id];
+        if (pieceEl) {
+          pieceEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          const nextAttr = edgePinsInside && c.edge !== 'corner' ? c.edge : '';
+          if (nextAttr) pieceEl.dataset.pointer = nextAttr;
+          else delete pieceEl.dataset.pointer;
+        }
+        const shadowEl = shadowRefs.current[team.id];
+        if (shadowEl) {
+          shadowEl.style.transform = `translate3d(${x.toFixed(1)}px, ${(y + 10).toFixed(1)}px, 0) translate(-50%, -50%)`;
+          shadowEl.style.opacity = '0.48';
+        }
+      }
+    };
+
     const measure = (): void => {
       const anchors: TileAnchor[] = [];
       for (let i = 0; i < BOARD_SIZE; i++) {
@@ -237,6 +282,7 @@ export const Board = memo(function Board({
         }
       }
       tileCentersRef.current = anchors;
+      placeTokensImmediately();
     };
     measure();
     const boardEl = boardRef.current;
@@ -249,10 +295,17 @@ export const Board = memo(function Board({
   // Enqueue sequential tile-by-tile hops whenever a team's authoritative position changes.
   useEffect(() => {
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const hydrating = Date.now() - mountedAtRef.current < 350;
     for (const team of activeTeams) {
       const existing = motionRef.current[team.id];
-      if (!existing) {
-        motionRef.current[team.id] = { settledPos: team.position, queue: [], hop: null };
+      if (!existing || hydrating) {
+        motionRef.current[team.id] = {
+          settledPos: team.position,
+          queue: [],
+          hop: null,
+          stepFromRest: true,
+          nextHopAt: 0,
+        };
         continue;
       }
       const lastPlanned = existing.queue.length > 0
@@ -488,7 +541,7 @@ export const Board = memo(function Board({
                   pieceRefs.current[team.id] = el;
                 }}
                 className={`board-piece${view.turn?.teamId === team.id ? ' active-turn' : ''}${highlightedTeamId === team.id ? ' located' : ''}`}
-                style={{ '--piece-color': teamColour(team.order, team.id) } as React.CSSProperties}
+                style={{ '--piece-color': teamColour(team.order, team.id, team.colour) } as React.CSSProperties}
                 title={team.name}
               >
                 <svg className="piece-pin-svg" viewBox="0 0 36 44" aria-hidden="true">
@@ -502,7 +555,7 @@ export const Board = memo(function Board({
                   <path
                     className="pin-body"
                     d="M18 2 C27.2 2 34 8.8 34 17.5 C34 26.2 25.4 33.8 18 41.5 C10.6 33.8 2 26.2 2 17.5 C2 8.8 8.8 2 18 2 Z"
-                    style={{ fill: teamColour(team.order, team.id) }}
+                    style={{ fill: teamColour(team.order, team.id, team.colour) }}
                   />
                   <path
                     className="pin-gloss"
@@ -517,7 +570,13 @@ export const Board = memo(function Board({
           ))}
         </div>
         {selectedTile !== null && onCloseTile && (() => {
-          const anchor = computePopoverAnchor(selectedTile, tileRefs.current[selectedTile] ?? null, boardRef.current);
+          const anchor = computePopoverAnchor(
+            selectedTile,
+            tileRefs.current[selectedTile] ?? null,
+            boardRef.current,
+            tileRefs.current[0] ?? null,
+            tileRefs.current[20] ?? null,
+          );
           return anchor ? (
             <TileCard view={view} index={selectedTile} anchor={anchor} onClose={onCloseTile} />
           ) : null;
@@ -535,46 +594,127 @@ function computePopoverAnchor(
   index: number,
   tileEl: HTMLButtonElement | null,
   boardEl: HTMLDivElement | null,
+  topLeftCorner: HTMLButtonElement | null,
+  bottomRightCorner: HTMLButtonElement | null,
 ): TilePopoverAnchor | null {
   if (!tileEl || !boardEl) return null;
   const bw = boardEl.clientWidth;
   const bh = boardEl.clientHeight;
+  const pad = 10;
+  // Measure the exact inner perimeter inside the four rows of board tiles.
+  const innerLeft = topLeftCorner ? topLeftCorner.offsetLeft + topLeftCorner.offsetWidth + pad : pad;
+  const innerTop = topLeftCorner ? topLeftCorner.offsetTop + topLeftCorner.offsetHeight + pad : pad;
+  const innerRight = bottomRightCorner ? bottomRightCorner.offsetLeft - pad : bw - pad;
+  const innerBottom = bottomRightCorner ? bottomRightCorner.offsetTop - pad : bh - pad;
+
+  const innerW = Math.max(240, innerRight - innerLeft);
+  const innerH = Math.max(260, innerBottom - innerTop);
+  const halfCard = Math.min(114, innerW / 2);
+  const halfTall = Math.min(165, innerH / 2);
+  const maxCardH = Math.max(220, innerBottom - innerTop);
+
   const cx = tileEl.offsetLeft + tileEl.offsetWidth / 2;
   const cy = tileEl.offsetTop + tileEl.offsetHeight / 2;
   const { row, col } = gridPosition(index);
-  const halfCard = 152;
-  // The property card is taller than it is wide; keep all of it on the board.
-  const halfTall = Math.min(215, bh / 2);
+  const edge = edgeOf(row, col);
+
+  // Corner tiles tuck strictly inside their matching inner corner with a 45° corner caret.
+  if (edge === 'corner') {
+    if (row === 1 && col === 1) {
+      return {
+        style: { left: innerLeft + 4, top: innerTop + 4, maxHeight: maxCardH, transform: 'none' },
+        caretSide: 'tl',
+        caretPos: 0,
+      };
+    }
+    if (row === 1 && col === 11) {
+      return {
+        style: { left: innerRight - 4, top: innerTop + 4, maxHeight: maxCardH, transform: 'translate(-100%, 0)' },
+        caretSide: 'tr',
+        caretPos: 0,
+      };
+    }
+    if (row === 11 && col === 11) {
+      return {
+        style: { left: innerRight - 4, top: innerBottom - 4, maxHeight: maxCardH, transform: 'translate(-100%, -100%)' },
+        caretSide: 'br',
+        caretPos: 0,
+      };
+    }
+    return {
+      style: { left: innerLeft + 4, top: innerBottom - 4, maxHeight: maxCardH, transform: 'translate(0, -100%)' },
+      caretSide: 'bl',
+      caretPos: 0,
+    };
+  }
 
   if (row === 1) {
-    const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
+    const x = clamp(cx, innerLeft + halfCard, innerRight - halfCard);
     return {
-      style: { left: x, top: tileEl.offsetTop + tileEl.offsetHeight + 10, transform: 'translate(-50%, 0)' },
+      style: { left: x, top: innerTop, maxHeight: maxCardH, transform: 'translate(-50%, 0)' },
       caretSide: 'top',
-      caretPos: clamp(cx - x, -110, 110),
+      caretPos: clamp(cx - x, -(halfCard - 24), halfCard - 24),
     };
   }
   if (row === 11) {
-    const x = clamp(cx, halfCard, Math.max(halfCard, bw - halfCard));
+    const x = clamp(cx, innerLeft + halfCard, innerRight - halfCard);
     return {
-      style: { left: x, top: tileEl.offsetTop - 10, transform: 'translate(-50%, -100%)' },
+      style: { left: x, top: innerBottom, maxHeight: maxCardH, transform: 'translate(-50%, -100%)' },
       caretSide: 'bottom',
-      caretPos: clamp(cx - x, -110, 110),
+      caretPos: clamp(cx - x, -(halfCard - 24), halfCard - 24),
     };
   }
   if (col === 1) {
-    const y = clamp(cy, halfTall, Math.max(halfTall, bh - halfTall));
+    // Flush to innerTop/innerBottom near corners so the card sits directly beside its tile.
+    if (row === 2) {
+      const top = innerTop;
+      const caretY = clamp(cy - top, 24, 220);
+      return {
+        style: { left: innerLeft, top, maxHeight: maxCardH, transform: 'none' },
+        caretSide: 'left',
+        caretPos: caretY - 9999, // sentinel replaced dynamically by exact offsetTop via data-caret-px
+        caretOffsetPx: cy - top,
+      };
+    }
+    if (row === 10) {
+      const bottom = innerBottom;
+      return {
+        style: { left: innerLeft, top: bottom, maxHeight: maxCardH, transform: 'translate(0, -100%)' },
+        caretSide: 'left',
+        caretPos: 0,
+        caretOffsetFromBottomPx: bottom - cy,
+      };
+    }
+    const y = clamp(cy, innerTop + halfTall, innerBottom - halfTall);
     return {
-      style: { left: tileEl.offsetLeft + tileEl.offsetWidth + 10, top: y, transform: 'translate(0, -50%)' },
+      style: { left: innerLeft, top: y, maxHeight: maxCardH, transform: 'translate(0, -50%)' },
       caretSide: 'left',
-      caretPos: clamp(cy - y, -180, 180),
+      caretPos: 0,
     };
   }
-  const y = clamp(cy, halfTall, Math.max(halfTall, bh - halfTall));
+  if (row === 2) {
+    const top = innerTop;
+    return {
+      style: { left: innerRight, top, maxHeight: maxCardH, transform: 'translate(-100%, 0)' },
+      caretSide: 'right',
+      caretPos: 0,
+      caretOffsetPx: cy - top,
+    };
+  }
+  if (row === 10) {
+    const bottom = innerBottom;
+    return {
+      style: { left: innerRight, top: bottom, maxHeight: maxCardH, transform: 'translate(-100%, -100%)' },
+      caretSide: 'right',
+      caretPos: 0,
+      caretOffsetFromBottomPx: bottom - cy,
+    };
+  }
+  const y = clamp(cy, innerTop + halfTall, innerBottom - halfTall);
   return {
-    style: { left: tileEl.offsetLeft - 10, top: y, transform: 'translate(-100%, -50%)' },
+    style: { left: innerRight, top: y, maxHeight: maxCardH, transform: 'translate(-100%, -50%)' },
     caretSide: 'right',
-    caretPos: clamp(cy - y, -180, 180),
+    caretPos: 0,
   };
 }
 
@@ -642,7 +782,7 @@ function TileCell({
   const level = upgrades && isComponent ? (property?.level ?? 0) : 0;
   if (level > 0) classes.push('upgraded', `lvl-${level}`);
 
-  const ownerColour = owner ? teamColour(owner.order, owner.id) : undefined;
+  const ownerColour = owner ? teamColour(owner.order, owner.id, owner.colour) : undefined;
   const maxHolders = effectiveMaxHolders(view.room.settings);
   const holdersUsed = property?.holdersUsed ?? 0;
   const tradeMaxed = isComponent && holdersUsed >= maxHolders;

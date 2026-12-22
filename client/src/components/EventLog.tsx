@@ -111,7 +111,7 @@ export function EventLog({ log, view }: { log: GameEvent[]; view: ClientView }):
               {team && (
                 <span
                   className="log-badge"
-                  style={{ background: teamColour(team.order, team.id) }}
+                  style={{ background: teamColour(team.order, team.id, team.colour) }}
                 >
                   {teamInitials(team.name)}
                 </span>

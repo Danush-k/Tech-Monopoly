@@ -224,7 +224,7 @@ export function Projector({
                 className={`proj-team${turn?.teamId === team.id ? ' on-turn' : ''}${team.status === 'bankrupt' ? ' bankrupt' : ''}`}
               >
                 <span className="proj-rank">{i + 1}</span>
-                <span className="team-badge proj-badge" style={{ background: teamColour(team.order, team.id) }}>
+                <span className="team-badge proj-badge" style={{ background: teamColour(team.order, team.id, team.colour) }}>
                   {teamInitials(team.name)}
                 </span>
                 <span className="proj-team-name">
@@ -266,7 +266,7 @@ function TurnCard({ view, now }: { view: ClientView; now: number }): JSX.Element
   const turn = view.turn;
   if (!turn) return null;
   const team = view.teams.find((t) => t.id === turn.teamId);
-  const colour = team ? teamColour(team.order, team.id) : 'var(--accent)';
+  const colour = team ? teamColour(team.order, team.id, team.colour) : 'var(--accent)';
   return (
     <div className="proj-turn" style={{ borderColor: colour }}>
       {team && (

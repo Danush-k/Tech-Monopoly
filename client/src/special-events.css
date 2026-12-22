@@ -1,0 +1,1570 @@
+/* ---------------------------------------------------------------------------
+ * Special Board Component Hero Showcase Experiences
+ * Cohesive obsidian-violet, mahogany-gold, cream-parchment & slate palette.
+ * Animates only transform, opacity & clip-path for silky 60fps delivery.
+ * ------------------------------------------------------------------------- */
+
+.special-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  background: rgba(10, 8, 14, 0.76);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  animation: se-backdrop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.special-backdrop.is-exiting {
+  animation: se-backdrop-out 0.24s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.special-backdrop.is-mission {
+  background: radial-gradient(circle at 50% 42%, rgba(44, 20, 68, 0.86) 0%, rgba(10, 7, 15, 0.92) 72%);
+}
+
+.special-backdrop.is-treasure {
+  background: radial-gradient(circle at 50% 38%, rgba(56, 36, 16, 0.84) 0%, rgba(12, 9, 12, 0.9) 72%);
+}
+
+.special-backdrop.is-glitch {
+  background: radial-gradient(circle at 50% 42%, rgba(14, 28, 42, 0.86) 0%, rgba(6, 9, 14, 0.92) 74%);
+}
+
+.special-backdrop.is-noir {
+  background: radial-gradient(circle at 50% 40%, rgba(28, 32, 42, 0.88) 0%, rgba(6, 7, 10, 0.95) 72%);
+}
+
+.special-scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.022) 0px,
+    rgba(255, 255, 255, 0.022) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  animation: se-scanline-fade 1.3s ease-out forwards;
+}
+
+@keyframes se-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes se-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes se-scanline-fade {
+  0% { opacity: 1; }
+  65% { opacity: 0.5; }
+  100% { opacity: 0.18; }
+}
+
+.special-card {
+  position: relative;
+  width: min(444px, 100%);
+  border-radius: 18px;
+  padding: 24px 26px 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 34px 86px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  text-align: center;
+  transform-origin: 50% 60%;
+  animation: se-card-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.special-backdrop.is-exiting .special-card,
+.special-backdrop.is-exiting .se-mission-stage,
+.special-backdrop.is-exiting .se-chance-wrap {
+  animation: se-card-out 0.24s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes se-card-in {
+  from { opacity: 0; transform: translateY(20px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes se-card-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(12px) scale(0.97); }
+}
+
+.se-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.se-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+}
+
+.se-sub {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.48;
+  opacity: 0.84;
+}
+
+.se-actions {
+  margin-top: 20px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.se-btn {
+  min-width: 152px;
+  padding: 10px 24px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 10px;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.se-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.07);
+}
+
+.se-btn:active {
+  transform: translateY(0);
+}
+
+.se-foot {
+  margin-top: 10px;
+  font-size: 11px;
+  opacity: 0.56;
+  letter-spacing: 0.02em;
+}
+
+/* Shared Hero Medallion crest */
+.se-hero-medallion {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.se-medallion-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  opacity: 0;
+  transform: scale(0.76);
+  animation: se-ring-burst 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
+}
+
+.se-hero-medallion.twist .se-medallion-ring { border-color: rgba(56, 189, 248, 0.55); }
+.se-hero-medallion.box .se-medallion-ring { border-color: rgba(251, 191, 36, 0.55); }
+.se-hero-medallion.noir .se-medallion-ring { border-color: rgba(148, 163, 184, 0.48); }
+
+@keyframes se-ring-burst {
+  0% { opacity: 0.9; transform: scale(0.76); }
+  100% { opacity: 0; transform: scale(1.42); }
+}
+
+/* ---------------------------------------------------------------------------
+ * 1. SECRET MISSION — Crystal Ball Landing + Volumetric Smoke + Dossier
+ * ------------------------------------------------------------------------- */
+.sm-atmosphere {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sm-spotlight {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 680px;
+  height: 520px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at center, rgba(168, 85, 247, 0.22) 0%, rgba(126, 34, 206, 0.08) 42%, transparent 72%);
+  opacity: 0;
+  transition: opacity 0.65s ease;
+}
+
+.sm-atmosphere[data-stage='intro'] .sm-spotlight,
+.sm-atmosphere[data-stage='open'] .sm-spotlight,
+.sm-atmosphere[data-stage='revealed'] .sm-spotlight {
+  opacity: 1;
+}
+
+.sm-smoke-bg {
+  position: absolute;
+  top: 46%;
+  width: 480px;
+  height: 360px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(139, 92, 246, 0.14) 0%, rgba(59, 7, 100, 0.08) 46%, transparent 74%);
+  filter: blur(26px);
+  opacity: 0;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.8s ease;
+}
+
+.sm-smoke-bg-l { left: 50%; transform: translate(-78%, -50%) scale(0.9); }
+.sm-smoke-bg-r { left: 50%; transform: translate(-22%, -50%) scale(0.9); }
+
+.sm-atmosphere[data-stage='open'] .sm-smoke-bg-l,
+.sm-atmosphere[data-stage='revealed'] .sm-smoke-bg-l {
+  opacity: 0.9;
+  transform: translate(-102%, -52%) scale(1.22);
+}
+
+.sm-atmosphere[data-stage='open'] .sm-smoke-bg-r,
+.sm-atmosphere[data-stage='revealed'] .sm-smoke-bg-r {
+  opacity: 0.9;
+  transform: translate(2%, -52%) scale(1.22);
+}
+
+.se-mission-stage {
+  position: relative;
+  z-index: 2;
+  width: min(448px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Hero stage holding crystal ball + smoke plumes */
+.sm-hero-wrap {
+  position: relative;
+  width: 340px;
+  height: 158px;
+  margin-bottom: -16px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-mission-stage[data-stage='intro'] .sm-hero-wrap {
+  transform: translateY(84px) scale(1.16);
+}
+
+.se-mission-stage[data-stage='open'] .sm-hero-wrap {
+  transform: translateY(14px) scale(1.04);
+}
+
+.se-mission-stage[data-stage='revealed'] .sm-hero-wrap {
+  transform: translateY(0) scale(0.95);
+}
+
+/* Pedestal spotlight ring */
+.sm-pedestal-ring {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  width: 148px;
+  height: 30px;
+  border-radius: 50%;
+  transform: translateX(-50%) scale(0.7);
+  background: radial-gradient(ellipse at center, rgba(192, 132, 252, 0.36) 0%, rgba(126, 34, 206, 0.14) 52%, transparent 78%);
+  border: 1px solid rgba(233, 213, 255, 0.25);
+  opacity: 0;
+  transition: opacity 0.4s ease, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-mission-stage[data-stage='intro'] .sm-pedestal-ring,
+.se-mission-stage[data-stage='open'] .sm-pedestal-ring {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.se-mission-stage[data-stage='revealed'] .sm-pedestal-ring {
+  opacity: 0.45;
+  transform: translateX(-50%) scale(0.84);
+}
+
+/* Expanding horizontal smoke shock-ring triggered at landing */
+.sm-smoke-ring {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  width: 140px;
+  height: 36px;
+  border-radius: 50%;
+  transform: translateX(-50%) scale(0.45);
+  border: 8px solid rgba(216, 180, 254, 0.44);
+  box-shadow: 0 0 28px rgba(168, 85, 247, 0.55);
+  filter: blur(5px);
+  opacity: 0;
+}
+
+.se-mission-stage[data-stage='open'] .sm-smoke-ring,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-ring {
+  animation: sm-shock-ring 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes sm-shock-ring {
+  0% { opacity: 0.92; transform: translateX(-50%) scale(0.48); }
+  55% { opacity: 0.48; transform: translateX(-50%) scale(1.75); }
+  100% { opacity: 0; transform: translateX(-50%) scale(2.4); }
+}
+
+/* 8 higher-contrast silver-lavender billowing smoke plumes around the orb */
+.sm-smoke-plume {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  border-radius: 50%;
+  filter: blur(9px);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  z-index: 1;
+}
+
+.sm-smoke-plume.p1 {
+  width: 138px; height: 96px;
+  background: radial-gradient(ellipse at center, rgba(243, 232, 255, 0.66) 0%, rgba(192, 132, 252, 0.36) 46%, transparent 74%);
+  margin-left: -132px;
+}
+.sm-smoke-plume.p2 {
+  width: 142px; height: 98px;
+  background: radial-gradient(ellipse at center, rgba(237, 233, 254, 0.64) 0%, rgba(167, 139, 250, 0.36) 48%, transparent 75%);
+  margin-left: -8px;
+}
+.sm-smoke-plume.p3 {
+  width: 112px; height: 86px;
+  background: radial-gradient(ellipse at center, rgba(250, 240, 255, 0.58) 0%, rgba(192, 132, 252, 0.28) 50%, transparent 76%);
+  margin-left: -56px; bottom: 26px;
+}
+.sm-smoke-plume.p4 {
+  width: 126px; height: 88px;
+  background: radial-gradient(ellipse at center, rgba(216, 200, 242, 0.56) 0%, rgba(107, 33, 168, 0.34) 52%, transparent 76%);
+  margin-left: -156px; bottom: 6px;
+}
+.sm-smoke-plume.p5 {
+  width: 128px; height: 90px;
+  background: radial-gradient(ellipse at center, rgba(221, 214, 254, 0.58) 0%, rgba(107, 33, 168, 0.34) 52%, transparent 76%);
+  margin-left: 28px; bottom: 8px;
+}
+.sm-smoke-plume.p6 {
+  width: 96px; height: 74px;
+  background: radial-gradient(ellipse at center, rgba(245, 235, 255, 0.52) 0%, rgba(168, 85, 247, 0.24) 52%, transparent 76%);
+  margin-left: -48px; bottom: 42px;
+}
+.sm-smoke-plume.p7 {
+  width: 118px; height: 68px;
+  background: radial-gradient(ellipse at center, rgba(248, 242, 255, 0.62) 0%, rgba(196, 181, 253, 0.3) 48%, transparent 74%);
+  margin-left: -102px; bottom: 2px;
+}
+.sm-smoke-plume.p8 {
+  width: 118px; height: 68px;
+  background: radial-gradient(ellipse at center, rgba(248, 242, 255, 0.62) 0%, rgba(196, 181, 253, 0.3) 48%, transparent 74%);
+  margin-left: -16px; bottom: 2px;
+}
+
+/* Sculpted SVG curling mist trails */
+.sm-smoke-wisps {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 360px;
+  height: 180px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.se-mission-stage[data-stage='intro'] .sm-smoke-wisps {
+  opacity: 0.92;
+}
+
+.se-mission-stage[data-stage='open'] .sm-smoke-wisps {
+  opacity: 0.88;
+}
+
+.se-mission-stage[data-stage='revealed'] .sm-smoke-wisps {
+  opacity: 0.54;
+}
+
+.sm-wisp-path {
+  transform-origin: 180px 140px;
+}
+
+.se-mission-stage[data-stage='intro'] .sm-wisp-path.wl,
+.se-mission-stage[data-stage='open'] .sm-wisp-path.wl {
+  animation: sm-wisp-out-l 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.se-mission-stage[data-stage='intro'] .sm-wisp-path.wr,
+.se-mission-stage[data-stage='open'] .sm-wisp-path.wr {
+  animation: sm-wisp-out-r 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.se-mission-stage[data-stage='revealed'] .sm-wisp-path.wl {
+  animation: sm-wisp-breathe-l 4.2s ease-in-out infinite alternate;
+}
+
+.se-mission-stage[data-stage='revealed'] .sm-wisp-path.wr {
+  animation: sm-wisp-breathe-r 4.6s ease-in-out infinite alternate;
+}
+
+@keyframes sm-wisp-out-l {
+  0% { opacity: 0.25; transform: translateX(18px) scale(0.76); }
+  100% { opacity: 0.95; transform: translateX(-14px) scale(1.08); }
+}
+
+@keyframes sm-wisp-out-r {
+  0% { opacity: 0.25; transform: translateX(-18px) scale(0.76); }
+  100% { opacity: 0.95; transform: translateX(14px) scale(1.08); }
+}
+
+@keyframes sm-wisp-breathe-l {
+  from { opacity: 0.58; transform: translate(-8px, 0) scale(1.02); }
+  to { opacity: 0.32; transform: translate(-22px, -8px) scale(1.1); }
+}
+
+@keyframes sm-wisp-breathe-r {
+  from { opacity: 0.58; transform: translate(8px, 0) scale(1.02); }
+  to { opacity: 0.32; transform: translate(22px, -8px) scale(1.1); }
+}
+
+/* Foreground wisps curling across the golden pedestal base */
+.sm-smoke-front {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  width: 112px;
+  height: 40px;
+  border-radius: 50%;
+  filter: blur(7px);
+  pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(ellipse at center, rgba(248, 240, 255, 0.72) 0%, rgba(216, 180, 254, 0.3) 56%, transparent 78%);
+  opacity: 0;
+}
+
+.sm-smoke-front.sf-l { margin-left: -94px; }
+.sm-smoke-front.sf-r { margin-left: -18px; }
+
+.se-mission-stage[data-stage='intro'] .sm-smoke-front.sf-l,
+.se-mission-stage[data-stage='open'] .sm-smoke-front.sf-l {
+  animation: sm-front-l 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.se-mission-stage[data-stage='intro'] .sm-smoke-front.sf-r,
+.se-mission-stage[data-stage='open'] .sm-smoke-front.sf-r {
+  animation: sm-front-r 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.se-mission-stage[data-stage='revealed'] .sm-smoke-front.sf-l {
+  opacity: 0.42;
+  transform: translate(-18px, -2px) scale(1.06);
+}
+
+.se-mission-stage[data-stage='revealed'] .sm-smoke-front.sf-r {
+  opacity: 0.42;
+  transform: translate(18px, -2px) scale(1.06);
+}
+
+@keyframes sm-front-l {
+  0% { opacity: 0.1; transform: translate(22px, 6px) scale(0.7); }
+  55% { opacity: 0.88; transform: translate(-12px, -2px) scale(1.08); }
+  100% { opacity: 0.56; transform: translate(-34px, -6px) scale(1.22); }
+}
+
+@keyframes sm-front-r {
+  0% { opacity: 0.1; transform: translate(-22px, 6px) scale(0.7); }
+  55% { opacity: 0.88; transform: translate(12px, -2px) scale(1.08); }
+  100% { opacity: 0.56; transform: translate(34px, -6px) scale(1.22); }
+}
+
+.se-mission-stage[data-stage='intro'] .sm-smoke-plume.p1 { animation: sm-curl-l 0.8s ease-out forwards; }
+.se-mission-stage[data-stage='intro'] .sm-smoke-plume.p2 { animation: sm-curl-r 0.8s ease-out 0.04s forwards; }
+.se-mission-stage[data-stage='intro'] .sm-smoke-plume.p3 { animation: sm-curl-up 0.78s ease-out 0.06s forwards; }
+.se-mission-stage[data-stage='intro'] .sm-smoke-plume.p7 { animation: sm-curl-l 0.7s ease-out 0.02s forwards; }
+.se-mission-stage[data-stage='intro'] .sm-smoke-plume.p8 { animation: sm-curl-r 0.7s ease-out 0.02s forwards; }
+
+.se-mission-stage[data-stage='open'] .sm-smoke-plume.p1,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-plume.p1 {
+  animation: sm-drift-l 3.6s ease-in-out infinite alternate;
+  opacity: 0.56;
+}
+.se-mission-stage[data-stage='open'] .sm-smoke-plume.p2,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-plume.p2 {
+  animation: sm-drift-r 3.9s ease-in-out infinite alternate;
+  opacity: 0.52;
+}
+.se-mission-stage[data-stage='open'] .sm-smoke-plume.p3,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-plume.p3 {
+  animation: sm-part-up 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.se-mission-stage[data-stage='open'] .sm-smoke-plume.p4,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-plume.p4 {
+  animation: sm-burst-l 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.se-mission-stage[data-stage='open'] .sm-smoke-plume.p5,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-plume.p5 {
+  animation: sm-burst-r 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.se-mission-stage[data-stage='open'] .sm-smoke-plume.p6,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-plume.p6 {
+  animation: sm-part-up 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+}
+.se-mission-stage[data-stage='open'] .sm-smoke-plume.p7,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-plume.p7 {
+  animation: sm-burst-l 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.02s forwards;
+}
+.se-mission-stage[data-stage='open'] .sm-smoke-plume.p8,
+.se-mission-stage[data-stage='revealed'] .sm-smoke-plume.p8 {
+  animation: sm-burst-r 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.02s forwards;
+}
+
+@keyframes sm-curl-l {
+  0% { opacity: 0; transform: translate(22px, 14px) scale(0.55); }
+  100% { opacity: 0.72; transform: translate(-10px, -4px) scale(1.06); }
+}
+@keyframes sm-curl-r {
+  0% { opacity: 0; transform: translate(-22px, 14px) scale(0.55); }
+  100% { opacity: 0.72; transform: translate(12px, -6px) scale(1.08); }
+}
+@keyframes sm-curl-up {
+  0% { opacity: 0; transform: translateY(18px) scale(0.5); }
+  100% { opacity: 0.58; transform: translateY(-10px) scale(1.04); }
+}
+@keyframes sm-burst-l {
+  0% { opacity: 0.85; transform: translate(34px, -2px) scale(0.62); }
+  100% { opacity: 0.34; transform: translate(-56px, -22px) scale(1.38); }
+}
+@keyframes sm-burst-r {
+  0% { opacity: 0.85; transform: translate(-34px, -2px) scale(0.62); }
+  100% { opacity: 0.34; transform: translate(56px, -22px) scale(1.38); }
+}
+@keyframes sm-part-up {
+  0% { opacity: 0.65; transform: translateY(6px) scale(0.8); }
+  100% { opacity: 0.22; transform: translateY(-42px) scale(1.32); }
+}
+@keyframes sm-drift-l {
+  from { opacity: 0.48; transform: translate(-18px, -6px) scale(1.06); }
+  to { opacity: 0.28; transform: translate(-34px, -18px) scale(1.22); }
+}
+@keyframes sm-drift-r {
+  from { opacity: 0.48; transform: translate(18px, -6px) scale(1.06); }
+  to { opacity: 0.28; transform: translate(34px, -18px) scale(1.22); }
+}
+
+/* Crystal ball descent & landing */
+.sm-orb-drop {
+  position: relative;
+  z-index: 3;
+  animation: sm-orb-land 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  filter: drop-shadow(0 18px 28px rgba(126, 34, 206, 0.52));
+}
+
+@keyframes sm-orb-land {
+  0% { opacity: 0; transform: translateY(-92px) scale(0.82); }
+  62% { opacity: 1; transform: translateY(5px) scale(1.02); }
+  82% { transform: translateY(-3px) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sm-orb-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 82px;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(12, 4, 22, 0.78) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.sm-orb-wisp-a {
+  transform-origin: 60px 54px;
+  animation: sm-inner-swirl 5.6s ease-in-out infinite alternate;
+}
+
+.sm-orb-wisp-b {
+  transform-origin: 60px 54px;
+  animation: sm-inner-swirl-b 6.4s ease-in-out infinite alternate;
+}
+
+.sm-orb-spark {
+  animation: sm-spark-breathe 2.6s ease-in-out infinite;
+}
+
+.sm-orb-sheen {
+  transform: translateX(-60px) rotate(24deg);
+  animation: sm-sheen-sweep 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.46s forwards;
+}
+
+@keyframes sm-inner-swirl {
+  from { transform: rotate(-10deg) scale(0.96); }
+  to { transform: rotate(12deg) scale(1.08); }
+}
+
+@keyframes sm-inner-swirl-b {
+  from { transform: translate(-6px, 2px) rotate(4deg); }
+  to { transform: translate(6px, -4px) rotate(-8deg); }
+}
+
+@keyframes sm-spark-breathe {
+  0%, 100% { opacity: 0.52; transform: scale(0.92); transform-origin: 62px 52px; }
+  50% { opacity: 0.95; transform: scale(1.16); transform-origin: 62px 52px; }
+}
+
+@keyframes sm-sheen-sweep {
+  0% { transform: translateX(-56px) rotate(24deg); opacity: 0; }
+  25% { opacity: 0.85; }
+  100% { transform: translateX(92px) rotate(24deg); opacity: 0; }
+}
+
+/* Secret Mission dossier card unfolds below the landed orb */
+.se-mission {
+  background: linear-gradient(165deg, #241b2c 0%, #17121d 100%);
+  border-color: rgba(192, 132, 252, 0.32);
+  color: #f5ede0;
+  padding-top: 38px;
+  opacity: 0;
+  transform: translateY(26px) scale(0.94);
+  transition:
+    opacity 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: none;
+}
+
+.se-mission[data-stage='open'],
+.se-mission[data-stage='revealed'] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.se-mission .se-kicker {
+  background: rgba(192, 132, 252, 0.14);
+  color: #e9d5ff;
+  border: 1px solid rgba(192, 132, 252, 0.34);
+}
+
+.dossier-sheet {
+  position: relative;
+  margin: 14px auto 4px;
+  padding: 20px 20px 18px;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(90, 72, 52, 0.055) 0px,
+      rgba(90, 72, 52, 0.055) 1px,
+      transparent 1px,
+      transparent 22px
+    ),
+    linear-gradient(180deg, #f5ecd6 0%, #e7d6b5 100%);
+  color: #241d17;
+  border: 1px solid #ccb68f;
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  text-align: left;
+  transform: rotate(-1.4deg) translateY(8px);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-mission[data-stage='open'] .dossier-sheet,
+.se-mission[data-stage='revealed'] .dossier-sheet {
+  transform: rotate(0deg) translateY(0);
+}
+
+.dossier-clip {
+  position: absolute;
+  top: -11px;
+  left: 24px;
+  width: 28px;
+  height: 22px;
+  border: 2.5px solid #c9a15a;
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.dossier-stamp {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 3px 9px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #9e2a2b;
+  border: 2px solid rgba(158, 42, 43, 0.78);
+  border-radius: 4px;
+  text-transform: uppercase;
+  transform: rotate(-9deg) scale(1.65);
+  opacity: 0;
+  transition:
+    transform 0.26s cubic-bezier(0.2, 1.35, 0.4, 1) 0.28s,
+    opacity 0.16s ease 0.28s;
+}
+
+.se-mission[data-stage='open'] .dossier-stamp,
+.se-mission[data-stage='revealed'] .dossier-stamp {
+  transform: rotate(-9deg) scale(1);
+  opacity: 0.9;
+}
+
+.dossier-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7a6244;
+  margin-bottom: 6px;
+}
+
+.dossier-objective {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #1c1510;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-mission[data-stage='revealed'] .dossier-objective {
+  clip-path: inset(0 0 0 0);
+}
+
+.dossier-note {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(90, 72, 52, 0.35);
+  font-size: 11.5px;
+  color: #624e38;
+  opacity: 0;
+  transition: opacity 0.35s ease 0.15s;
+}
+
+.se-mission[data-stage='revealed'] .dossier-note {
+  opacity: 1;
+}
+
+.se-mission .se-btn {
+  background: linear-gradient(180deg, #b84440 0%, #8f2d2a 100%);
+  color: #fdf6f5;
+  border: 1px solid #d46a66;
+  box-shadow: 0 8px 20px rgba(158, 42, 43, 0.28);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. TREASURE — Weighted Chest Landing, Golden Light Cone & Motes
+ * ------------------------------------------------------------------------- */
+.se-treasure {
+  background: radial-gradient(circle at 50% 24%, #3c2a1b 0%, #211717 55%, #151014 100%);
+  border-color: rgba(242, 180, 65, 0.38);
+  color: #f9f2e1;
+}
+
+.se-treasure::before {
+  content: '';
+  position: absolute;
+  inset: -40px -20px auto;
+  height: 240px;
+  background: radial-gradient(ellipse at 50% 60%, rgba(242, 180, 65, 0.26), transparent 68%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease;
+}
+
+.se-treasure[data-stage='open']::before,
+.se-treasure[data-stage='revealed']::before {
+  opacity: 1;
+}
+
+.se-treasure .se-kicker {
+  background: rgba(242, 180, 65, 0.14);
+  color: #f5c96b;
+  border: 1px solid rgba(242, 180, 65, 0.32);
+}
+
+.treasure-stage {
+  position: relative;
+  width: 210px;
+  height: 152px;
+  margin: 6px auto 6px;
+  perspective: 720px;
+}
+
+.treasure-dust-ring {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 128px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(251, 191, 36, 0.42);
+  transform: translateX(-50%) scale(0.5);
+  opacity: 0;
+  animation: tr-dust 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards;
+}
+
+@keyframes tr-dust {
+  0% { opacity: 0.78; transform: translateX(-50%) scale(0.55); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.65); }
+}
+
+.treasure-chest-drop {
+  position: relative;
+  z-index: 2;
+  animation: tr-chest-land 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tr-chest-land {
+  0% { opacity: 0; transform: translateY(-48px) scale(0.88); }
+  70% { opacity: 1; transform: translateY(3px) scale(1.02, 0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.treasure-beam {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  width: 152px;
+  height: 106px;
+  transform: translateX(-50%) scaleY(0.08);
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgba(253, 224, 71, 0.56), rgba(246, 200, 96, 0));
+  clip-path: polygon(18% 100%, 82% 100%, 100% 0%, 0% 0%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease;
+}
+
+.se-treasure[data-stage='open'] .treasure-beam,
+.se-treasure[data-stage='revealed'] .treasure-beam {
+  transform: translateX(-50%) scaleY(1);
+  opacity: 1;
+}
+
+.treasure-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.treasure-mote {
+  position: absolute;
+  bottom: 62px;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #fefce8 0%, #fde047 52%, #f59e0b 100%);
+  box-shadow: 0 0 11px rgba(253, 224, 71, 0.92);
+  opacity: 0;
+}
+
+.se-treasure[data-stage='open'] .treasure-mote,
+.se-treasure[data-stage='revealed'] .treasure-mote {
+  animation: tr-mote-rise 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tr-mote-rise {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  25% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), -74px) scale(0.25); }
+}
+
+.treasure-svg {
+  position: relative;
+  z-index: 2;
+  width: 184px;
+  height: 134px;
+  margin: 10px auto 0;
+  display: block;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.58));
+}
+
+.treasure-lid {
+  transform-origin: 90px 64px;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-treasure[data-stage='open'] .treasure-lid,
+.se-treasure[data-stage='revealed'] .treasure-lid {
+  transform: translateY(-10px) scaleY(0.3);
+}
+
+.treasure-core-glow {
+  opacity: 0.25;
+  transition: opacity 0.45s ease;
+}
+
+.se-treasure[data-stage='open'] .treasure-core-glow,
+.se-treasure[data-stage='revealed'] .treasure-core-glow {
+  opacity: 1;
+}
+
+.treasure-reward-card {
+  margin: 6px auto 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #faf3e1 0%, #eee0be 100%);
+  color: #1f1712;
+  border: 1px solid rgba(201, 148, 42, 0.65);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+  opacity: 0;
+  transform: translateY(16px) scale(0.95);
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-treasure[data-stage='revealed'] .treasure-reward-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.treasure-reward-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8f6211;
+  margin-bottom: 4px;
+}
+
+.treasure-reward-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1c1510;
+}
+
+.treasure-reward-desc {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #4f4032;
+  line-height: 1.42;
+}
+
+.se-treasure .se-btn {
+  background: linear-gradient(180deg, #f5c962 0%, #dfa12d 100%);
+  color: #1d150c;
+  border: 1px solid #f7d98b;
+  box-shadow: 0 8px 20px rgba(223, 161, 45, 0.28);
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. SERVER GLITCH — Lightning Strike, Scanlines & Coordinate Scrubber
+ * ------------------------------------------------------------------------- */
+.se-glitch {
+  background: linear-gradient(170deg, #101720 0%, #0b1017 100%);
+  border-color: rgba(56, 189, 248, 0.36);
+  color: #e6f1f8;
+}
+
+.se-glitch[data-stage='intro'] {
+  animation: se-card-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards, se-glitch-jolt 0.36s steps(2, end);
+}
+
+@keyframes se-glitch-jolt {
+  0% { transform: translate(0, 0); }
+  22% { transform: translate(-3px, 1px); box-shadow: -3px 0 0 rgba(56, 189, 248, 0.38), 3px 0 0 rgba(244, 63, 94, 0.3); }
+  48% { transform: translate(3px, -1px); box-shadow: 2px 0 0 rgba(56, 189, 248, 0.32), -2px 0 0 rgba(244, 63, 94, 0.24); }
+  74% { transform: translate(-1px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+
+.glitch-hero-stage {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.16) 0%, rgba(15, 23, 32, 0.85) 72%);
+  border: 1px solid rgba(250, 204, 21, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.glitch-spark-ring {
+  position: absolute;
+  inset: -8px;
+  border-radius: 999px;
+  border: 2px solid rgba(250, 204, 21, 0.65);
+  opacity: 0;
+  animation: se-ring-burst 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
+}
+
+.glitch-bolt-drop {
+  animation: gl-bolt-strike 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes gl-bolt-strike {
+  0% { opacity: 0; transform: translateY(-28px) scale(1.22); }
+  65% { opacity: 1; transform: translateY(3px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.se-glitch .se-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.glitch-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7d96aa;
+  margin-top: 14px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.glitch-coord {
+  color: #bae6fd;
+  font-variant-numeric: tabular-nums;
+}
+
+.glitch-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  display: inline-block;
+  margin-right: 6px;
+  transition: background 0.3s ease;
+}
+
+.se-glitch[data-stage='revealed'] .glitch-status-dot {
+  background: #34d399;
+}
+
+.glitch-dest-card {
+  margin-top: 12px;
+  padding: 15px 16px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.36s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+}
+
+.se-glitch[data-stage='open'] .glitch-dest-card,
+.se-glitch[data-stage='revealed'] .glitch-dest-card {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.se-glitch[data-stage='revealed'] .glitch-dest-card {
+  border-color: rgba(52, 211, 153, 0.42);
+}
+
+.glitch-dest-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 32, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  flex-shrink: 0;
+}
+
+.glitch-dest-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+}
+
+.glitch-dest-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #7dd3fc;
+  text-transform: uppercase;
+}
+
+.glitch-dest-name {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #f0f9ff;
+}
+
+.se-glitch .se-btn {
+  background: #1a384c;
+  color: #e0f4ff;
+  border: 1px solid #38bdf8;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. CHANCE — Playing Card Drop & 3D Flip
+ * ------------------------------------------------------------------------- */
+.se-chance-wrap {
+  width: min(414px, 100%);
+  perspective: 1100px;
+  animation: se-card-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.se-chance-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-chance-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.se-chance-face {
+  border-radius: 18px;
+  padding: 26px 26px 22px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.62);
+  text-align: center;
+}
+
+.se-chance-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(155deg, #362241 0%, #1a1220 100%);
+  border: 2px solid rgba(242, 180, 65, 0.5);
+  color: #f5c96b;
+  overflow: hidden;
+}
+
+.se-chance-halo {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.24) 0%, transparent 68%);
+  pointer-events: none;
+}
+
+.se-chance-emblem {
+  transform: scale(1.45);
+}
+
+.se-front-crest {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(236, 72, 153, 0.1);
+  border: 1px solid rgba(236, 72, 153, 0.26);
+}
+
+.se-chance-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(180deg, #f9f2e1 0%, #ecdfbe 100%);
+  border: 2px solid #d7ba7a;
+  color: #1f1712;
+}
+
+.se-chance-front .se-kicker {
+  background: rgba(143, 98, 17, 0.12);
+  color: #7a520c;
+  border: 1px solid rgba(143, 98, 17, 0.28);
+}
+
+.se-amount-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.se-amount-pill.pos {
+  background: rgba(22, 163, 74, 0.14);
+  color: #166534;
+  border: 1px solid rgba(22, 163, 74, 0.35);
+}
+
+.se-amount-pill.neg {
+  background: rgba(185, 28, 28, 0.12);
+  color: #991b1b;
+  border: 1px solid rgba(185, 28, 28, 0.3);
+}
+
+.se-amount-pill.neu {
+  background: rgba(143, 98, 17, 0.12);
+  color: #78500b;
+  border: 1px solid rgba(143, 98, 17, 0.28);
+}
+
+.se-chance-front .se-btn {
+  background: #211812;
+  color: #faf3e1;
+  border: 1px solid #3c2c20;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. CLIENT TWIST — Swirl Arc Landing & Memo Unfold
+ * ------------------------------------------------------------------------- */
+.se-twist {
+  background: linear-gradient(165deg, #211f2b 0%, #15141c 100%);
+  border-color: rgba(56, 189, 248, 0.36);
+  color: #f7efe2;
+}
+
+.se-twist-swirl {
+  display: flex;
+  animation: tw-arc-in 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tw-arc-in {
+  0% { opacity: 0; transform: rotate(-160deg) scale(0.62); }
+  100% { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+
+.se-twist .se-kicker {
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.se-twist-body {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.09);
+  border-left: 3px solid #f59e0b;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  color: #fdf6e7;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.36s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-twist[data-stage='open'] .se-twist-body,
+.se-twist[data-stage='revealed'] .se-twist-body {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.se-twist .se-btn {
+  background: linear-gradient(180deg, #f5b942 0%, #d9911f 100%);
+  color: #1f160a;
+  border: 1px solid #f7cf79;
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. MYSTERY BOX / BLACK MARKET — Cube Drop & Noir Sweep
+ * ------------------------------------------------------------------------- */
+.se-mystery-res {
+  background: radial-gradient(circle at 50% 20%, #2d2538 0%, #191520 100%);
+  border-color: rgba(226, 200, 140, 0.34);
+  color: #f8f2e4;
+}
+
+.se-mystery-res.is-win {
+  border-color: rgba(245, 198, 86, 0.48);
+}
+
+.se-mystery-res.is-noir {
+  background: linear-gradient(165deg, #1b2029 0%, #0d1016 100%);
+  border-color: rgba(148, 163, 184, 0.34);
+}
+
+.se-noir-sweep {
+  position: absolute;
+  inset: -20px auto -20px -120px;
+  width: 110px;
+  background: linear-gradient(90deg, transparent, rgba(226, 232, 240, 0.14), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  animation: noir-sweep 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes noir-sweep {
+  from { transform: translateX(0) skewX(-18deg); }
+  to { transform: translateX(620px) skewX(-18deg); }
+}
+
+.se-mystery-emblem {
+  display: flex;
+  animation: ms-drop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ms-drop {
+  0% { opacity: 0; transform: translateY(-28px) scale(0.84); }
+  70% { opacity: 1; transform: translateY(3px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.se-mystery-res .se-kicker {
+  background: rgba(226, 200, 140, 0.14);
+  color: #f2cf7e;
+  border: 1px solid rgba(226, 200, 140, 0.3);
+}
+
+.se-mystery-res.is-noir .se-kicker {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.se-mystery-res .se-btn {
+  background: linear-gradient(180deg, #f2c96b 0%, #d69d2c 100%);
+  color: #1e150b;
+  border: 1px solid #f6d88f;
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. TAX AUDIT — Receipt Printer Slide & Rubber AUDIT Stamp
+ * ------------------------------------------------------------------------- */
+.se-audit {
+  background: linear-gradient(180deg, #f6efe0 0%, #e9dec6 100%);
+  border: 2px solid #c9b595;
+  color: #211912;
+}
+
+.audit-hero-wrap {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 10px;
+  border-radius: 16px;
+  background: #232a36;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+}
+
+.audit-receipt-drop {
+  display: flex;
+  animation: au-slide 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes au-slide {
+  from { opacity: 0; transform: translateY(-28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.audit-stamp {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  padding: 3px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #9e2a2b;
+  border: 2.5px solid rgba(158, 42, 43, 0.85);
+  border-radius: 4px;
+  text-transform: uppercase;
+  transform: rotate(8deg) scale(1.6);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.2, 1.35, 0.4, 1), opacity 0.16s ease;
+}
+
+.se-audit[data-stage='revealed'] .audit-stamp {
+  transform: rotate(8deg) scale(1);
+  opacity: 0.92;
+}
+
+.se-audit .se-kicker {
+  background: rgba(158, 42, 43, 0.12);
+  color: #8f2324;
+  border: 1px solid rgba(158, 42, 43, 0.3);
+}
+
+.se-audit .se-btn {
+  background: #2b211a;
+  color: #f8f1e3;
+  border: 1px solid #44352a;
+}
+
+/* ---------------------------------------------------------------------------
+ * Fast Non-Blocking Action Modal Skins (Mystery Box, Black Market,
+ * Hacker Attack, Debug Jail, Hackathon)
+ * ------------------------------------------------------------------------- */
+.modal.se-modal-box {
+  border-color: rgba(245, 198, 86, 0.42);
+  background: radial-gradient(circle at 50% 0%, #2f251b 0%, #1b171f 62%);
+}
+
+.modal.se-modal-noir {
+  border-color: rgba(148, 163, 184, 0.38);
+  background: linear-gradient(170deg, #1b2029 0%, #111319 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.modal.se-modal-hacker {
+  border-color: rgba(239, 68, 68, 0.46);
+  background: radial-gradient(circle at 50% 0%, #2e171b 0%, #18141a 60%);
+  animation: se-hacker-pulse 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes se-hacker-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5), 0 28px 64px rgba(0, 0, 0, 0.6); }
+  55% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0), 0 28px 64px rgba(0, 0, 0, 0.6); }
+  100% { box-shadow: 0 28px 64px rgba(0, 0, 0, 0.6); }
+}
+
+.modal.se-modal-jail {
+  border-color: rgba(148, 163, 184, 0.4);
+  background: radial-gradient(circle at 50% 0%, #222936 0%, #151820 62%);
+}
+
+.modal.se-modal-hackathon {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: radial-gradient(circle at 50% 0%, #16283d 0%, #141720 62%);
+}
+
+.se-modal-icon-anim {
+  display: inline-flex;
+  animation: ms-drop 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.se-modal-icon-shake {
+  display: inline-flex;
+  animation:
+    ms-drop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    se-box-rattle 0.32s ease-in-out 0.34s;
+}
+
+@keyframes se-box-rattle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  60% { transform: rotate(5deg); }
+  85% { transform: rotate(-2deg); }
+}
+
+.se-modal-icon-slam {
+  display: inline-flex;
+  animation: gl-bolt-strike 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .special-backdrop,
+  .special-card,
+  .se-chance-wrap,
+  .se-glitch[data-stage='intro'],
+  .se-chance-inner,
+  .sm-orb-drop,
+  .sm-orb-wisp-a,
+  .sm-orb-wisp-b,
+  .sm-orb-spark,
+  .sm-orb-sheen,
+  .sm-smoke-ring,
+  .sm-smoke-plume,
+  .sm-smoke-bg,
+  .sm-smoke-wisps,
+  .sm-wisp-path,
+  .sm-smoke-front,
+  .sm-spotlight,
+  .sm-hero-wrap,
+  .treasure-chest-drop,
+  .treasure-dust-ring,
+  .treasure-lid,
+  .treasure-beam,
+  .treasure-mote,
+  .treasure-reward-card,
+  .glitch-spark-ring,
+  .glitch-bolt-drop,
+  .glitch-dest-card,
+  .se-medallion-ring,
+  .se-twist-swirl,
+  .se-twist-body,
+  .se-noir-sweep,
+  .se-mystery-emblem,
+  .audit-receipt-drop,
+  .audit-stamp,
+  .dossier-sheet,
+  .dossier-stamp,
+  .dossier-objective,
+  .modal.se-modal-hacker,
+  .se-modal-icon-anim,
+  .se-modal-icon-shake,
+  .se-modal-icon-slam {
+    animation: none !important;
+    transition: none !important;
+  }
+  .dossier-objective {
+    clip-path: none !important;
+  }
+  .se-mission,
+  .dossier-stamp,
+  .audit-stamp,
+  .treasure-reward-card,
+  .glitch-dest-card,
+  .se-twist-body {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .se-chance-inner.is-flipped {
+    transform: rotateY(180deg);
+  }
+}

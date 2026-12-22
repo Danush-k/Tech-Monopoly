@@ -176,7 +176,7 @@ export function TradeComposer({
             header={
               <div className="trade-player-head">
                 {myTeam && (
-                  <span className="team-badge" style={{ background: teamColour(myTeam.order, myTeam.id) }}>
+                  <span className="team-badge" style={{ background: teamColour(myTeam.order, myTeam.id, myTeam.colour) }}>
                     {teamInitials(myTeam.name)}
                   </span>
                 )}
@@ -204,7 +204,7 @@ export function TradeComposer({
             header={
               <div className="trade-player-head">
                 {theirTeam && (
-                  <span className="team-badge" style={{ background: teamColour(theirTeam.order, theirTeam.id) }}>
+                  <span className="team-badge" style={{ background: teamColour(theirTeam.order, theirTeam.id, theirTeam.colour) }}>
                     {teamInitials(theirTeam.name)}
                   </span>
                 )}
@@ -493,14 +493,14 @@ export function TradeInbox({
               <div className="row">
                 <span className="row" style={{ gap: 6 }}>
                   {fromTeam && (
-                    <span className="team-badge" style={{ background: teamColour(fromTeam.order, fromTeam.id), width: 20, height: 20, fontSize: 10 }}>
+                    <span className="team-badge" style={{ background: teamColour(fromTeam.order, fromTeam.id, fromTeam.colour), width: 20, height: 20, fontSize: 10 }}>
                       {teamInitials(fromTeam.name)}
                     </span>
                   )}
                   <strong>{nameOf(view, trade.fromTeamId)}</strong>
                   <span className="muted">&rarr;</span>
                   {toTeam && (
-                    <span className="team-badge" style={{ background: teamColour(toTeam.order, toTeam.id), width: 20, height: 20, fontSize: 10 }}>
+                    <span className="team-badge" style={{ background: teamColour(toTeam.order, toTeam.id, toTeam.colour), width: 20, height: 20, fontSize: 10 }}>
                       {teamInitials(toTeam.name)}
                     </span>
                   )}
