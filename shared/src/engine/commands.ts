@@ -41,6 +41,7 @@ export type Command =
   | { type: 'USE_HINT'; teamId: TeamId }
   | { type: 'ANSWER'; teamId: TeamId; option: number }
   | { type: 'BUY'; teamId: TeamId }
+  /** Correct answer: hand the component to an auction (the team may bid too) instead of buying it. */
   | { type: 'PASS_BUY'; teamId: TeamId }
   | { type: 'BID'; teamId: TeamId; amount: number }
   | { type: 'RENT_CHOICE'; teamId: TeamId; choice: 'pay' | 'duel' | 'shield' }
@@ -121,7 +122,7 @@ export type GameEvent =
   | { type: 'ANSWERED'; teamId: TeamId; correct: boolean }
   | { type: 'HINT_USED'; teamId: TeamId; removed: number }
   | { type: 'BOUGHT'; teamId: TeamId; index: TileIndex; price: number }
-  | { type: 'AUCTION_STARTED'; index: TileIndex; openingBid: number; excluded: TeamId }
+  | { type: 'AUCTION_STARTED'; index: TileIndex; openingBid: number; excluded: TeamId | null }
   | { type: 'BID_PLACED'; teamId: TeamId; amount: number }
   | { type: 'AUCTION_WON'; teamId: TeamId; index: TileIndex; amount: number }
   | { type: 'AUCTION_PASSED'; index: TileIndex }

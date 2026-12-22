@@ -1,7 +1,6 @@
 import { BOARD, COMPONENTS, componentAt, tileAt } from '../board.js';
 import {
   AUCTION_BID_INCREMENT,
-  BLACK_MARKET_COST,
   BOARD_SIZE,
   BUG_BOUNTY_REWARD,
   CHANCE_DECK,
@@ -13,7 +12,6 @@ import {
   MAX_CARDS_PER_TEAM,
   MAX_COMPONENT_HOLDERS,
   MAX_TEAMS_LIMIT,
-  MAX_TWISTS_PER_TEAM,
   MIN_COMPONENT_HOLDERS,
   MIN_TEAMS_TO_START,
   OPEN_SOURCE_PER_SIDE,
@@ -54,7 +52,7 @@ import type {
   TileIndex,
   TradeSide,
 } from '../types.js';
-import { CLIENT_TWISTS, MISSIONS } from './content.js';
+import { MISSIONS } from './content.js';
 import {
   EngineError,
   type ApplyResult,
@@ -262,10 +260,8 @@ function handle(s: RoomState, c: Command, now: number, rng: Rng, ev: GameEvent[]
       return answer(s, c.teamId, c.option, now, rng, ev);
     case 'BUY':
       return buy(s, c.teamId, now, rng, ev);
-    case 'PASS_BUY': {
-      const r = requireResolve(s, c.teamId, 'buy_or_pass');
-      return startAuction(s, r.index, c.teamId, now, rng, ev);
-    }
+    case 'PASS_BUY':
+      return passBuy(s, c.teamId, now, rng, ev);
     case 'BID':
       return bid(s, c.teamId, c.amount, now, ev);
     case 'RENT_CHOICE':
@@ -796,6 +792,7 @@ function resolveTile(s: RoomState, index: TileIndex, now: number, rng: Rng, ev: 
       // Rate limited: the team cannot buy, so the component goes straight to the others.
       if (turn.rateLimited) {
         ev.push({ type: 'RATE_LIMIT_BLOCKED', teamId, index });
+        // The team may not buy this turn, so it stays out of the bidding too.
         return startAuction(s, index, teamId, now, rng, ev);
       }
       return askBuyQuestion(s, index, now, rng, ev);
@@ -948,28 +945,15 @@ function resolveMystery(
       setPhase(s, 'RESOLVE', PHASE_SECONDS.mysteryChoice, now);
       return;
 
-    case 'black_market':
-      if (t.cash < BLACK_MARKET_COST) return openTurnEnd(s, now, rng, ev);
-      turn.resolve = { kind: 'mystery_choice', index, mystery: 'black_market', cost: BLACK_MARKET_COST };
-      setPhase(s, 'RESOLVE', PHASE_SECONDS.mysteryChoice, now);
-      return;
-
-    case 'client_twist': {
-      if (t.twists.length >= MAX_TWISTS_PER_TEAM) return openTurnEnd(s, now, rng, ev);
-      const unseen = CLIENT_TWISTS.filter((x) => !t.twists.includes(x));
-      const twist = rng.pick(unseen.length > 0 ? unseen : CLIENT_TWISTS);
-      if (twist) {
-        t.twists.push(twist);
-        ev.push({ type: 'TWIST_RECEIVED', teamId, twist });
-      }
-      return openTurnEnd(s, now, rng, ev);
-    }
-
     case 'hacker_attack':
       return askPenaltyQuestion(s, index, 'security', HACKER_ATTACK_PENALTY, 'hacker_attack', now, rng, ev);
 
     case 'server_glitch': {
-      const targets = BOARD.map((x) => x.index).filter((i) => i !== index);
+      // Never jump onto a Server Glitch tile: with two on the board that would
+      // chain into a second random jump.
+      const targets = BOARD.filter((x) => !(x.kind === 'mystery' && x.mystery === 'server_glitch')).map(
+        (x) => x.index,
+      );
       const to = rng.pick(targets) ?? 0;
       t.position = to;
       ev.push({ type: 'GLITCH_JUMP', teamId, to });
@@ -1080,12 +1064,6 @@ function mysteryChoice(s: RoomState, teamId: TeamId, accept: boolean, now: numbe
   const cost = r.cost ?? 0;
   const t = team(s, teamId);
   if (availableCash(s, teamId) < cost) fail('INSUFFICIENT_FUNDS', 'Not enough free cash');
-
-  if (r.mystery === 'black_market') {
-    credit(s, teamId, -cost, 'black_market', 'Black Market', now);
-    ev.push({ type: 'CASH_CHANGED', teamId, delta: -cost, reason: 'black_market', detail: 'Black Market' });
-    return giveCard(s, teamId, randomCard(rng), now, rng, ev);
-  }
 
   credit(s, teamId, -cost, 'mystery_box', 'Mystery Box', now);
   ev.push({ type: 'CASH_CHANGED', teamId, delta: -cost, reason: 'mystery_box', detail: 'Mystery Box' });
@@ -1217,10 +1195,12 @@ function settleQuestion(s: RoomState, teamId: TeamId, correct: boolean, now: num
   if (r.kind === 'buy_question') {
     const c = componentAt(r.index);
     if (!c) return openTurnEnd(s, now, rng, ev);
+    // A wrong answer (or no answer in time) sends the component to auction
+    // without the team that missed it: only a right answer earns a bid.
     if (!correct) return startAuction(s, r.index, teamId, now, rng, ev);
-    if (isInDebt(s, teamId)) {
-      return startAuction(s, r.index, teamId, now, rng, ev);
-    }
+    // A right answer always opens the buy window. A team that cannot pay yet
+    // (short of cash, or in debt) uses it to mortgage or trade, then buys, or
+    // ends its turn: it never hands the component to an auction by default.
     turn.resolve = { kind: 'buy_or_pass', index: r.index };
     setPhase(s, 'RESOLVE', PHASE_SECONDS.buyOrPass, now);
     return;
@@ -1274,7 +1254,27 @@ function buy(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[
   openTurnEnd(s, now, rng, ev);
 }
 
-function startAuction(s: RoomState, index: TileIndex, excluded: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+/**
+ * Right answer, and the team does not buy: the component goes to auction, which
+ * the team may bid in too. Cash does not matter. A component only ever leaves
+ * the market through a buyer, so a team that cannot pay, or just wants to move
+ * on, passes it to auction rather than skipping it.
+ */
+function passBuy(s: RoomState, teamId: TeamId, now: number, rng: Rng, ev: GameEvent[]): void {
+  const r = requireResolve(s, teamId, 'buy_or_pass');
+  if (!componentAt(r.index)) return openTurnEnd(s, now, rng, ev);
+  startAuction(s, r.index, null, now, rng, ev);
+}
+
+function startAuction(
+  s: RoomState,
+  index: TileIndex,
+  /** A team barred from bidding, or null when every team may bid. */
+  excluded: TeamId | null,
+  now: number,
+  rng: Rng,
+  ev: GameEvent[],
+): void {
   const c = componentAt(index);
   if (!c) return openTurnEnd(s, now, rng, ev);
   const bidders = activeTeams(s).filter((t) => t.id !== excluded);
@@ -1574,7 +1574,8 @@ function mortgageCommand(s: RoomState, teamId: TeamId, index: TileIndex, now: nu
   const ownTurn = s.turn?.teamId === teamId;
   const inDebt = isInDebt(s, teamId);
   if (!ownTurn && !inDebt) fail('WRONG_PHASE', 'Mortgage during your own turn or your debt window');
-  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve) {
+  // Raising cash to buy is the whole point of the buy window, so it stays open there.
+  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve && s.turn.resolve.kind !== 'buy_or_pass') {
     fail('WRONG_PHASE', 'A component cannot be mortgaged while your question is open');
   }
   const p = property(s, index);
@@ -1610,8 +1611,10 @@ function requireUpgradable(s: RoomState, teamId: TeamId, index: TileIndex, spend
   } else if (!ownTurn && !inDebt) {
     fail('WRONG_PHASE', 'Downgrade during your own turn or your debt window');
   }
-  // Never mid-question: the team is looking at a timer, not at the board.
-  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve) {
+  // Never mid-question: the team is looking at a timer, not at the board. The
+  // buy window is the exception for a downgrade, which only raises cash to buy.
+  const raisingCashToBuy = !spending && s.turn?.resolve?.kind === 'buy_or_pass';
+  if (ownTurn && !inDebt && s.turn?.phase === 'RESOLVE' && s.turn.resolve && !raisingCashToBuy) {
     fail('WRONG_PHASE', 'A component cannot be changed while your question is open');
   }
   const component = componentAt(index);
@@ -2172,7 +2175,8 @@ function resolveTimeout(s: RoomState, now: number, rng: Rng, ev: GameEvent[]): v
       ev.push({ type: 'ANSWERED', teamId: turn.teamId, correct: false });
       return settleQuestion(s, turn.teamId, false, now, rng, ev);
     case 'buy_or_pass':
-      return startAuction(s, r.index, turn.teamId, now, rng, ev);
+      // No choice in time is a pass, so the component goes to auction.
+      return startAuction(s, r.index, null, now, rng, ev);
     case 'rent_choice':
       return rentChoice(s, turn.teamId, 'pay', now, rng, ev);
     case 'mystery_choice':

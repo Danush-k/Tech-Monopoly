@@ -35,6 +35,10 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
   const myProperties = Object.values(view.properties).filter((p) => p.ownerId === me.id);
   const inDebt = Boolean(view.debts[me.id]);
   const ownTurnEnd = view.turn?.teamId === me.id && view.turn?.phase === 'TURN_END';
+  // The buy window after a right answer: raising cash is allowed so the team can afford it.
+  const buyWindow =
+    view.turn?.teamId === me.id && view.turn?.phase === 'RESOLVE' && view.turn?.resolveKind === 'buy_or_pass';
+  const canRaiseCash = ownTurnEnd || buyWindow || inDebt;
   const upgrades = view.room.settings.upgrades === true;
   const holdsTopBid = view.auction?.highestBidderId === me.id;
 
@@ -48,6 +52,10 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
             ? upgrades
               ? 'You are in debt: sell a tier back or mortgage something to pay it off.'
               : 'You are in debt: mortgage something to pay it off.'
+            : buyWindow
+              ? upgrades
+                ? 'Short of cash to buy? Sell a tier back or mortgage something, then buy.'
+                : 'Short of cash to buy? Mortgage something, then buy.'
             : ownTurnEnd
               ? upgrades
                 ? 'Upgrade, sell a tier back, mortgage or redeem now, before you end your turn.'
@@ -87,7 +95,7 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
                   {upgrades && !property.mortgaged && level > 0 && (
                     <button
                       type="button"
-                      disabled={(!ownTurnEnd && !inDebt) || property.locked}
+                      disabled={!canRaiseCash || property.locked}
                       title={`Sell one tier back for ${tierRefund}`}
                       onClick={() =>
                         setPending({
@@ -134,7 +142,7 @@ export function ManageModal({ view, onClose }: { view: ClientView; onClose: () =
                   ) : (
                     <button
                       type="button"
-                      disabled={(!ownTurnEnd && !inDebt) || property.locked || level > 0}
+                      disabled={!canRaiseCash || property.locked || level > 0}
                       title={level > 0 ? 'Sell every tier back to Base before mortgaging' : undefined}
                       onClick={() =>
                         setPending({

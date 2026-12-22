@@ -1001,7 +1001,15 @@ export function App(): JSX.Element {
           onDone={() => setSpecialQueue((prev) => prev.slice(1))}
         />
       ) : (
-        !interactionBlocked && <ActiveModal view={view} now={effectiveNow} lastAnswer={answerFeedback} />
+        !interactionBlocked && (
+          <ActiveModal
+            view={view}
+            now={effectiveNow}
+            lastAnswer={answerFeedback}
+            onOpenManage={() => setShowManage(true)}
+            onOpenTrade={() => setShowComposer(true)}
+          />
+        )
       )}
       {showManage && (
         <ManageModal
