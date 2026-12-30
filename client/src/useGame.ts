@@ -177,22 +177,28 @@ export function useGame() {
 
   const signIn = useCallback(
     async (payload: { role: string; roomId?: string; teamId?: string; secret: string; name?: string }) => {
-      const reply = await emit<{ ok: boolean; error?: string } & Session>('login', payload);
-      if (!reply?.ok) {
-        setError(reply?.error ?? 'Could not sign in');
+      try {
+        const reply = await emit<{ ok: boolean; error?: string } & Session>('login', payload);
+        if (!reply?.ok) {
+          setError(reply?.error ?? 'Could not sign in');
+          return false;
+        }
+        const next: Session = {
+          token: reply.token,
+          role: reply.role,
+          ...(reply.roomId ? { roomId: reply.roomId } : {}),
+          ...(reply.teamId ? { teamId: reply.teamId } : {}),
+          ...(reply.userId ? { userId: reply.userId } : {}),
+        };
+        rememberSession(next);
+        setSession(next);
+        setError(null);
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Could not reach the game server. Please try again.';
+        setError(msg);
         return false;
       }
-      const next: Session = {
-        token: reply.token,
-        role: reply.role,
-        ...(reply.roomId ? { roomId: reply.roomId } : {}),
-        ...(reply.teamId ? { teamId: reply.teamId } : {}),
-        ...(reply.userId ? { userId: reply.userId } : {}),
-      };
-      rememberSession(next);
-      setSession(next);
-      setError(null);
-      return true;
     },
     [],
   );

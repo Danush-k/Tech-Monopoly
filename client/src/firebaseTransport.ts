@@ -176,10 +176,14 @@ class FirebaseSocketAdapter {
   }
 
   private async ensureDefaultRooms(): Promise<void> {
-    const snap = await get(ref(this.db, 'rooms'));
-    const existing = (snap.val() as Record<string, unknown> | null) ?? {};
     const defaultIds = ['A', 'B', PRACTICE_ROOM_ID];
-    const missing = defaultIds.filter((id) => !existing[id] || !(existing[id] as Record<string, unknown>)['snapshot']);
+    const snaps = await Promise.all(
+      defaultIds.map((id) => get(ref(this.db, `rooms/${id}/snapshot`))),
+    );
+    const missing = defaultIds.filter((_, idx) => {
+      const val = snaps[idx]?.val() as { stateJson?: string } | null;
+      return !val?.stateJson;
+    });
     if (missing.length === 0) return;
 
     const questions = getQuestions(['A', 'B']);
@@ -202,11 +206,22 @@ class FirebaseSocketAdapter {
           updatedAt: Date.now(),
         }),
       );
+      // Write-once host/judge credentials individually to match strict RTDB rules.
       writes.push(
-        set(ref(this.db, `credentials/${id}`), {
-          host: DEFAULT_HOST_CODE,
-          judge: DEFAULT_JUDGE_CODE,
-        }),
+        (async () => {
+          const [hostSnap, judgeSnap] = await Promise.all([
+            get(ref(this.db, `credentials/${id}/host`)),
+            get(ref(this.db, `credentials/${id}/judge`)),
+          ]);
+          const credWrites: Promise<void>[] = [];
+          if (!hostSnap.exists()) {
+            credWrites.push(set(ref(this.db, `credentials/${id}/host`), DEFAULT_HOST_CODE));
+          }
+          if (!judgeSnap.exists()) {
+            credWrites.push(set(ref(this.db, `credentials/${id}/judge`), DEFAULT_JUDGE_CODE));
+          }
+          await Promise.all(credWrites);
+        })(),
       );
     }
     await Promise.all(writes);
@@ -240,17 +255,23 @@ class FirebaseSocketAdapter {
   }
 
   private async refreshAllRooms(currentState: RoomState): Promise<void> {
-    const snap = await get(ref(this.db, 'rooms'));
-    const raw = (snap.val() as Record<string, { snapshot?: { stateJson?: string } }> | null) ?? {};
+    const ids = Array.from(new Set(['A', 'B', PRACTICE_ROOM_ID, currentState.id]));
+    const snaps = await Promise.all(
+      ids.map((id) => get(ref(this.db, `rooms/${id}/snapshot`))),
+    );
     const list: RoomState[] = [];
-    for (const [id, entry] of Object.entries(raw)) {
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i]!;
       if (id === currentState.id) {
         list.push(currentState);
-      } else if (entry?.snapshot?.stateJson) {
-        try {
-          list.push(JSON.parse(entry.snapshot.stateJson) as RoomState);
-        } catch {
-          // ignore malformed room snapshot
+      } else {
+        const val = snaps[i]?.val() as { stateJson?: string } | null;
+        if (val?.stateJson) {
+          try {
+            list.push(JSON.parse(val.stateJson) as RoomState);
+          } catch {
+            // ignore malformed room snapshot
+          }
         }
       }
     }
@@ -534,13 +555,16 @@ class FirebaseSocketAdapter {
   async emitRequest<T>(event: string, payload: unknown): Promise<T> {
     if (event === 'rooms') {
       await this.ensureDefaultRooms();
-      const snap = await get(ref(this.db, 'rooms'));
-      const raw = (snap.val() as Record<string, { snapshot?: { stateJson?: string } }> | null) ?? {};
+      const ids = ['A', 'B', PRACTICE_ROOM_ID];
+      const snaps = await Promise.all(
+        ids.map((id) => get(ref(this.db, `rooms/${id}/snapshot`))),
+      );
       const list: { id: string; name: string; practice: boolean }[] = [];
-      for (const [id, entry] of Object.entries(raw)) {
-        if (entry?.snapshot?.stateJson) {
+      for (const snap of snaps) {
+        const val = snap.val() as { stateJson?: string } | null;
+        if (val?.stateJson) {
           try {
-            const s = JSON.parse(entry.snapshot.stateJson) as RoomState;
+            const s = JSON.parse(val.stateJson) as RoomState;
             list.push({ id: s.id, name: s.name, practice: Boolean(s.settings.practice) });
           } catch {
             // ignore

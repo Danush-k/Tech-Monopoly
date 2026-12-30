@@ -26,9 +26,13 @@ export function Join({
   ]);
 
   useEffect(() => {
-    void emit<{ id: string; name: string; practice: boolean }[]>('rooms', {}).then((list) => {
-      if (Array.isArray(list) && list.length > 0) setRoomList(list);
-    });
+    void emit<{ id: string; name: string; practice: boolean }[]>('rooms', {})
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) setRoomList(list);
+      })
+      .catch(() => {
+        // Keep default Room A / Room B pills if listing fails temporarily.
+      });
   }, []);
 
   const submit = async (event: React.FormEvent): Promise<void> => {
@@ -36,16 +40,21 @@ export function Join({
     // The sign-in press is the first gesture, so it is where audio unlocks.
     unlockAudio();
     setBusy(true);
-    const ok = await onSignIn({
-      role,
-      roomId,
-      ...(role === 'team' ? { teamId } : {}),
-      ...(role === 'judge' ? { name: judgeName } : {}),
-      secret,
-    });
-    if (ok) playTeamJoined();
-    else playError();
-    setBusy(false);
+    try {
+      const ok = await onSignIn({
+        role,
+        roomId,
+        ...(role === 'team' ? { teamId } : {}),
+        ...(role === 'judge' ? { name: judgeName } : {}),
+        secret,
+      });
+      if (ok) playTeamJoined();
+      else playError();
+    } catch {
+      playError();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
