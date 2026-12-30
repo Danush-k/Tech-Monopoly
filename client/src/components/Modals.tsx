@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AUCTION_BID_INCREMENT,
+  MYSTERY_BOX_COST,
   PHASE_SECONDS,
   componentAt,
   tileAt,
   type PowerCard,
 } from '@tm/shared';
+import { DOCK_HOME, anchoredBox, clampDockOffset, isDockHome, type Box, type Offset } from '../dockPosition.js';
 import { send } from '../socket.js';
 import {
   playAuctionTick,
@@ -35,11 +37,9 @@ function secondsLeft(deadline: number, now: number): number {
   return Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
-export function Countdown({ deadline, now, total }: { deadline: number; now: number; total: number }): JSX.Element {
-  const left = secondsLeft(deadline, now);
-  const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - now) / (total * 1000))) : 0;
+/** Ticks over the last five seconds and sounds the buzzer at zero. */
+function useCountdownSounds(left: number): void {
   const lastTickRef = useRef<number | null>(null);
-
   useEffect(() => {
     if (left >= 1 && left <= 5 && lastTickRef.current !== left) {
       lastTickRef.current = left;
@@ -49,6 +49,12 @@ export function Countdown({ deadline, now, total }: { deadline: number; now: num
       playTimeUp();
     }
   }, [left]);
+}
+
+export function Countdown({ deadline, now, total }: { deadline: number; now: number; total: number }): JSX.Element {
+  const left = secondsLeft(deadline, now);
+  const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - now) / (total * 1000))) : 0;
+  useCountdownSounds(left);
 
   return (
     <div>
@@ -63,10 +69,208 @@ export function Countdown({ deadline, now, total }: { deadline: number; now: num
   );
 }
 
+/**
+ * The size of the frame that `position: fixed` measures against. Probing it is
+ * exact where window sizes are not: a classic scrollbar or a page wider than a
+ * phone screen both make innerWidth and clientWidth disagree with it.
+ */
+function fixedFrame(): { width: number; height: number } {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;visibility:hidden;pointer-events:none';
+  document.body.appendChild(probe);
+  const { width, height } = probe.getBoundingClientRect();
+  probe.remove();
+  return { width, height };
+}
+
+/** Where the player last left the question dock. It lasts for the page session. */
+let savedDockOffset: Offset = DOCK_HOME;
+
+/**
+ * A highlighted panel pinned to the corner of the screen. Unlike a modal it
+ * has no backdrop and traps nothing, so the board, the tile cards and the
+ * standings stay clickable while a team reads and decides. A Hide button
+ * folds it down to its title bar when it is in the way. A movable dock can
+ * also be dragged by its title bar to wherever it is least in the way.
+ */
+function TurnDock({
+  label,
+  tone = 'question',
+  deadline,
+  now,
+  total,
+  resetKey,
+  showTimer = true,
+  movable = false,
+  skin,
+  children,
+}: {
+  label: string;
+  tone?: 'question' | 'buy';
+  deadline: number;
+  now: number;
+  total: number;
+  /** False while a verdict is held on screen and there is nothing left to time. */
+  showTimer?: boolean;
+  /** Lets the player drag the dock by its title bar. */
+  movable?: boolean;
+  /** Recolours the dock for the Hacker Attack and Debug Jail penalty questions. */
+  skin?: 'hacker' | 'jail';
+  /** Changing this opens a folded dock again (a new question, a new tile). */
+  resetKey: string | number | null;
+  children: React.ReactNode;
+}): JSX.Element {
+  const [folded, setFolded] = useState(false);
+  const left = secondsLeft(deadline, now);
+  const fraction = total > 0 ? Math.min(1, Math.max(0, (deadline - now) / (total * 1000))) : 0;
+  useCountdownSounds(showTimer ? left : -1);
+
+  const dockRef = useRef<HTMLElement>(null);
+  const [offset, setOffset] = useState<Offset>(() => (movable ? savedDockOffset : DOCK_HOME));
+  const offsetRef = useRef(offset);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{ startX: number; startY: number; origin: Offset; rest: Box } | null>(null);
+
+  /** The dock's box with no offset applied, from its CSS insets and layout size. */
+  const restBox = (): Box | null => {
+    const el = dockRef.current;
+    if (!el) return null;
+    const css = getComputedStyle(el);
+    return anchoredBox(
+      fixedFrame(),
+      { right: parseFloat(css.right) || 0, bottom: parseFloat(css.bottom) || 0 },
+      { width: el.offsetWidth, height: el.offsetHeight },
+    );
+  };
+
+  /** Moves the dock to a wanted offset, held inside the screen. */
+  const moveTo = (want: Offset, rest = restBox()): void => {
+    const next = rest ? clampDockOffset(rest, want, fixedFrame()) : want;
+    offsetRef.current = next;
+    setOffset(next);
+    if (movable) savedDockOffset = next;
+  };
+
+  // A saved spot may not fit this screen, and folding the dock changes its size.
+  useLayoutEffect(() => {
+    if (!movable) return;
+    const refit = (): void => moveTo(offsetRef.current);
+    refit();
+    window.addEventListener('resize', refit);
+    return () => window.removeEventListener('resize', refit);
+  }, [movable, folded]);
+
+  // R puts a moved dock back in its corner. Only a movable dock listens, and
+  // it exists only while a question is open, so the key does nothing between
+  // questions. Typing in a field, or a combo such as Ctrl+R, is left alone.
+  useEffect(() => {
+    if (!movable) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'r' && event.key !== 'R') return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      if (isDockHome(offsetRef.current)) return;
+      event.preventDefault();
+      moveTo(DOCK_HOME);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [movable]);
+
+  const onHeadPointerDown = (event: React.PointerEvent<HTMLElement>): void => {
+    if (!movable || event.button !== 0) return;
+    // The Hide button is still just a button.
+    if ((event.target as HTMLElement).closest('button')) return;
+    const rest = restBox();
+    if (!rest) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { startX: event.clientX, startY: event.clientY, origin: offsetRef.current, rest };
+    setDragging(true);
+  };
+
+  const onHeadPointerMove = (event: React.PointerEvent<HTMLElement>): void => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    moveTo(
+      { x: drag.origin.x + event.clientX - drag.startX, y: drag.origin.y + event.clientY - drag.startY },
+      drag.rest,
+    );
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLElement>): void => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  useEffect(() => {
+    setFolded(false);
+    playUiOpen();
+  }, [resetKey]);
+
+  return (
+    <aside
+      ref={dockRef}
+      className={`turn-dock turn-dock-${tone}${skin ? ` turn-dock-skin-${skin}` : ''}${folded ? ' folded' : ''}${showTimer && left <= 10 ? ' urgent' : ''}${dragging ? ' dragging' : ''}`}
+      role="region"
+      aria-label={label}
+      aria-live="polite"
+      style={movable ? { translate: `${offset.x}px ${offset.y}px` } : undefined}
+    >
+      <header
+        className={`turn-dock-head${movable ? ' movable' : ''}`}
+        onPointerDown={movable ? onHeadPointerDown : undefined}
+        onPointerMove={movable ? onHeadPointerMove : undefined}
+        onPointerUp={movable ? endDrag : undefined}
+        onPointerCancel={movable ? endDrag : undefined}
+      >
+        <span className="turn-dock-label">{label}</span>
+        {showTimer && <span className="turn-dock-timer" aria-label={`${left} seconds left`}>{left}s</span>}
+        {movable && !isDockHome(offset) && (
+          <button
+            type="button"
+            className="turn-dock-fold"
+            title="Put it back in the corner (R)"
+            onClick={() => moveTo(DOCK_HOME)}
+          >
+            Reset
+          </button>
+        )}
+        <button
+          type="button"
+          className="turn-dock-fold"
+          aria-expanded={!folded}
+          onClick={() => {
+            if (folded) playUiOpen();
+            else playUiClose();
+            setFolded((f) => !f);
+          }}
+        >
+          {folded ? 'Show' : 'Hide'}
+        </button>
+      </header>
+      {!folded && <div className="turn-dock-body">{children}</div>}
+      {showTimer && (
+        <div className="turn-dock-bar" aria-hidden="true">
+          <div style={{ width: `${fraction * 100}%` }} />
+        </div>
+      )}
+    </aside>
+  );
+}
+
 interface ModalProps {
   view: ClientView;
   now: number;
   lastAnswer?: { id: number; correct: boolean; text: string } | null;
+  /** Open the Properties screen (mortgage) and the trade composer from the buy dock. */
+  onOpenManage?: () => void;
+  onOpenTrade?: () => void;
 }
 
 interface HeldQuestionResult {
@@ -78,7 +282,7 @@ interface HeldQuestionResult {
 }
 
 /** Picks whichever modal the current state calls for, if any. */
-export function ActiveModal({ view, now, lastAnswer }: ModalProps): JSX.Element | null {
+export function ActiveModal({ view, now, lastAnswer, onOpenManage, onOpenTrade }: ModalProps): JSX.Element | null {
   const trapRef = useRef<HTMLDivElement | null>(null);
   const pickedOptionRef = useRef<number | null>(null);
   const [heldResult, setHeldResult] = useState<HeldQuestionResult | null>(null);
@@ -155,9 +359,15 @@ export function ActiveModal({ view, now, lastAnswer }: ModalProps): JSX.Element 
       onDismissHold={dismissHold}
     />
   ) : (
-    pickActiveModal(view, now, (idx) => {
-      pickedOptionRef.current = idx;
-    })
+    pickActiveModal(
+      view,
+      now,
+      (idx) => {
+        pickedOptionRef.current = idx;
+      },
+      onOpenManage,
+      onOpenTrade,
+    )
   );
   useFocusTrap(trapRef);
   if (!modal) return null;
@@ -168,6 +378,8 @@ function pickActiveModal(
   view: ClientView,
   now: number,
   onPickQuestionOption: (idx: number) => void,
+  onOpenManage?: () => void,
+  onOpenTrade?: () => void,
 ): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
@@ -195,7 +407,9 @@ function pickActiveModal(
     case 'hackathon':
       return <HackathonModal view={view} now={now} />;
     case 'buy_or_pass':
-      return turn.teamId === me.id ? <BuyModal view={view} now={now} /> : null;
+      return turn.teamId === me.id ? (
+        <BuyDock view={view} now={now} onOpenManage={onOpenManage} onOpenTrade={onOpenTrade} />
+      ) : null;
     case 'rent_choice':
       return turn.teamId === me.id ? <RentModal view={view} now={now} /> : null;
     case 'mystery_choice':
@@ -268,6 +482,7 @@ function QuestionModal({
   const canJailPass = !heldResult && resolveKind === 'penalty_question' && me.cards.includes('jail_pass');
   const total = resolveKind === 'buy_question' ? PHASE_SECONDS.buyQuestion : PHASE_SECONDS.duelQuestion;
 
+  const deadline = turn?.deadline ?? now;
   const resolveTile = resolveIndex !== null ? tileAt(resolveIndex) : null;
   const isHackerPenalty =
     resolveKind === 'penalty_question' &&
@@ -277,98 +492,102 @@ function QuestionModal({
     resolveKind === 'penalty_question' &&
     resolveTile?.kind === 'corner' &&
     resolveTile.corner === 'debug_jail';
-  const penaltyModalCls = isHackerPenalty
-    ? 'modal property-modal se-modal-hacker'
-    : isJailPenalty
-      ? 'modal property-modal se-modal-jail'
-      : 'modal';
 
   return (
-    <div className="backdrop">
-      <div className={penaltyModalCls}>
-        {isHackerPenalty ? (
-          <div className="property-modal-head">
-            <span className="property-modal-icon" aria-hidden="true">
-              <span className="se-modal-icon-slam">
-                <MysteryLogo mystery="hacker_attack" />
-              </span>
+    <TurnDock
+      label={heldResult ? (heldResult.correct ? 'Correct' : 'Wrong') : 'Your question'}
+      deadline={deadline}
+      now={now}
+      total={total}
+      resetKey={question.id}
+      showTimer={!heldResult}
+      movable
+      skin={isHackerPenalty ? 'hacker' : isJailPenalty ? 'jail' : undefined}
+    >
+      {isHackerPenalty ? (
+        <div className="property-modal-head">
+          <span className="property-modal-icon" aria-hidden="true">
+            <span className="se-modal-icon-slam">
+              <MysteryLogo mystery="hacker_attack" />
             </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <span className="pill" style={{ background: 'rgba(239, 68, 68, 0.2)', color: '#fca5a5' }}>
-                SECURITY BREACH · TILE 25
-              </span>
-              <h3 style={{ marginTop: 4 }}>{titleFor(resolveKind, view, resolveIndex)}</h3>
-            </div>
-          </div>
-        ) : isJailPenalty ? (
-          <div className="property-modal-head">
-            <span className="property-modal-icon" aria-hidden="true">
-              <span className="se-modal-icon-anim">
-                <CornerLogo corner="debug_jail" />
-              </span>
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span className="pill" style={{ background: 'rgba(239, 68, 68, 0.2)', color: '#fca5a5' }}>
+              SECURITY BREACH · TILE 25
             </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <span className="pill" style={{ background: 'rgba(148, 163, 184, 0.18)', color: '#cbd5e1' }}>
-                CORNER PENALTY · TILE 10
-              </span>
-              <h3 style={{ marginTop: 4 }}>{titleFor(resolveKind, view, resolveIndex)}</h3>
-            </div>
+            <h3 className="turn-dock-title">{titleFor(resolveKind, view, resolveIndex)}</h3>
           </div>
-        ) : (
-          <>
-            {resolveKind === 'buy_question' && resolveIndex !== null && (
-              <PropertyCard view={view} index={resolveIndex} compact />
-            )}
-            <h3>{titleFor(resolveKind, view, resolveIndex)}</h3>
-          </>
-        )}
-        <p className="muted">{question.text}</p>
-        <div className="options">
-          {question.options.map((option, position) => {
-            const removed = question.hiddenOptions.includes(position);
-            const isHeldPick = heldResult && heldResult.picked === position;
-            const resultClass = isHeldPick
-              ? heldResult.correct
-                ? ' option-correct'
-                : ' option-wrong'
-              : !heldResult && picked === position
-                ? ' option-pending'
-                : '';
-            return (
-              <button
-                key={`${question.id}-${position}`}
-                type="button"
-                className={`option${removed ? ' removed' : ''}${resultClass}`}
-                disabled={removed || picked !== null || Boolean(heldResult)}
-                onClick={() => void submitAnswer(position)}
-              >
-                <strong style={{ color: 'var(--accent)', marginRight: 8 }}>{position + 1}.</strong>
-                {option}
-              </button>
-            );
-          })}
         </div>
-        {heldResult ? (
-          <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', alignItems: 'center' }}>
-            <p className={`answer-inline-status ${heldResult.correct ? 'correct' : 'wrong'}`} style={{ margin: 0 }}>
-              {heldResult.correct ? '✓ Correct answer!' : '✕ Wrong answer!'}
-            </p>
-            {onDismissHold && (
-              <button
-                type="button"
-                className="compact-btn"
-                onClick={() => {
-                  playUiClose();
-                  onDismissHold();
-                }}
-              >
-                Continue
-              </button>
-            )}
+      ) : isJailPenalty ? (
+        <div className="property-modal-head">
+          <span className="property-modal-icon" aria-hidden="true">
+            <span className="se-modal-icon-anim">
+              <CornerLogo corner="debug_jail" />
+            </span>
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span className="pill" style={{ background: 'rgba(148, 163, 184, 0.18)', color: '#cbd5e1' }}>
+              CORNER PENALTY · TILE 10
+            </span>
+            <h3 className="turn-dock-title">{titleFor(resolveKind, view, resolveIndex)}</h3>
           </div>
-        ) : (
-          <>
-            <div className="row" style={{ marginTop: 12 }}>
+        </div>
+      ) : (
+        <>
+          {resolveKind === 'buy_question' && resolveIndex !== null && (
+            <PropertyCard view={view} index={resolveIndex} compact />
+          )}
+          <h3 className="turn-dock-title">{titleFor(resolveKind, view, resolveIndex)}</h3>
+        </>
+      )}
+      <p className="turn-dock-question">{question.text}</p>
+      <div className="options">
+        {question.options.map((option, position) => {
+          const removed = question.hiddenOptions.includes(position);
+          const isHeldPick = heldResult && heldResult.picked === position;
+          const resultClass = isHeldPick
+            ? heldResult.correct
+              ? ' option-correct'
+              : ' option-wrong'
+            : !heldResult && picked === position
+              ? ' option-pending'
+              : '';
+          return (
+            <button
+              key={`${question.id}-${position}`}
+              type="button"
+              className={`option${removed ? ' removed' : ''}${resultClass}`}
+              disabled={removed || picked !== null || Boolean(heldResult)}
+              onClick={() => void submitAnswer(position)}
+            >
+              <strong style={{ color: 'var(--accent)', marginRight: 8 }}>{position + 1}.</strong>
+              {option}
+            </button>
+          );
+        })}
+      </div>
+      {heldResult ? (
+        <div className="row" style={{ marginTop: 10, justifyContent: 'space-between', alignItems: 'center' }}>
+          <p className={`answer-inline-status ${heldResult.correct ? 'correct' : 'wrong'}`} style={{ margin: 0 }}>
+            {heldResult.correct ? '✓ Correct answer!' : '✕ Wrong answer!'}
+          </p>
+          {onDismissHold && (
+            <button
+              type="button"
+              className="compact-btn"
+              onClick={() => {
+                playUiClose();
+                onDismissHold();
+              }}
+            >
+              Continue
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {(canHint || canJailPass) && (
+            <div className="row" style={{ marginTop: 10 }}>
               {canHint && (
                 <button
                   type="button"
@@ -392,12 +611,13 @@ function QuestionModal({
                 </button>
               )}
             </div>
-            {turn && <Countdown deadline={turn.deadline} now={now} total={total} />}
-            <p className="muted">No answer in time counts as wrong.</p>
-          </>
-        )}
-      </div>
-    </div>
+          )}
+          <p className="muted turn-dock-note">
+            The board stays open: tap any tile to check its value. Drag the title bar to move this, and press R to put it back. No answer in time counts as wrong.
+          </p>
+        </>
+      )}
+    </TurnDock>
   );
 }
 
@@ -412,53 +632,109 @@ function titleFor(kind: string | null, view: ClientView, overrideIndex?: number 
   }
 }
 
-function BuyModal({ view, now }: ModalProps): JSX.Element | null {
+function BuyDock({
+  view,
+  now,
+  onOpenManage,
+  onOpenTrade,
+}: ModalProps): JSX.Element | null {
   const me = view.me;
   const turn = view.turn;
   const index = turn?.resolveIndex;
   const component = index !== null && index !== undefined ? componentAt(index) : null;
 
-  useEffect(() => {
-    if (component) playUiOpen();
-  }, [component?.index]);
-
   if (!me || !turn || !component) return null;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
-  const canAfford = myCash >= component.price;
+  const inDebt = Boolean(view.debts[me.id]);
+  const canAfford = !inDebt && myCash >= component.price;
+  const shortBy = Math.max(0, component.price - myCash);
+  const hasProperty = Object.values(view.properties).some((p) => p.ownerId === me.id && !p.mortgaged);
 
   return (
-    <div className="backdrop">
-      <div className="deed-modal" role="dialog" aria-modal="true" aria-label={`Buy ${component.name}`}>
-        <PropertyCard view={view} index={component.index}>
-          <p className="deed-balance">
-            You have <Coins value={myCash} size={12} />
-            {canAfford ? <> &middot; after buying <Coins value={myCash - component.price} size={12} /></> : ' · not enough to buy'}
-          </p>
-          <button
-            type="button"
-            className="deed-buy"
-            disabled={!canAfford}
-            onClick={() => {
-              playUiClick();
-              void send({ type: 'BUY', teamId: me.id });
-            }}
-          >
-            Buy for <Coins value={component.price} size={13} />
-          </button>
-          <button
-            type="button"
-            className="deed-pass"
-            onClick={() => {
-              playUiClick();
-              void send({ type: 'PASS_BUY', teamId: me.id });
-            }}
-          >
-            Pass to auction
-          </button>
-          <Countdown deadline={turn.deadline} now={now} total={PHASE_SECONDS.buyOrPass} />
-        </PropertyCard>
+    <TurnDock
+      label="Buy this component?"
+      tone="buy"
+      deadline={turn.deadline}
+      now={now}
+      total={PHASE_SECONDS.buyOrPass}
+      resetKey={component.index}
+    >
+      <PropertyCard view={view} index={component.index} compact />
+      <div className="turn-dock-price">
+        <span>Price <Coins value={component.price} size={13} /></span>
+        <span>Rent <Coins value={component.rent} size={13} /></span>
+        <span>You have <Coins value={myCash} size={13} /></span>
       </div>
-    </div>
+
+      {canAfford ? (
+        <>
+          <p className="turn-dock-hint">
+            Right answer! Buy it, or pass it to auction (every team can bid, you too).
+          </p>
+          <div className="turn-dock-actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                playUiClick();
+                void send({ type: 'BUY', teamId: me.id });
+              }}
+            >
+              Buy for <Coins value={component.price} size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playUiClick();
+                void send({ type: 'PASS_BUY', teamId: me.id });
+              }}
+            >
+              Pass to auction
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="turn-dock-hint warn">
+            {inDebt
+              ? 'You have an open debt, so you cannot buy yet. Clear it first, or pass it to auction.'
+              : <>Right answer, but you are <Coins value={shortBy} size={12} /> short. Mortgage or trade to raise cash, then buy. Otherwise it goes to auction and you can bid too.</>}
+          </p>
+          <div className="turn-dock-actions">
+            <button
+              type="button"
+              onClick={() => {
+                playUiOpen();
+                onOpenManage?.();
+              }}
+              disabled={!hasProperty && !inDebt}
+              title={hasProperty || inDebt ? undefined : 'You have nothing to mortgage'}
+            >
+              Mortgage
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playUiOpen();
+                onOpenTrade?.();
+              }}
+            >
+              Trade
+            </button>
+            <button
+              type="button"
+              style={{ gridColumn: '1 / -1' }}
+              onClick={() => {
+                playUiClick();
+                void send({ type: 'PASS_BUY', teamId: me.id });
+              }}
+            >
+              Pass to auction
+            </button>
+          </div>
+        </>
+      )}
+    </TurnDock>
   );
 }
 
@@ -678,47 +954,35 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
   const turn = view.turn;
   const mysteryIndex = turn?.resolveIndex ?? null;
   const tile = mysteryIndex !== null ? tileAt(mysteryIndex) : null;
-  const isBlackMarket = Boolean(tile && tile.kind === 'mystery' && tile.mystery === 'black_market');
 
   useEffect(() => {
     if (!me || !turn || mysteryIndex === null) return;
-    if (isBlackMarket) playBlackMarketSlide();
-    else playMysteryBoxLand();
-  }, [mysteryIndex, isBlackMarket]);
+    playMysteryBoxLand();
+  }, [mysteryIndex]);
 
   if (!me || !turn || mysteryIndex === null || !tile) return null;
   const mysteryKind = tile.kind === 'mystery' ? tile.mystery : 'mystery_box';
-  const cost = isBlackMarket ? 100 : 50;
+  const cost = MYSTERY_BOX_COST;
   const myCash = view.teams.find((t) => t.id === me.id)?.cash ?? 0;
 
   return (
     <div className="backdrop">
-      <div className={`modal property-modal ${isBlackMarket ? 'se-modal-noir' : 'se-modal-box'}`}>
-        {isBlackMarket && <div className="se-noir-sweep" aria-hidden="true" />}
+      <div className="modal property-modal se-modal-box">
         <div className="property-modal-head">
           <span className="property-modal-icon" aria-hidden="true">
-            <span className={isBlackMarket ? 'se-modal-icon-anim' : 'se-modal-icon-shake'}>
+            <span className="se-modal-icon-shake">
               <MysteryLogo mystery={mysteryKind} />
             </span>
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <span
-              className="pill"
-              style={
-                isBlackMarket
-                  ? { background: 'rgba(148, 163, 184, 0.16)', color: '#cbd5e1' }
-                  : { background: 'rgba(245, 198, 86, 0.18)', color: 'var(--accent)' }
-              }
-            >
-              {isBlackMarket ? 'UNDERGROUND DEAL · TILE 15' : 'SPECIAL TILE · TILE 12'}
+            <span className="pill" style={{ background: 'rgba(245, 198, 86, 0.18)', color: 'var(--accent)' }}>
+              SPECIAL TILE · TILE 12
             </span>
-            <h3 style={{ marginTop: 4 }}>{isBlackMarket ? 'Black Market' : 'Mystery Box'}</h3>
+            <h3 style={{ marginTop: 4 }}>Mystery Box</h3>
           </div>
         </div>
         <p className="muted">
-          {isBlackMarket
-            ? <>Pay <Coins value={cost} size={12} /> for one power card, hidden until you buy it.</>
-            : <>Pay <Coins value={cost} size={12} /> to open: often nothing, sometimes coins, sometimes a power card.</>}
+          Pay <Coins value={cost} size={12} /> to open: often nothing, sometimes coins, sometimes a power card.
         </p>
         <div className="row" style={{ marginTop: 12 }}>
           <button
@@ -813,7 +1077,7 @@ function RerollModal({ view, now }: ModalProps): JSX.Element | null {
       <div className="modal property-modal">
         <div className="property-modal-head">
           <span className="property-modal-icon" aria-hidden="true">
-            <MysteryLogo mystery="client_twist" />
+            <MysteryLogo mystery="treasure" />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <span className="pill" style={{ background: 'rgba(108, 200, 240, 0.16)', color: 'var(--access)' }}>

@@ -6330,3 +6330,275 @@ button:hover:not(:disabled) {
   color: var(--accent, #F2B441);
   border-color: color-mix(in srgb, var(--accent, #F2B441) 45%, transparent);
 }
+
+/* ---------- turn dock: the question and the buy choice, pinned to a corner ----------
+   A modal hides the board, so a team could not check a component's value
+   before answering. The dock has no backdrop: the board, tile cards and
+   standings stay clickable around it. It is highlighted so it is not missed. */
+
+.turn-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 14px;
+  box-shadow: 0 0 0 4px rgba(242, 180, 65, 0.16), 0 18px 48px rgba(0, 0, 0, 0.55);
+  animation: dock-in 0.28s cubic-bezier(0.22, 1, 0.36, 1), dock-glow 2.2s ease-in-out 0.3s infinite;
+}
+
+.turn-dock.turn-dock-buy {
+  border-color: var(--ok);
+  box-shadow: 0 0 0 4px rgba(127, 217, 154, 0.16), 0 18px 48px rgba(0, 0, 0, 0.55);
+  animation: dock-in 0.28s cubic-bezier(0.22, 1, 0.36, 1), dock-glow-buy 2.2s ease-in-out 0.3s infinite;
+}
+
+.turn-dock.urgent {
+  border-color: var(--danger);
+}
+
+.turn-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  background: var(--accent);
+  color: #16141a;
+}
+
+.turn-dock-buy .turn-dock-head {
+  background: var(--ok);
+}
+
+.turn-dock.urgent .turn-dock-head {
+  background: var(--danger);
+}
+
+.turn-dock-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.turn-dock-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.turn-dock-fold {
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  color: inherit;
+  border-radius: 999px;
+}
+
+.turn-dock-fold:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.3);
+  border-color: rgba(0, 0, 0, 0.45);
+}
+
+.turn-dock-body {
+  padding: 12px 14px 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.turn-dock-body .deed-card {
+  width: 100%;
+  box-shadow: none;
+}
+
+.turn-dock-title {
+  margin: 10px 0 2px;
+  font-size: 14px;
+}
+
+.turn-dock-question {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text, #e8f0f1);
+}
+
+.turn-dock .options {
+  margin-top: 10px;
+  gap: 6px;
+}
+
+.turn-dock .option {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.turn-dock-note {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+}
+
+.turn-dock-price {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.turn-dock-hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.turn-dock-hint.warn {
+  color: var(--danger);
+}
+
+.turn-dock-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.turn-dock-actions button {
+  padding: 9px 10px;
+  font-size: 13px;
+}
+
+.turn-dock-bar {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.turn-dock-bar > div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s linear;
+}
+
+.turn-dock-buy .turn-dock-bar > div {
+  background: var(--ok);
+}
+
+.turn-dock.urgent .turn-dock-bar > div {
+  background: var(--danger);
+}
+
+.turn-dock.folded {
+  width: min(250px, calc(100vw - 32px));
+  animation: none;
+}
+
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dock-glow {
+  50% {
+    box-shadow: 0 0 0 8px rgba(242, 180, 65, 0.06), 0 18px 48px rgba(0, 0, 0, 0.55);
+  }
+}
+
+@keyframes dock-glow-buy {
+  50% {
+    box-shadow: 0 0 0 8px rgba(127, 217, 154, 0.06), 0 18px 48px rgba(0, 0, 0, 0.55);
+  }
+}
+
+@media (max-width: 1120px) {
+  .turn-dock {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 62dvh;
+  }
+
+  .turn-dock.folded {
+    left: auto;
+    width: min(250px, calc(100vw - 16px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-dock,
+  .turn-dock.turn-dock-buy {
+    animation: none;
+  }
+}
+
+/* A movable dock is dragged by its title bar. */
+
+.turn-dock-head.movable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.turn-dock.dragging,
+.turn-dock.dragging .turn-dock-head {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Penalty questions keep the look the old modal gave them. */
+
+.turn-dock.turn-dock-skin-hacker {
+  border-color: rgba(239, 68, 68, 0.6);
+  background: radial-gradient(circle at 50% 0%, #2e171b 0%, #18141a 60%);
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.16), 0 18px 48px rgba(0, 0, 0, 0.55);
+  animation: dock-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.turn-dock.turn-dock-skin-hacker .turn-dock-head {
+  background: #ef4444;
+  color: #fff;
+}
+
+.turn-dock.turn-dock-skin-hacker .turn-dock-bar > div {
+  background: #ef4444;
+}
+
+.turn-dock.turn-dock-skin-jail {
+  border-color: rgba(148, 163, 184, 0.6);
+  background: radial-gradient(circle at 50% 0%, #222936 0%, #151820 62%);
+  box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.14), 0 18px 48px rgba(0, 0, 0, 0.55);
+  animation: dock-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.turn-dock.turn-dock-skin-jail .turn-dock-head {
+  background: #94a3b8;
+}
+
+.turn-dock.turn-dock-skin-jail .turn-dock-bar > div {
+  background: #94a3b8;
+}
+
+.turn-dock.urgent.turn-dock-skin-hacker,
+.turn-dock.urgent.turn-dock-skin-jail {
+  border-color: var(--danger);
+}

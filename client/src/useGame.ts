@@ -51,7 +51,7 @@ export interface ClientView {
     resolveIndex: number | null; rentAmount: number | null;
   } | null;
   auction: {
-    index: number; excludedTeamId: string; openingBid: number;
+    index: number; excludedTeamId: string | null; openingBid: number;
     highestBid: number | null; highestBidderId: string | null; deadline: number;
   } | null;
   debts: Record<string, { teamId: string; amount: number; deadline: number; creditorId: string | null }>;

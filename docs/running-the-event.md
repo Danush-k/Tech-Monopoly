@@ -126,6 +126,24 @@ Plan (every other team pays 25).
 **Delete a chat message.** Hosts and the organiser can remove a message. It
 stays in the record, marked deleted.
 
+## Keyboard shortcuts
+
+These work on a team's game screen. None of them fire while you are typing in
+a chat or text box.
+
+| Key | What it does |
+| --- | --- |
+| **Space** | Roll the dice. After you have rolled and finished, it ends your turn. |
+| **1** to **9** | Answer the open question with that numbered option. |
+| **R** | Put the question popup back in its corner after you have moved it. It only works while a question is open. |
+| **Esc** | Close the tile card, Properties, Trade or inbox window that is open. |
+
+**Moving the question popup.** The question sits in the bottom-right corner so
+the board stays usable. Drag its title bar to move it out of the way of a tile
+you want to check; it stays inside the screen and is remembered for the next
+question. Press **R**, or the small **Reset** button that appears once it has
+moved, to send it back. **Hide** folds it down to its title bar.
+
 ## If something goes wrong
 
 - **A team loses its connection.** Timers keep running and the defaults apply:

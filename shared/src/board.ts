@@ -25,7 +25,7 @@ export const BOARD: readonly Tile[] = [
   { index: 12, kind: 'mystery', mystery: 'mystery_box', name: 'Mystery Box', emoji: '\u{1F4E6}' },
   { index: 13, kind: 'component', name: 'Form Validation', side: 'CORE', weight: 2, price: 200, rent: 90, emoji: '✅', passTest: 'Blank and wrong-format input is rejected by the server' },
   { index: 14, kind: 'component', name: 'Edit or Cancel', side: 'CORE', weight: 2, price: 200, rent: 90, emoji: '✏️', passTest: 'Only the owner changes it; cancelling frees capacity' },
-  { index: 15, kind: 'mystery', mystery: 'black_market', name: 'Black Market', emoji: '\u{1F576}' },
+  { index: 15, kind: 'mystery', mystery: 'secret_mission', name: 'Secret Mission', emoji: '\u{1F52E}' },
   { index: 16, kind: 'component', name: 'Search and Filter', side: 'CORE', weight: 3, price: 250, rent: 125, emoji: '\u{1F50D}', passTest: 'Keyword and filter work together' },
   { index: 17, kind: 'component', name: 'Poster Upload', side: 'CORE', weight: 4, price: 300, rent: 160, emoji: '\u{1F5BC}', passTest: 'Wrong type or oversize file is rejected' },
   { index: 18, kind: 'component', name: 'Seat Booking', side: 'CORE', weight: 4, price: 300, rent: 160, emoji: '\u{1F4BA}', passTest: 'Capacity is never exceeded' },
@@ -34,7 +34,7 @@ export const BOARD: readonly Tile[] = [
   { index: 20, kind: 'corner', corner: 'hackathon', name: 'Hackathon', emoji: '\u{1F4BB}' },
 
   { index: 21, kind: 'component', name: 'Event Ratings', side: 'ENGAGE', weight: 1, price: 150, rent: 60, emoji: '⭐', passTest: 'The average updates; one rating per student' },
-  { index: 22, kind: 'mystery', mystery: 'client_twist', name: 'Client Twist', emoji: '\u{1F300}' },
+  { index: 22, kind: 'mystery', mystery: 'server_glitch', name: 'Server Glitch', emoji: '\u{1F300}' },
   { index: 23, kind: 'component', name: 'Reminders', side: 'ENGAGE', weight: 2, price: 200, rent: 90, emoji: '\u{1F514}', passTest: 'A reminder appears once, not twice' },
   { index: 24, kind: 'component', name: 'Share Event', side: 'ENGAGE', weight: 2, price: 200, rent: 90, emoji: '\u{1F517}', passTest: 'The link opens the correct event' },
   { index: 25, kind: 'mystery', mystery: 'hacker_attack', name: 'Hacker Attack', emoji: '\u{1F9D1}‍\u{1F4BB}' },
