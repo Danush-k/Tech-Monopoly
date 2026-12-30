@@ -430,6 +430,9 @@ export const Board = memo(function Board({
                 m.nextHopAt = 0;
                 const landed = m.settledPos;
                 landHoldUntilRef.current = now + LAND_HOLD_MS;
+                setActiveMovingTiles((prev) =>
+                  prev[team.id] === landed ? prev : { ...prev, [team.id]: landed },
+                );
                 setLandedTile(landed);
                 setTimeout(() => setLandedTile((cur) => (cur === landed ? null : cur)), LAND_HIGHLIGHT_MS);
               }
@@ -482,9 +485,34 @@ export const Board = memo(function Board({
     return () => cancelAnimationFrame(raf);
   }, [activeTeams]);
 
+  // Also sync immediately when reduced-motion snaps tokens directly without hopping.
   useEffect(() => {
-    setActiveMovingTiles(Object.fromEntries(activeTeams.map((t) => [t.id, t.position])));
-  }, [posKey]);
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const hydrating = Date.now() - mountedAtRef.current < 350;
+    if (reduced || hydrating) {
+      setActiveMovingTiles(Object.fromEntries(activeTeams.map((t) => [t.id, t.position])));
+    } else {
+      // Ensure newly joined teams appear in the map without spoiling in-flight destination tiles.
+      setActiveMovingTiles((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const t of activeTeams) {
+          if (next[t.id] === undefined) {
+            next[t.id] = motionRef.current[t.id]?.settledPos ?? t.position;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+  }, [posKey, activeTeams.length]);
+
+  // Never spoil the destination tile highlight while the dice are still rolling or the token is moving.
+  const activeTurnMotion = view.turn?.teamId ? motionRef.current[view.turn.teamId] : undefined;
+  const activeTurnInFlight =
+    diceRolling ||
+    performance.now() < diceHoldUntilRef.current ||
+    Boolean(activeTurnMotion && (activeTurnMotion.hop !== null || activeTurnMotion.queue.length > 0));
 
   const { byId, fullSides } = useMemo(() => {
     const idMap = new Map(view.teams.map((t) => [t.id, t]));
@@ -520,7 +548,7 @@ export const Board = memo(function Board({
             justLanded={landedTile === tile.index}
             justPurchased={newlyPurchasedTile === tile.index}
             inAuction={view.auction?.index === tile.index}
-            inFocus={view.turn?.resolveIndex === tile.index}
+            inFocus={!activeTurnInFlight && view.turn?.resolveIndex === tile.index}
             isLocated={locatedTileIndex === tile.index}
             locatedColour={locatedColour}
             onSelect={onSelectTile}
