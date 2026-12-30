@@ -228,7 +228,9 @@ describe('time to decide after a roll', () => {
     expect(h.state.turn!.resolve!.kind).toBe('buy_question');
     h.now += 2;
     h.run({ type: 'TICK' });
-    expect(h.state.auction).not.toBeNull();
+    // Timed-out buy question ends the turn with no auction.
+    expect(h.state.auction).toBeNull();
+    expect(h.state.turn!.phase).toBe('TURN_END');
   });
 
   it('gives at least ten seconds to decide every short choice', () => {

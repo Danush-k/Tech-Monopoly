@@ -23,21 +23,21 @@ describe('buying an unowned component', () => {
     expect(h.cash('A')).toBe(STARTING_CASH - 150);
   });
 
-  it('auctions the component after a wrong answer', () => {
+  it('ends the turn with no auction after a wrong answer', () => {
     const h = harness();
     landOn(h, 'A', 11);
     h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
-    expect(h.state.auction).not.toBeNull();
-    expect(h.state.auction!.openingBid).toBe(auctionOpeningBid(150));
-    // The team that missed the question may not bid in the auction it caused.
-    expect(h.state.auction!.excludedTeamId).toBe('A');
+    expect(h.state.auction).toBeNull();
+    expect(h.state.properties[11]!.ownerId).toBeNull();
+    expect(h.state.turn!.phase).toBe('TURN_END');
   });
 
-  it('auctions the component when the question times out', () => {
+  it('ends the turn with no auction when the question times out', () => {
     const h = harness();
     landOn(h, 'A', 11);
     h.advance(PHASE_SECONDS.buyQuestion + MAX_MOVE_ALLOWANCE_SECONDS + 1);
-    expect(h.state.auction).not.toBeNull();
+    expect(h.state.auction).toBeNull();
+    expect(h.state.properties[11]!.ownerId).toBeNull();
   });
 
   it('auctions the component when the team passes', () => {
@@ -83,21 +83,19 @@ describe('buying an unowned component', () => {
       expect(h.state.auction).toBeNull();
     });
 
-    it('lets the team pass it to an auction it can bid in', () => {
+    it('ends the turn with no auction when a broke team ends its buy window', () => {
       const h = broke();
       h.run({ type: 'PASS_BUY', teamId: 'A' });
-      expect(h.state.auction!.index).toBe(11);
-      expect(h.state.auction!.excludedTeamId).toBeNull();
-      h.run({ type: 'BID', teamId: 'B', amount: auctionOpeningBid(150) });
-      h.advance(PHASE_SECONDS.auction + 1);
-      expect(h.state.properties[11]!.ownerId).toBe('B');
+      expect(h.state.auction).toBeNull();
+      expect(h.state.properties[11]!.ownerId).toBeNull();
+      expect(h.state.turn!.phase).toBe('TURN_END');
     });
 
-    it('goes to auction when the buy window times out', () => {
+    it('ends the turn with no auction when a broke team buy window times out', () => {
       const h = broke();
       h.advance(PHASE_SECONDS.buyOrPass + MAX_MOVE_ALLOWANCE_SECONDS + 1);
-      expect(h.state.auction!.index).toBe(11);
-      expect(h.state.auction!.excludedTeamId).toBeNull();
+      expect(h.state.auction).toBeNull();
+      expect(h.state.properties[11]!.ownerId).toBeNull();
     });
 
     it('lets the team mortgage a component and then buy', () => {
@@ -131,9 +129,11 @@ describe('buying an unowned component', () => {
       expect(h.state.auction).toBeNull();
     });
 
-    it('treats a team with an open debt the same way: it cannot buy, but can pass to auction', () => {
+    it('treats a team with an open debt the same way: it cannot buy, and ends turn with no auction', () => {
       const h = harness();
-      landOn(h, 'A', 11);
+      h.state.teams['A']!.position = 8;
+      h.dice(1, 2);
+      h.run({ type: 'ROLL', teamId: 'A' });
       h.run({ type: 'ANSWER', teamId: 'A', option: CORRECT });
       h.state.debts['A'] = {
         teamId: 'A',
@@ -145,7 +145,10 @@ describe('buying an unowned component', () => {
       expect(h.tryRun({ type: 'BUY', teamId: 'A' })).toBe('IN_DEBT');
       expect(h.state.auction).toBeNull();
       h.run({ type: 'PASS_BUY', teamId: 'A' });
-      expect(h.state.auction!.index).toBe(11);
+      expect(h.state.auction).toBeNull();
+      // With an open debt, openTurnEnd ends A's turn immediately and moves on to B.
+      expect(h.state.turn!.teamId).toBe('B');
+      expect(h.state.turn!.phase).toBe('ROLL');
     });
   });
 
@@ -174,10 +177,15 @@ describe('buying an unowned component', () => {
 });
 
 describe('auctions', () => {
+  function openAuction(h: ReturnType<typeof harness>, teamId = 'A', index = 11): void {
+    landOn(h, teamId, index);
+    h.run({ type: 'ANSWER', teamId, option: CORRECT });
+    h.run({ type: 'PASS_BUY', teamId });
+  }
+
   it('sells to the highest bidder and charges the bank', () => {
     const h = harness({ teams: ['A', 'B', 'C'] });
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
+    openAuction(h);
     h.run({ type: 'BID', teamId: 'B', amount: 75 });
     h.run({ type: 'BID', teamId: 'C', amount: 85 });
     h.advance(PHASE_SECONDS.auction + 1);
@@ -188,31 +196,31 @@ describe('auctions', () => {
 
   it('leaves the component unowned when nobody bids', () => {
     const h = harness();
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
+    openAuction(h);
     h.advance(PHASE_SECONDS.auction + 1);
     expect(h.state.properties[11]!.ownerId).toBeNull();
   });
 
-  it('refuses a bid from the landing team after a wrong answer', () => {
+  it('allows the passing team to bid in the auction it opened', () => {
     const h = harness();
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
-    expect(h.tryRun({ type: 'BID', teamId: 'A', amount: 100 })).toBe('CANNOT_BID');
+    openAuction(h);
+    expect(h.state.auction!.excludedTeamId).toBeNull();
+    h.run({ type: 'BID', teamId: 'A', amount: 100 });
+    h.advance(PHASE_SECONDS.auction + 1);
+    expect(h.state.properties[11]!.ownerId).toBe('A');
   });
 
-  it('refuses a bid from the landing team when the question times out', () => {
+  it('excludes a rate-limited team from bidding in its forced auction', () => {
     const h = harness();
+    h.state.turn!.rateLimited = true;
     landOn(h, 'A', 11);
-    h.advance(PHASE_SECONDS.buyQuestion + MAX_MOVE_ALLOWANCE_SECONDS + 1);
     expect(h.state.auction!.excludedTeamId).toBe('A');
     expect(h.tryRun({ type: 'BID', teamId: 'A', amount: 100 })).toBe('CANNOT_BID');
   });
 
   it('refuses a bid below the opening bid or increment', () => {
     const h = harness({ teams: ['A', 'B', 'C'] });
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
+    openAuction(h);
     expect(h.tryRun({ type: 'BID', teamId: 'B', amount: 0 })).toBe('INVALID_INPUT');
     expect(h.tryRun({ type: 'BID', teamId: 'B', amount: 9 })).toBe('BID_TOO_LOW');
     h.run({ type: 'BID', teamId: 'B', amount: auctionOpeningBid(150) });
@@ -221,15 +229,14 @@ describe('auctions', () => {
 
   it('refuses a bid above the bidder cash', () => {
     const h = harness({ teams: ['A', 'B'], startingCash: 80 });
+    h.state.turn!.rateLimited = true;
     landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
     expect(h.tryRun({ type: 'BID', teamId: 'B', amount: 81 })).toBe('INSUFFICIENT_FUNDS');
   });
 
   it('keeps the first bid when a tie is attempted', () => {
     const h = harness({ teams: ['A', 'B', 'C'] });
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
+    openAuction(h);
     h.run({ type: 'BID', teamId: 'B', amount: 100 });
     expect(h.tryRun({ type: 'BID', teamId: 'C', amount: 100 })).toBe('BID_TOO_LOW');
     h.advance(PHASE_SECONDS.auction + 1);
@@ -238,8 +245,7 @@ describe('auctions', () => {
 
   it('reserves the highest bid so it cannot be spent elsewhere', () => {
     const h = harness({ teams: ['A', 'B'] });
-    landOn(h, 'A', 11);
-    h.run({ type: 'ANSWER', teamId: 'A', option: WRONG });
+    openAuction(h);
     h.run({ type: 'BID', teamId: 'B', amount: 900 });
     expect(h.tryRun({ type: 'DECLARE_BANKRUPTCY', teamId: 'B' })).toBe('HOLDS_HIGHEST_BID');
   });

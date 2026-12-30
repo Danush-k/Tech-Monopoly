@@ -347,9 +347,10 @@ describe('debt settlement sells tiers before it mortgages', () => {
     const ticked = apply(state, { type: 'TICK' }, NOW);
     expect(ticked.ok).toBe(true);
     if (!ticked.ok) return;
-    // Everything was realised: no tier left standing, and the tile is mortgaged.
+    // Everything was realised: no tier left standing, and bankruptcy releases the tile back to market.
     expect(componentLevel(ticked.state, 18)).toBe(0);
-    expect(ticked.state.properties[18]!.mortgaged).toBe(true);
+    expect(ticked.state.teams['owner']!.status).toBe('bankrupt');
+    expect(ticked.state.properties[18]).toMatchObject({ ownerId: null, mortgaged: false });
     expect(checkInvariants(ticked.state, { ledger: false })).toEqual([]);
   });
 

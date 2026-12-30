@@ -86,6 +86,25 @@ function payCreditor(
 export function markBankrupt(state: RoomState, teamId: TeamId, events: GameEvent[]): void {
   const t = team(state, teamId);
   if (t.status === 'removed') return;
+  // Cancel any open/countered trades involving the bankrupt team so released
+  // components cannot be claimed by stale offers.
+  for (const trade of state.trades) {
+    if (
+      (trade.fromTeamId === teamId || trade.toTeamId === teamId) &&
+      (trade.status === 'open' || trade.status === 'countered')
+    ) {
+      trade.status = 'cancelled';
+      events.push({ type: 'TRADE_CANCELLED', threadId: trade.id, reason: 'bankruptcy' });
+    }
+  }
+  // Free every owned component back to the market while keeping holdersUsed and
+  // ownerHistory intact so max-traded components stay frozen/retired.
+  for (const p of ownedBy(state, teamId)) {
+    p.ownerId = null;
+    p.mortgaged = false;
+    p.locked = false;
+    p.level = 0;
+  }
   t.status = 'bankrupt';
   t.cards = [];
   t.armedDouble = false;

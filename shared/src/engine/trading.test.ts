@@ -368,12 +368,13 @@ describe('emergency broadcast', () => {
     ).toBe('ALREADY_RESPONDED');
   });
 
-  it('falls back to auto-mortgage when nobody responds', () => {
+  it('falls back to auto-mortgage and releases component on bankruptcy when nobody responds', () => {
     const h = debtor();
     h.run({ type: 'BROADCAST_OFFER', teamId: 'A', items: side({ components: [9] }), askingCash: 300 });
     h.advance(DEBT_WINDOW_SECONDS + 1);
     expect(h.state.trades[0]!.status).toBe('expired');
-    expect(h.state.properties[9]!.mortgaged).toBe(true);
+    expect(h.state.teams['A']!.status).toBe('bankrupt');
+    expect(h.state.properties[9]).toMatchObject({ ownerId: null, mortgaged: false });
   });
 });
 

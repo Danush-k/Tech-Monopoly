@@ -95,7 +95,8 @@ describe('debt', () => {
     runUntilTurn(h, 'A');
     expect(h.state.turn!.teamId).toBe('A');
     expect(h.state.debts['A']).toBeUndefined();
-    expect(h.state.properties[9]!.mortgaged).toBe(true);
+    expect(h.state.teams['A']!.status).toBe('bankrupt');
+    expect(h.state.properties[9]).toMatchObject({ ownerId: null, mortgaged: false });
   });
 
   it('blocks spending while a debt is open', () => {
@@ -112,7 +113,8 @@ describe('debt', () => {
     landOn(h, 'A', 19);
     h.run({ type: 'END_PLAY' });
     expect(h.state.debts['A']).toBeUndefined();
-    expect(h.state.properties[9]!.mortgaged).toBe(true);
+    expect(h.state.teams['A']!.status).toBe('bankrupt');
+    expect(h.state.properties[9]).toMatchObject({ ownerId: null, mortgaged: false });
   });
 });
 
@@ -132,27 +134,50 @@ describe('bankruptcy', () => {
     expect(h.state.teams['A']!.status).toBe('active');
   });
 
-  it('mortgages everything and zeroes cash when declared', () => {
+  it('releases components back to market (preserving trade limit history) and zeroes cash when declared', () => {
     const h = harness({ teams: ['A', 'B'] });
     h.state.properties[9]!.ownerId = 'A';
+    h.state.properties[9]!.holdersUsed = 2;
+    h.state.properties[9]!.ownerHistory = [{ teamId: 'B', via: 'buy', at: 1 }, { teamId: 'A', via: 'trade', at: 2, fromTeamId: 'B' }];
+    h.state.properties[11]!.ownerId = 'A';
+    h.state.properties[11]!.holdersUsed = 4; // maxed for 6-team default (n - 2 = 4)
     h.state.teams['A']!.cards = ['shield'];
     h.run({ type: 'DECLARE_BANKRUPTCY', teamId: 'A' });
-    expect(h.state.properties[9]!.mortgaged).toBe(true);
+    expect(h.state.properties[9]).toMatchObject({ ownerId: null, mortgaged: false, locked: false, level: 0, holdersUsed: 2 });
+    expect(h.state.properties[9]!.ownerHistory).toHaveLength(2);
+    expect(h.state.properties[11]).toMatchObject({ ownerId: null, mortgaged: false, holdersUsed: 4 });
     expect(h.cash('A')).toBe(0);
     expect(h.state.teams['A']!.cards).toEqual([]);
     expect(h.state.teams['A']!.status).toBe('bankrupt');
+    // Landing on the released component that hit its holder limit retires/freezes it.
+    h.state.turn!.teamId = 'B';
+    h.state.turn!.phase = 'ROLL';
+    h.state.turn!.bonusRollUsed = true;
+    h.state.teams['B']!.position = 7;
+    h.dice(2, 2);
+    h.run({ type: 'ROLL', teamId: 'B' });
+    expect(h.state.turn!.phase).toBe('TURN_END');
+    expect(h.events.some((e) => e.type === 'COMPONENT_RETIRED' && e.index === 11)).toBe(true);
+    // Landing on the component with remaining holder slots lets B buy it.
+    h.state.turn!.teamId = 'B';
+    h.state.turn!.phase = 'ROLL';
+    h.state.turn!.bonusRollUsed = true;
+    h.state.teams['B']!.position = 5;
+    h.dice(2, 2);
+    h.run({ type: 'ROLL', teamId: 'B' });
+    expect(h.state.turn!.resolve?.kind).toBe('buy_question');
   });
 
-  it('lets a bankrupt team redeem once it has cash again', () => {
+  it('lets a bankrupt team become active again once it has cash', () => {
     const h = harness({ teams: ['A', 'B'] });
     h.state.properties[11]!.ownerId = 'A';
     h.run({ type: 'DECLARE_BANKRUPTCY', teamId: 'A' });
+    expect(h.state.properties[11]!.ownerId).toBeNull();
     h.run({ type: 'HOST_ADJUST_CASH', teamId: 'A', delta: 300, detail: 'sponsorship' });
     expect(h.state.teams['A']!.status).toBe('active');
     landOn(h, 'A', 30); // Tax Audit, costs 100
     expect(h.state.turn!.phase).toBe('TURN_END');
-    h.run({ type: 'REDEEM', teamId: 'A', index: 11 });
-    expect(h.state.properties[11]!.mortgaged).toBe(false);
+    expect(h.cash('A')).toBe(200);
   });
 });
 

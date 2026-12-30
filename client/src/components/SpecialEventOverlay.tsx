@@ -314,7 +314,7 @@ export function SpecialEventOverlay({
 
           {/* Classified Manila Dossier card unfolds as smoke parts */}
           <div className="special-card se-mission" data-stage={stage}>
-            <span className="se-kicker">Secret Mission · Tile 35</span>
+            <span className="se-kicker">Secret Mission</span>
             <h3 className="se-title">Classified Assignment</h3>
             <p className="se-sub">For your team’s eyes only — keep it hidden from rivals.</p>
 
@@ -478,7 +478,7 @@ export function SpecialEventOverlay({
             </div>
           </div>
 
-          <span className="se-kicker">Server Glitch · Tile 32</span>
+          <span className="se-kicker">Server Glitch</span>
           <h3 className="se-title">System Disruption</h3>
           <p className="se-sub">An unexpected outage rerouted your token across the board.</p>
 
