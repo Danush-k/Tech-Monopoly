@@ -138,6 +138,7 @@ class FirebaseSocketAdapter {
   private allRoomsCache: RoomState[] = [];
   private eventsSeq = 0;
   private seenEventsSeq = 0;
+  private hasLoadedInitialSnap = false;
   private processedCmds = new Set<string>();
   private processedChats = new Set<string>();
   private presenceMap: Record<string, boolean> = {};
@@ -250,6 +251,7 @@ class FirebaseSocketAdapter {
     this.latestState = null;
     this.eventsSeq = 0;
     this.seenEventsSeq = 0;
+    this.hasLoadedInitialSnap = false;
     this.processedCmds.clear();
     this.processedChats.clear();
   }
@@ -314,7 +316,12 @@ class FirebaseSocketAdapter {
 
         const seq = val.eventsSeq ?? 0;
         this.eventsSeq = seq;
-        if (seq > this.seenEventsSeq) {
+        if (!this.hasLoadedInitialSnap) {
+          // Seed sequence on first snapshot after join/reconnect so stale events never replay,
+          // while every subsequent live event batch (including Turn 1) always fires.
+          this.hasLoadedInitialSnap = true;
+          this.seenEventsSeq = seq;
+        } else if (seq > this.seenEventsSeq) {
           this.seenEventsSeq = seq;
           if (val.eventsJson) {
             const fresh = JSON.parse(val.eventsJson) as GameEvent[];

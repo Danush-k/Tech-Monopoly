@@ -967,34 +967,35 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
 
   return (
     <div className="backdrop">
-      <div className="modal property-modal se-modal-box">
-        <div className="property-modal-head">
-          <span className="property-modal-icon" aria-hidden="true">
-            <span className="se-modal-icon-shake">
-              <MysteryLogo mystery={mysteryKind} />
-            </span>
+      <div className="modal property-modal se-modal-box mb-choice-modal">
+        <div className="mb-choice-stage" aria-hidden="true">
+          <div className="mb-choice-halo" />
+          <span className="se-modal-icon-shake mb-choice-cube">
+            <MysteryLogo mystery={mysteryKind} />
           </span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <span className="pill" style={{ background: 'rgba(245, 198, 86, 0.18)', color: 'var(--accent)' }}>
-              SPECIAL TILE · TILE 12
-            </span>
-            <h3 style={{ marginTop: 4 }}>Mystery Box</h3>
-          </div>
         </div>
-        <p className="muted">
-          Pay <Coins value={cost} size={12} /> to open: often nothing, sometimes coins, sometimes a power card.
+        <span className="se-kicker mb-choice-kicker">Mystery Box · Tile 12</span>
+        <h3 className="mb-choice-title">Open the Mystery Box?</h3>
+        <p className="muted mb-choice-sub">
+          Spend <Coins value={cost} size={12} /> to break the seal and reveal what is inside.
         </p>
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="mb-odds-row" aria-label="Possible outcomes">
+          <span className="mb-odd empty">Empty</span>
+          <span className="mb-odd cash">+150</span>
+          <span className="mb-odd cash">+300</span>
+          <span className="mb-odd card">Power Card</span>
+        </div>
+        <div className="row" style={{ marginTop: 14, justifyContent: 'center' }}>
           <button
             type="button"
-            className="primary"
+            className="primary mb-open-btn"
             disabled={myCash < cost}
             onClick={() => {
               playUiClick();
               void send({ type: 'MYSTERY_CHOICE', teamId: me.id, accept: true });
             }}
           >
-            Pay <Coins value={cost} size={13} />
+            Open Box · <Coins value={cost} size={13} />
           </button>
           <button
             type="button"
@@ -1007,7 +1008,7 @@ function MysteryModal({ view, now }: ModalProps): JSX.Element | null {
           </button>
         </div>
         {myCash < cost && (
-          <p className="muted" style={{ color: 'var(--danger)' }}>
+          <p className="muted" style={{ color: 'var(--danger)', textAlign: 'center' }}>
             You need <Coins value={cost} size={12} /> (you hold <Coins value={myCash} size={12} />).
           </p>
         )}

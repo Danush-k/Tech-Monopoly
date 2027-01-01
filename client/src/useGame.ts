@@ -133,6 +133,8 @@ export function useGame() {
   const [session, setSession] = useState<Session | null>(storedSession());
   const [view, setView] = useState<ClientView | null>(null);
   const [log, setLog] = useState<GameEvent[]>([]);
+  const [eventBatch, setEventBatch] = useState<{ seq: number; events: GameEvent[] } | null>(null);
+  const eventSeqRef = useRef(0);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Difference between the server clock and this browser's, in milliseconds. */
@@ -158,7 +160,9 @@ export function useGame() {
       setView(next);
     };
     const onEvents = (events: GameEvent[]): void => {
+      if (!events || events.length === 0) return;
       setLog((previous) => [...previous, ...events].slice(-MAX_LOG));
+      setEventBatch({ seq: ++eventSeqRef.current, events });
     };
 
     socket.on('connect', onConnect);
@@ -212,7 +216,7 @@ export function useGame() {
   /** Server time, so every countdown on every screen agrees. */
   const serverNow = useCallback(() => Date.now() + skew.current, []);
 
-  return { session, view, log, connected, error, setError, signIn, signOut, serverNow };
+  return { session, view, log, eventBatch, connected, error, setError, signIn, signOut, serverNow };
 }
 
 /** Re-renders a few times a second so countdowns tick smoothly. */

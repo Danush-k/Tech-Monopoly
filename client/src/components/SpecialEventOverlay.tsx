@@ -7,6 +7,7 @@ import {
   playGlitchDisrupt,
   playGlitchInterference,
   playGlitchRecover,
+  playHackerAlert,
   playMissionConfirm,
   playMissionOrbLand,
   playMissionReveal,
@@ -26,7 +27,8 @@ import { cardDescription, cardLabel } from './Panels.js';
 
 export type SpecialEventItem =
   | { id: number; kind: 'treasure'; card: string }
-  | { id: number; kind: 'secret_mission'; mission: string | null }
+  | { id: number; kind: 'secret_mission'; mission: string | null; isReminder?: boolean }
+  | { id: number; kind: 'hacker_attack' }
   | { id: number; kind: 'server_glitch'; to: TileIndex }
   | { id: number; kind: 'chance'; cardId: string }
   | { id: number; kind: 'client_twist'; twist: string }
@@ -165,6 +167,10 @@ export function SpecialEventOverlay({
       playTwistReveal();
       timers.push(window.setTimeout(() => setStage('open'), 240));
       timers.push(window.setTimeout(() => setStage('revealed'), 460));
+    } else if (item.kind === 'hacker_attack') {
+      playHackerAlert();
+      timers.push(window.setTimeout(() => setStage('open'), 380));
+      timers.push(window.setTimeout(() => setStage('revealed'), 760));
     } else if (item.kind === 'mystery_result') {
       const positive = !/nothing|empty|no luck/i.test(item.detail);
       if (item.mystery === 'black_market') playBlackMarketSlide();
@@ -175,7 +181,7 @@ export function SpecialEventOverlay({
           playMysteryReveal(positive);
         }, 420),
       );
-      timers.push(window.setTimeout(() => setStage('revealed'), 680));
+      timers.push(window.setTimeout(() => setStage('revealed'), 860));
     } else if (item.kind === 'tax_audit') {
       playTaxAudit();
       timers.push(window.setTimeout(() => setStage('revealed'), 380));
@@ -206,11 +212,15 @@ export function SpecialEventOverlay({
       ? ' is-glitch'
       : item.kind === 'secret_mission'
         ? ' is-mission'
-        : item.kind === 'treasure'
-          ? ' is-treasure'
-          : item.kind === 'mystery_result' && item.mystery === 'black_market'
-            ? ' is-noir'
-            : '';
+        : item.kind === 'hacker_attack'
+          ? ' is-hacker'
+          : item.kind === 'treasure'
+            ? ' is-treasure'
+            : item.kind === 'mystery_result' && item.mystery === 'black_market'
+              ? ' is-noir'
+              : item.kind === 'mystery_result'
+                ? ' is-treasure'
+                : '';
   const cls = `special-backdrop${exiting ? ' is-exiting' : ''}${backdropMod}`;
 
   /* -------------------------------------------------------------------------
@@ -314,9 +324,13 @@ export function SpecialEventOverlay({
 
           {/* Classified Manila Dossier card unfolds as smoke parts */}
           <div className="special-card se-mission" data-stage={stage}>
-            <span className="se-kicker">Secret Mission</span>
-            <h3 className="se-title">Classified Assignment</h3>
-            <p className="se-sub">For your team’s eyes only — keep it hidden from rivals.</p>
+            <span className="se-kicker">{item.isReminder ? 'Secret Mission · Reminder' : 'Secret Mission'}</span>
+            <h3 className="se-title">{item.isReminder ? 'Active Assignment' : 'Classified Assignment'}</h3>
+            <p className="se-sub">
+              {item.isReminder
+                ? 'You already hold this secret mission — finish it before PLAY ends.'
+                : 'For your team’s eyes only — keep it hidden from rivals.'}
+            </p>
 
             <div className="dossier-sheet">
               <span className="dossier-clip" aria-hidden="true" />
@@ -645,16 +659,83 @@ export function SpecialEventOverlay({
   }
 
   /* -------------------------------------------------------------------------
-   * 6. MYSTERY BOX / BLACK MARKET OUTCOME — Cube Drop or Noir Spotlight
+   * 6. HACKER ATTACK — Security Breach Shield Slam & Laser Scan
+   * ----------------------------------------------------------------------- */
+  if (item.kind === 'hacker_attack') {
+    return (
+      <div className={cls} onClick={handleBackdropClick}>
+        <div className="special-scanlines" aria-hidden="true" />
+        <div className="hb-vignette-pulse" data-stage={stage} aria-hidden="true" />
+        <div
+          className="special-card se-hacker"
+          data-stage={stage}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Hacker Attack"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (stage !== 'revealed') skipToReveal();
+          }}
+        >
+          <div className="hb-laser" aria-hidden="true" />
+          <div className="hb-hero-stage" aria-hidden="true">
+            <span className="hb-shock-ring" />
+            <span className="hb-shock-ring hb-shock-ring-2" />
+            <div className="hb-shield-slam">
+              <MysteryLogo mystery="hacker_attack" />
+            </div>
+          </div>
+
+          <span className="se-kicker">Security Breach · Tile 25</span>
+          <h3 className="se-title">Hacker Attack!</h3>
+          <p className="se-sub">
+            An intruder breached your firewall. Answer the security challenge to block the penalty.
+          </p>
+
+          <div className="hb-terminal">
+            <span>
+              <span className="hb-dot" aria-hidden="true" />
+              {stage === 'revealed'
+                ? 'FIREWALL CHALLENGE READY'
+                : stage === 'open'
+                  ? 'ISOLATING INTRUSION…'
+                  : 'BREACH DETECTED'}
+            </span>
+            <span className="hb-code">ALERT 403</span>
+          </div>
+
+          <div className="se-actions">
+            <button
+              type="button"
+              className="se-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                dismiss();
+              }}
+            >
+              Defend now
+            </button>
+          </div>
+          <div className="se-foot">Press Enter to jump straight to the question</div>
+        </div>
+      </div>
+    );
+  }
+
+  /* -------------------------------------------------------------------------
+   * 7. MYSTERY BOX / BLACK MARKET OUTCOME — Animated Box Lid, Coins or Smoke
    * ----------------------------------------------------------------------- */
   if (item.kind === 'mystery_result') {
     const isBlack = item.mystery === 'black_market';
     const label = isBlack ? 'Black Market' : 'Mystery Box';
-    const positive = !/nothing|empty|no luck/i.test(item.detail);
+    const isEmpty = /nothing|empty|no luck/i.test(item.detail);
+    const isPowerCard = /power card/i.test(item.detail);
+    const cashMatch = item.detail.match(/\+?\s*(\d+)/);
+    const prizeCash = !isEmpty && !isPowerCard && cashMatch ? Number(cashMatch[1]) : null;
     return (
       <div className={cls} onClick={handleBackdropClick}>
         <div
-          className={`special-card se-mystery-res${isBlack ? ' is-noir' : positive ? ' is-win' : ' is-empty'}`}
+          className={`special-card se-mystery-res${isBlack ? ' is-noir' : isEmpty ? ' is-empty' : isPowerCard ? ' is-card-win' : ' is-win'}`}
           data-stage={stage}
           role="dialog"
           aria-modal="true"
@@ -665,17 +746,104 @@ export function SpecialEventOverlay({
           }}
         >
           {isBlack && <div className="se-noir-sweep" aria-hidden="true" />}
-          <div className={`se-hero-medallion ${isBlack ? 'noir' : 'box'}`} aria-hidden="true">
-            <span className="se-medallion-ring" />
-            <span className="se-mystery-emblem">
-              <MysteryLogo mystery={item.mystery} />
-            </span>
-          </div>
-          <span className="se-kicker">{label}</span>
-          <h3 className="se-title">{positive ? 'Outcome Revealed' : 'Empty Box'}</h3>
-          <p className="se-sub" style={{ fontSize: 15, color: isBlack ? '#e2e8f0' : '#f3e7c9', opacity: 1 }}>
-            {item.detail}
-          </p>
+
+          {!isBlack ? (
+            <div className="mb-stage" aria-hidden="true">
+              {!isEmpty && <div className="mb-rays" />}
+              {isEmpty ? (
+                <>
+                  <span className="mb-smoke mb-smoke-l" />
+                  <span className="mb-smoke mb-smoke-c" />
+                  <span className="mb-smoke mb-smoke-r" />
+                </>
+              ) : (
+                <div className="treasure-motes">
+                  {GOLD_MOTES.map((m, i) => (
+                    <span
+                      key={i}
+                      className={isPowerCard ? 'mb-spark-violet' : 'treasure-mote'}
+                      style={{ left: m.left, animationDelay: m.delay, ['--dx' as string]: m.dx }}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="mb-box-drop">
+                <svg className="mb-svg" viewBox="0 0 160 130" fill="none">
+                  <defs>
+                    <linearGradient id="mb-top" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#fef08a" />
+                      <stop offset="100%" stopColor="#d97706" />
+                    </linearGradient>
+                    <linearGradient id="mb-left" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#f59e0b" />
+                      <stop offset="100%" stopColor="#92400e" />
+                    </linearGradient>
+                    <linearGradient id="mb-right" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#b45309" />
+                      <stop offset="100%" stopColor="#5c2808" />
+                    </linearGradient>
+                  </defs>
+                  {/* Box base */}
+                  <polygon points="34,62 80,86 80,118 34,94" fill="url(#mb-left)" stroke="#451a03" strokeWidth="2" />
+                  <polygon points="126,62 80,86 80,118 126,94" fill="url(#mb-right)" stroke="#451a03" strokeWidth="2" />
+                  <ellipse
+                    className="mb-core-glow"
+                    cx="80"
+                    cy="62"
+                    rx="38"
+                    ry="14"
+                    fill={isEmpty ? 'rgba(148,163,184,0.38)' : isPowerCard ? 'rgba(192,132,252,0.75)' : 'rgba(253,224,71,0.85)'}
+                  />
+                  {/* Pop-off hinged lid */}
+                  <g className="mb-lid">
+                    <polygon points="80,28 130,54 80,80 30,54" fill="url(#mb-top)" stroke="#78350f" strokeWidth="2" />
+                    <path d="M55 41 L105 67 M105 41 L55 67" stroke="#fef9c3" strokeOpacity="0.6" strokeWidth="3.5" />
+                  </g>
+                  <text
+                    className="mb-q"
+                    x="80"
+                    y="100"
+                    textAnchor="middle"
+                    fill="#fef9c3"
+                    fontSize="24"
+                    fontWeight="800"
+                    fontFamily="system-ui, sans-serif"
+                  >
+                    ?
+                  </text>
+                </svg>
+              </div>
+            </div>
+          ) : (
+            <div className="se-hero-medallion noir" aria-hidden="true">
+              <span className="se-medallion-ring" />
+              <span className="se-mystery-emblem">
+                <MysteryLogo mystery={item.mystery} />
+              </span>
+            </div>
+          )}
+
+          <span className="se-kicker">{label} · Tile 12</span>
+          <h3 className="se-title">
+            {isEmpty ? 'Empty Box!' : isPowerCard ? 'Power Card Unlocked!' : prizeCash ? 'Jackpot!' : 'Outcome Revealed'}
+          </h3>
+
+          {prizeCash !== null ? (
+            <div className="mb-prize-pill">
+              + <Coins value={prizeCash} size={18} />
+            </div>
+          ) : isPowerCard ? (
+            <div className="mb-prize-pill is-card">Bonus Power Card Inside</div>
+          ) : isEmpty ? (
+            <p className="se-sub" style={{ fontSize: 14.5, color: '#cbd5e1', opacity: 1 }}>
+              Nothing inside this time — better luck on your next roll!
+            </p>
+          ) : (
+            <p className="se-sub" style={{ fontSize: 15, color: isBlack ? '#e2e8f0' : '#f3e7c9', opacity: 1 }}>
+              {item.detail}
+            </p>
+          )}
+
           <div className="se-actions">
             <button
               type="button"
@@ -685,7 +853,7 @@ export function SpecialEventOverlay({
                 dismiss();
               }}
             >
-              Continue
+              {isPowerCard ? 'Reveal card' : 'Continue'}
             </button>
           </div>
         </div>

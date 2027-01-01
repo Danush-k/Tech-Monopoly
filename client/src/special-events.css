@@ -1545,6 +1545,16 @@
   .dossier-sheet,
   .dossier-stamp,
   .dossier-objective,
+  .hb-laser,
+  .hb-shock-ring,
+  .hb-shield-slam,
+  .hb-vignette-pulse,
+  .mb-box-drop,
+  .mb-lid,
+  .mb-rays,
+  .mb-smoke,
+  .mb-spark-violet,
+  .mb-choice-halo,
   .modal.se-modal-hacker,
   .se-modal-icon-anim,
   .se-modal-icon-shake,
@@ -1560,11 +1570,391 @@
   .audit-stamp,
   .treasure-reward-card,
   .glitch-dest-card,
-  .se-twist-body {
+  .se-twist-body,
+  .mb-prize-pill {
     opacity: 1 !important;
     transform: none !important;
   }
   .se-chance-inner.is-flipped {
     transform: rotateY(180deg);
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * 8. HACKER ATTACK — Security Breach Shield Slam, Laser & Shock Rings
+ * ------------------------------------------------------------------------- */
+.special-backdrop.is-hacker {
+  background: radial-gradient(circle at 50% 42%, rgba(72, 16, 22, 0.88) 0%, rgba(11, 6, 9, 0.94) 74%);
+}
+
+.hb-vignette-pulse {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 120px rgba(239, 68, 68, 0.45);
+  animation: hb-vig 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes hb-vig {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0.35; }
+}
+
+.se-hacker {
+  background: radial-gradient(circle at 50% 18%, #341319 0%, #160c10 62%, #0e080b 100%);
+  border-color: rgba(248, 113, 113, 0.48);
+  color: #fef2f2;
+  animation: se-card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards, hb-jolt 0.36s steps(2, end);
+}
+
+@keyframes hb-jolt {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-3px, 1px); box-shadow: -3px 0 0 rgba(239, 68, 68, 0.45), 3px 0 0 rgba(248, 113, 113, 0.28); }
+  55% { transform: translate(3px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+
+.hb-laser {
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(248, 113, 113, 0.9), #fff1f2, rgba(248, 113, 113, 0.9), transparent);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.85);
+  pointer-events: none;
+  animation: hb-scan 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes hb-scan {
+  0% { opacity: 0; transform: translateY(0); }
+  15% { opacity: 1; }
+  85% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateY(340px); }
+}
+
+.hb-hero-stage {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(220, 38, 38, 0.28) 0%, rgba(24, 10, 14, 0.9) 72%);
+  border: 1.5px solid rgba(248, 113, 113, 0.45);
+}
+
+.hb-shock-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 2.5px solid rgba(248, 113, 113, 0.78);
+  opacity: 0;
+  animation: se-ring-burst 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards;
+}
+
+.hb-shock-ring-2 {
+  animation-delay: 0.24s;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.hb-shield-slam {
+  display: flex;
+  transform: scale(1.26);
+  filter: drop-shadow(0 8px 22px rgba(239, 68, 68, 0.58));
+  animation: hb-slam 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes hb-slam {
+  0% { opacity: 0; transform: translateY(-34px) scale(1.62); }
+  62% { opacity: 1; transform: translateY(4px) scale(1.18); }
+  100% { opacity: 1; transform: translateY(0) scale(1.26); }
+}
+
+.se-hacker .se-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.42);
+}
+
+.hb-terminal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fca5a5;
+  margin-top: 16px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.09);
+  border: 1px solid rgba(248, 113, 113, 0.28);
+}
+
+.hb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ef4444;
+  display: inline-block;
+  margin-right: 7px;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.se-hacker[data-stage='revealed'] .hb-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+}
+
+.hb-code {
+  color: #fef2f2;
+  opacity: 0.85;
+}
+
+.se-hacker .se-btn {
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  color: #fef2f2;
+  border: 1px solid #f87171;
+  box-shadow: 0 8px 22px rgba(220, 38, 38, 0.36);
+}
+
+/* ---------------------------------------------------------------------------
+ * 9. MYSTERY BOX — 3D Pop-Lid Reveal, Coin Burst, Violet Card Glow & Smoke
+ * ------------------------------------------------------------------------- */
+.mb-stage {
+  position: relative;
+  width: 210px;
+  height: 148px;
+  margin: 0 auto 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mb-rays {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  width: 170px;
+  height: 112px;
+  transform: translateX(-50%) scaleY(0.1);
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgba(253, 224, 71, 0.56), rgba(253, 224, 71, 0));
+  clip-path: polygon(22% 100%, 78% 100%, 100% 0%, 0% 0%);
+  opacity: 0;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease;
+}
+
+.se-mystery-res.is-card-win .mb-rays {
+  background: linear-gradient(to top, rgba(192, 132, 252, 0.6), rgba(253, 224, 71, 0.14) 55%, transparent);
+}
+
+.se-mystery-res[data-stage='open'] .mb-rays,
+.se-mystery-res[data-stage='revealed'] .mb-rays {
+  transform: translateX(-50%) scaleY(1);
+  opacity: 1;
+}
+
+.mb-box-drop {
+  position: relative;
+  z-index: 2;
+  animation: tr-chest-land 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mb-svg {
+  width: 162px;
+  height: 132px;
+  display: block;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.56));
+}
+
+.mb-lid {
+  transform-origin: 80px 56px;
+  transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.se-mystery-res[data-stage='open'] .mb-lid,
+.se-mystery-res[data-stage='revealed'] .mb-lid {
+  transform: translate(-10px, -28px) rotate(-18deg);
+}
+
+.mb-core-glow {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.se-mystery-res[data-stage='open'] .mb-core-glow,
+.se-mystery-res[data-stage='revealed'] .mb-core-glow {
+  opacity: 1;
+}
+
+.mb-spark-violet {
+  position: absolute;
+  bottom: 58px;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #fdf4ff 0%, #c084fc 55%, #7e22ce 100%);
+  box-shadow: 0 0 11px rgba(192, 132, 252, 0.92);
+  opacity: 0;
+}
+
+.se-mystery-res[data-stage='open'] .treasure-mote,
+.se-mystery-res[data-stage='revealed'] .treasure-mote,
+.se-mystery-res[data-stage='open'] .mb-spark-violet,
+.se-mystery-res[data-stage='revealed'] .mb-spark-violet {
+  animation: tr-mote-rise 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mb-smoke {
+  position: absolute;
+  bottom: 58px;
+  left: 50%;
+  border-radius: 50%;
+  filter: blur(8px);
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(203, 213, 225, 0.65) 0%, rgba(100, 116, 139, 0.32) 55%, transparent 80%);
+}
+.mb-smoke-l { width: 78px; height: 56px; margin-left: -62px; }
+.mb-smoke-c { width: 92px; height: 68px; margin-left: -46px; }
+.mb-smoke-r { width: 78px; height: 56px; margin-left: -16px; }
+
+.se-mystery-res[data-stage='open'] .mb-smoke,
+.se-mystery-res[data-stage='revealed'] .mb-smoke {
+  animation: mb-puff 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.se-mystery-res[data-stage='open'] .mb-smoke-r,
+.se-mystery-res[data-stage='revealed'] .mb-smoke-r { animation-delay: 0.06s; }
+
+@keyframes mb-puff {
+  0% { opacity: 0; transform: translateY(10px) scale(0.45); }
+  28% { opacity: 0.85; }
+  100% { opacity: 0; transform: translateY(-48px) scale(1.45); }
+}
+
+.mb-prize-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 9px 22px;
+  border-radius: 999px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #1f1404;
+  background: linear-gradient(180deg, #fef08a 0%, #eab308 100%);
+  border: 1.5px solid #fef9c3;
+  box-shadow: 0 10px 26px rgba(234, 179, 8, 0.35);
+  opacity: 0;
+  transform: translateY(12px) scale(0.88);
+  transition: opacity 0.38s ease, transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mb-prize-pill.is-card {
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  color: #faf5ff;
+  background: linear-gradient(180deg, #9333ea 0%, #6b21a8 100%);
+  border-color: #e9d5ff;
+  box-shadow: 0 10px 26px rgba(147, 51, 234, 0.4);
+}
+
+.se-mystery-res[data-stage='revealed'] .mb-prize-pill {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Pre-choice Mystery Box Modal Hero */
+.mb-choice-modal {
+  text-align: center;
+  padding: 26px 26px 22px;
+}
+
+.mb-choice-stage {
+  position: relative;
+  width: 96px;
+  height: 82px;
+  margin: 0 auto 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mb-choice-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.34) 0%, rgba(245, 158, 11, 0.1) 52%, transparent 74%);
+  animation: mb-halo-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes mb-halo-pulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.72; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+.mb-choice-cube {
+  transform: scale(1.65);
+  position: relative;
+  z-index: 2;
+}
+
+.mb-choice-kicker {
+  background: rgba(245, 198, 86, 0.16);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 198, 86, 0.36);
+}
+
+.mb-choice-title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.mb-choice-sub {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+}
+
+.mb-odds-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.mb-odd {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+}
+
+.mb-odd.cash {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.34);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.mb-odd.card {
+  color: #e9d5ff;
+  border-color: rgba(192, 132, 252, 0.38);
+  background: rgba(168, 85, 247, 0.14);
+}
+
+.mb-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

@@ -54,7 +54,7 @@ import { useGame, useTicker } from './useGame.js';
 import { roundLabel } from './rounds.js';
 
 export function App(): JSX.Element {
-  const { session, view, log, connected, error, signIn, signOut, serverNow } = useGame();
+  const { session, view, log, eventBatch, connected, error, signIn, signOut, serverNow } = useGame();
   useTicker(250);
   const now = serverNow();
 
@@ -138,8 +138,7 @@ export function App(): JSX.Element {
   const [toast, setToast] = useState<string | null>(null);
   const [answerFeedback, setAnswerFeedback] = useState<{ id: number; correct: boolean; text: string } | null>(null);
   const answerSeqRef = useRef(0);
-  const seenLogRef = useRef(0);
-  const logSeededRef = useRef(false);
+  const seenBatchSeqRef = useRef(0);
   const pendingLandingCuesRef = useRef<CueName[]>([]);
   const doublesTimerRef = useRef<number | null>(null);
   const specialSeqRef = useRef(0);
@@ -252,33 +251,48 @@ export function App(): JSX.Element {
   }, []);
 
   useEffect(() => {
-    if (!view || log.length <= seenLogRef.current) {
-      seenLogRef.current = log.length;
-      return;
-    }
-    // History already in the room when this client connects is not news: it
-    // must not fire a burst of cues, toasts or dice animations on entry.
-    if (!logSeededRef.current) {
-      logSeededRef.current = true;
-      seenLogRef.current = log.length;
-      return;
-    }
-    const fresh = log.slice(seenLogRef.current);
-    seenLogRef.current = log.length;
+    if (!view || !eventBatch || eventBatch.seq <= seenBatchSeqRef.current) return;
+    seenBatchSeqRef.current = eventBatch.seq;
+    const fresh = eventBatch.events;
+    if (fresh.length === 0) return;
+
     const role = session?.role ?? 'team';
     const myTeamId = view.me?.id;
     const isForViewer = (tid: string): boolean => role === 'spectator' || (role === 'team' && tid === myTeamId);
 
-    // Queue choreographed special-tile experiences (Treasure, Secret Mission, Server Glitch, etc.)
+    // Queue choreographed special-tile experiences (Treasure, Secret Mission, Server Glitch, Hacker Attack, etc.)
     const newSpecials: SpecialEventItem[] = [];
     const specialHandledTypes = new Set<string>();
+    const hasMissionAssigned = fresh.some((ev) => ev.type === 'MISSION_ASSIGNED');
     for (const ev of fresh) {
       if (ev.type === 'CARD_DRAWN' && isForViewer(ev.teamId)) {
         newSpecials.push({ id: ++specialSeqRef.current, kind: 'treasure', card: ev.card });
         specialHandledTypes.add('CARD_DRAWN');
       } else if (ev.type === 'MISSION_ASSIGNED' && isForViewer(ev.teamId)) {
-        newSpecials.push({ id: ++specialSeqRef.current, kind: 'secret_mission', mission: view.me?.mission ?? null });
+        newSpecials.push({
+          id: ++specialSeqRef.current,
+          kind: 'secret_mission',
+          mission: view.me?.mission ?? null,
+          isReminder: false,
+        });
         specialHandledTypes.add('MISSION_ASSIGNED');
+      } else if (
+        ev.type === 'MOVED' &&
+        !hasMissionAssigned &&
+        isForViewer(ev.teamId) &&
+        (ev.to === 15 || ev.to === 35) &&
+        view.me?.mission
+      ) {
+        // Team already holds a mission and landed on Secret Mission again: show their active dossier.
+        newSpecials.push({
+          id: ++specialSeqRef.current,
+          kind: 'secret_mission',
+          mission: view.me.mission,
+          isReminder: true,
+        });
+      } else if (ev.type === 'QUESTION_ASKED' && ev.kind === 'security' && ev.index === 25 && isForViewer(ev.teamId)) {
+        newSpecials.push({ id: ++specialSeqRef.current, kind: 'hacker_attack' });
+        specialHandledTypes.add('QUESTION_ASKED');
       } else if (ev.type === 'GLITCH_JUMP' && isForViewer(ev.teamId)) {
         newSpecials.push({ id: ++specialSeqRef.current, kind: 'server_glitch', to: ev.to });
         specialHandledTypes.add('GLITCH_JUMP');
@@ -366,7 +380,7 @@ export function App(): JSX.Element {
     setToast(msg);
     const id = setTimeout(() => setToast(null), 2600);
     return () => clearTimeout(id);
-  }, [log, view]);
+  }, [eventBatch, view]);
 
   // Chat already in the room when this screen opens is not "unread"; nor is
   // anything that arrives while the chat drawer is open.
